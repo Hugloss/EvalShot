@@ -78,3 +78,8 @@ The last commands require the configured runtime/test prerequisites; they are **
 ## PR completion criteria
 
 Describe precisely which task/suite/protocol changed, why the existing owner could not provide it, and whether any immutable evaluation meaning changed. Include independent oracle/positive-control/false-positive regression when relevant. List real local commands and evidence, not invented passes. Preserve original source, hash, results and incomplete attempts. Add new runs for new interpretations. Keep public content free of private-subject breadcrumbs.
+
+
+## Documentation-only CI budget rule
+
+For a **strictly prose-only** change to `AGENTS.md` or another Markdown guide, verify the actual references and neighboring owner contracts locally. A commit marked `[skip ci]` may be used to avoid a hosted PR run **only** when no executable code, test, policy/schema data, packaging, source manifest or workflow behavior is changed and no required remote check is being represented as passing. Never use `[skip ci]` for runtime, security, data-eligibility or benchmark-behavior changes. A skipped run is **not** a test pass.
