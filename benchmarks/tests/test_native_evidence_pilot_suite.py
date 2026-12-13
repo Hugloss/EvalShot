@@ -84,7 +84,7 @@ class NativeEvidencePilotSuiteTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "eighteen"):
             pilot_score.score(suite_root=PILOT, results=Path("missing"), agents=("codex-native", "codex-required"), definition_ids=("one-selected-result",))
 
-    def diagnostic_score(self, *, missing=False, configured=True, incomplete=False):
+    def diagnostic_score(self, *, missing=False, configured=True, incomplete=False, ungradeable=False):
         suite = load_suite(PILOT)
         answer = '{"path":"src/owner.py","symbol":"resolve"}'
         raw = (Path(__file__).with_name("fixtures") / "availability-codex.jsonl").read_text(encoding="utf-8")
@@ -106,6 +106,16 @@ class NativeEvidencePilotSuiteTests(unittest.TestCase):
                     "scoring": {"oracle_grade": {"valid": True, "passed": True}},
                     "measurements": {"agent": {"subject_tool_invoked": False, "subject_tool_configured": configured}},
                 })
+                if ungradeable and assignment["task_id"].startswith("locate-"):
+                    receipts[-1]["status"] = "FAIL"
+                    receipts[-1]["execution"]["agent_answer"] = "{}"
+                    (root / trial / "trace.jsonl").write_text(
+                        raw.replace(json.dumps(answer), json.dumps("{}")), encoding="utf-8"
+                    )
+                    receipts[-1]["scoring"]["oracle_grade"] = {
+                        "valid": True, "passed": False, "semantic_gradeable": False,
+                        "semantic_success": False, "semantic_status": "UNSCORABLE",
+                    }
                 if incomplete and i == 0:
                     receipts[-1]["status"] = "INCOMPLETE"
                     receipts[-1]["execution"]["agent_terminal"] = None
@@ -113,7 +123,9 @@ class NativeEvidencePilotSuiteTests(unittest.TestCase):
                     (root / trial / "trace.jsonl").write_text("")
             # Publication, oracle evaluation and the A/B study have their own
             # integration tests; this isolates the new score's C population.
-            report = {"observed_trials": 17 if missing else 18, "status_counts": {"PASS": 17 if missing else 18},
+            statuses = Counter(row["status"] for row in receipts)
+            statuses["PASS"] += 12  # The A/B fixture supplied below.
+            report = {"observed_trials": 17 if missing else 18, "status_counts": dict(statuses),
                       "conditions": {}, "diagnostics": [], "campaign_qualification": {"evidence_tainted": False, "status": "NOT_QUALIFIED"}}
             availability = {"study_measurement_qualified": True, "primary_availability_intention_to_treat": {"expected_pairs": 6}}
             with patch.object(pilot_score, "build_report", return_value=report), \
@@ -141,6 +153,19 @@ class NativeEvidencePilotSuiteTests(unittest.TestCase):
         self.assertEqual(len(rows), 6)
         self.assertEqual(sum(row["success"] is None for row in rows), 1)
         self.assertEqual(sum(row["subject_invoked"] is None for row in rows), 1)
+
+    def test_ungradeable_C_locations_do_not_become_known_failures(self):
+        result = self.diagnostic_score(ungradeable=True)
+        self.assertEqual(result["schema"], "evalshot.native-evidence-discovery-pilot.v2")
+        self.assertFalse(result["pilot_measurement_qualified"])
+        rows = result["instructed_policy_diagnostic"]["trials"]
+        self.assertEqual(len(rows), 6)
+        for row in rows:
+            if row["task_id"].startswith("locate-"):
+                self.assertIsNone(row["success"])
+                self.assertEqual(row["issues"], ["oracle-outcome-unknown"])
+            else:
+                self.assertTrue(row["success"])
 
     def test_incomplete_C_with_null_terminal_preserves_unknowns(self):
         result = self.diagnostic_score(incomplete=True)

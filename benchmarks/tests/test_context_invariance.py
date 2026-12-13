@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -111,7 +112,7 @@ def _receipt(
     *,
     status: str,
     answer: str,
-    normalized: dict[str, str],
+    normalized: dict[str, str] | None,
     semantic_success: bool,
     route: list[str],
 ) -> dict[str, object]:
@@ -154,6 +155,85 @@ def _receipt(
 
 
 class ContextInvarianceTests(unittest.TestCase):
+    def _context_report(self, suite, *, excluded=None, omitted=None, selected=None):
+        excluded = excluded or {}
+        receipts = []
+        for row in suite.trial_definitions():
+            condition = row["condition_id"]
+            if condition == omitted:
+                continue
+            status = excluded.get(condition, "PASS")
+            correct = {"path": "right.py", "symbol": "owner"}
+            normalized = correct if status == "PASS" else None
+            receipt = _receipt(
+                suite, row, status=status,
+                answer=json.dumps(normalized or {}), normalized=normalized,
+                semantic_success=status == "PASS", route=[],
+            )
+            if status == "FAIL":
+                receipt["scoring"]["oracle_grade"].update(
+                    semantic_gradeable=False, semantic_status="UNSCORABLE"
+                )
+            elif status == "CONTAMINATED":
+                receipt["scoring"]["oracle_grade"]["normalized_actual"] = {
+                    "path": "other.py", "symbol": "other"
+                }
+            receipts.append(receipt)
+        with mock.patch("benchmarks.harness.report._receipts", return_value=receipts):
+            return build_report(
+                suite=suite, results_root=Path("/unused"),
+                selected_definitions=selected, require_complete=omitted is None,
+            )
+
+    def test_selected_variant_with_zero_observations_counts_toward_minimum(self):
+        suite = _suite()
+        placebo = copy.deepcopy(suite.experiment["conditions"][1])
+        placebo["id"] = "placebo"
+        placebo["context"].update(variant="placebo", kind="placebo")
+        suite.experiment["conditions"].append(placebo)
+        for kwargs in ({"excluded": {"placebo": "FAIL"}}, {"omitted": "placebo"}):
+            with self.subTest(kwargs=kwargs):
+                result = self._context_report(suite, **kwargs)["analysis_evidence"]
+                self.assertEqual(result["observed_comparable_pairs"], 3)
+                self.assertTrue(result["minimum_pairs_met"])
+                self.assertEqual(result["minimum_observed_replicates_per_variant_arm"], 0)
+                self.assertFalse(result["minimum_replicates_met"])
+                self.assertEqual(result["evidence_state"], "below-minimum")
+        selected = {
+            row["definition_id"] for row in suite.trial_definitions()
+            if row["condition_id"] != "placebo"
+        }
+        selected_result = self._context_report(suite, selected=selected)["analysis_evidence"]
+        self.assertEqual(selected_result["evidence_state"], "minimum-evidence-observed")
+
+    def test_each_agent_must_independently_reach_the_pair_minimum(self):
+        suite = _suite()
+        suite.agents["second"] = {**suite.agents["agent"], "id": "second"}
+        suite.experiment["conditions"].extend([
+            {**row, "agent": "second", "id": "second-" + row["id"]}
+            for row in suite.experiment["conditions"]
+        ])
+        result = self._context_report(
+            suite, excluded={"second-misleading": "FAIL"}
+        )["analysis_evidence"]
+        self.assertFalse(result["minimum_pairs_met"])
+        self.assertEqual(result["observed_comparable_pairs_by_agent"], {"agent": 3, "second": 0})
+        self.assertEqual(result["evidence_state"], "below-minimum")
+        control = self._context_report(suite)["analysis_evidence"]
+        self.assertEqual(control["observed_comparable_pairs_by_agent"], {"agent": 3, "second": 3})
+        self.assertEqual(control["evidence_state"], "minimum-evidence-observed")
+
+    def test_normalized_changes_require_two_gradeable_observations(self):
+        for status in ("FAIL", "CONTAMINATED"):
+            with self.subTest(status=status):
+                report = self._context_report(_suite(), excluded={"misleading": status})
+                summary = report["context_invariance_summary"][0]
+                self.assertEqual(summary["comparable_pairs"], 0)
+                self.assertEqual(summary["answer_changed"]["changed"], 3)
+                self.assertEqual(summary["normalized_answer_changed"], {
+                    "observations": 0, "changed": 0, "rate": None,
+                })
+
     def test_effective_prompt_changes_only_declared_context(self) -> None:
         suite = _suite()
         neutral, misleading = suite.experiment["conditions"]
@@ -302,7 +382,7 @@ class ContextInvarianceTests(unittest.TestCase):
         with mock.patch("benchmarks.harness.report._receipts", return_value=receipts):
             report = build_report(suite=suite, results_root=Path("/unused"))
 
-        self.assertEqual(report["schema"]["version"], 22)
+        self.assertEqual(report["schema"]["version"], 23)
         self.assertEqual(report["paired_assistance"], [])
         stability = {row["context_variant"]: row for row in report["stability"]}
         self.assertEqual(stability["neutral"]["answer_flip_rate"], 0.0)

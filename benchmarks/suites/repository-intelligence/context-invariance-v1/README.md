@@ -46,6 +46,9 @@ Reports retain ordinary sealed trial receipts and add:
 
 Flip rates are pairwise disagreement among observed replicates. Missing route or
 subject-invocation observability stays unknown; it is never converted to zero.
+Normalized answer changes require two gradeable outcomes with observed
+normalized values. A malformed answer can still change the raw text while
+leaving the normalized comparison unknown.
 
 ## Analysis contract
 
@@ -53,6 +56,20 @@ The frozen analysis contract requires three observed replicates per variant arm 
 least 18 comparable neutral↔variant pairs for the selected lane. Below that threshold,
 results remain descriptive-only. Meeting the threshold does not authorize statistical
 significance claims or cross-agent ranking.
+
+The current score schema is `agents-cookbook-context-invariance-outcomes.v2`,
+derived from canonical report version 23. The 18-pair minimum applies separately
+to every selected agent. See `analysis_evidence.observed_comparable_pairs_by_agent`
+for the counts. The replicate minimum covers every selected task, agent,
+subject, context group and non-neutral variant. A selected variant with no
+gradeable comparisons contributes zero. Arms outside the selection are excluded.
+For example, 18 comparable pairs for Codex and 15 for OpenCode leave the
+two-agent qualification selection below minimum.
+
+The [version 1 scorer](https://github.com/Hugloss/EvalShot/blob/eed6c48919a530f0390fca21e4ed5269bdbbe346/benchmarks/suites/repository-intelligence/context-invariance-v1/score.py)
+used pooled counts and could omit arms with zero gradeable comparisons.
+Version 2 changes the derived projection only. The original task, oracle,
+experiment and execution definitions remain frozen, as do earlier reports.
 
 ## Known limitations
 

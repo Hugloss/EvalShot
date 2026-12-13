@@ -57,6 +57,18 @@ coverage claim follows from these three tasks.
 
 ## Measurement and grading
 
+The current score schema is `evalshot.native-evidence-discovery-pilot.v2`.
+All three arms use the canonical report's gradeability check. An ungradeable
+location has unknown correctness even when the receipt records a task-contract
+failure. The score retains the assignment and marks `oracle-outcome-unknown`.
+The A/B study requires two known outcomes for each paired difference. In arm
+C an unknown outcome prevents pilot qualification.
+
+The [version 1 scorer](https://github.com/Hugloss/EvalShot/blob/eed6c48919a530f0390fca21e4ed5269bdbbe346/benchmarks/suites/repository-intelligence/native-evidence-pilot-v1/score.py)
+could count ungradeable locations as failures. Version 2 changes only the
+derived score. The frozen experiment, task inputs, oracle versions and
+historical results below retain their original identities.
+
 Use the existing independent repository-location oracles and command test oracle.
 Oracle expectations and reviews stay in the harness, outside the materialized
 repository and subject index. Do not put oracle output or review rationale into

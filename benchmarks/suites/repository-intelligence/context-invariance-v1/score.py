@@ -44,7 +44,7 @@ def score(
         require_complete=True,
     )
     return {
-        "schema": "agents-cookbook-context-invariance-outcomes.v1",
+        "schema": "agents-cookbook-context-invariance-outcomes.v2",
         "selection": {
             "agents": sorted(agents),
             "definition_count": len(selected),
