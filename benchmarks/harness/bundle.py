@@ -74,7 +74,10 @@ def _projection_error(receipt: dict, observations: dict[str, dict]) -> str | Non
     return None
 
 
-def verify_bundle(directory: Path) -> tuple[bool, str | None]:
+def verify_bundle(
+    directory: Path, *, launch_claims: dict[str, dict] | None = None,
+) -> tuple[bool, str | None]:
+    """Validate bundle bytes, and the attempt when reading an admitted campaign."""
     if directory.is_symlink() or not directory.is_dir():
         return False, "result bundle is not a real directory"
     if not is_complete_receipt(directory):
@@ -133,6 +136,29 @@ def verify_bundle(directory: Path) -> tuple[bool, str | None]:
     if actual_files != declared_files:
         return False, "result bundle contains undeclared or missing files"
 
+    claim = None
+    # Legacy seed receipts have no campaign ID. A neighboring campaign
+    # manifest cannot retroactively give them the replicate contract.
+    legacy_seed = (
+        execution.get("evidence_contract") == EXECUTION_EVIDENCE_CONTRACT
+        and "seed" in execution and "replicate_id" not in execution
+        and "campaign_id" not in execution and receipt.get("backend") != "harbor"
+    )
+    if launch_claims is not None and not legacy_seed:
+        definition = receipt.get("definition_id")
+        if not isinstance(definition, str):
+            return False, "receipt has no definition_id"
+        claim = launch_claims.get(definition)
+        if (
+            claim is None or claim["trial_id"] != trial_id
+            or claim["campaign_id"] != execution.get("campaign_id")
+        ):
+            return False, "receipt has no matching launch claim"
+        if "launch_attempt" in execution and (
+            type(execution["launch_attempt"]) is not int
+            or execution["launch_attempt"] != claim["attempt"]
+        ):
+            return False, "receipt launch attempt differs from claim"
     if receipt.get("backend") == "harbor":
         return _verify_harbor_bundle(receipt, loaded)
 
@@ -157,7 +183,7 @@ def verify_bundle(directory: Path) -> tuple[bool, str | None]:
         if not isinstance(event, dict):
             return False, f"event {sequence} is not an object"
         kind = event.get("kind")
-        if kind in ("agent.completed", "oracle.graded", "trial.outcome"):
+        if kind in ("agent.started", "agent.completed", "oracle.graded", "trial.outcome"):
             if kind in observations or not isinstance(event.get("payload"), dict):
                 return False, f"invalid or repeated {kind} observation"
             observations[kind] = event["payload"]
@@ -173,6 +199,15 @@ def verify_bundle(directory: Path) -> tuple[bool, str | None]:
         return False, "event seal differs from receipt"
     if canonical_json(seal_value) != seal:
         return False, "event seal is not canonical JSON"
+    # Older synthetic bundles can lack a launch event. Never infer an
+    # attempt from an outcome or from the trial ID, which can span retries.
+    started = observations.get("agent.started")
+    if claim is not None:
+        if started is None and "outcome_contract" in execution:
+            return False, "sealed launch attempt is missing"
+        if started is not None and ("attempt" in started or "outcome_contract" in execution):
+            if type(started.get("attempt")) is not int or started["attempt"] != claim["attempt"]:
+                return False, "sealed launch attempt differs from claim"
     if error := _projection_error(receipt, observations):
         return False, error
     contract = execution.get("evidence_contract")

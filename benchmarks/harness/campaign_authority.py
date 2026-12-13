@@ -672,15 +672,22 @@ def retire_completed_events(results_root: Path, definition_id: str, attempt: int
         _fsync_directory(path.parent)
 
 
-def read_launch_details(results_root: Path, campaign_id: str) -> dict[str, dict[str, Any]]:
+def read_launch_details(
+    results_root: Path, campaign_id: str, *, only_definition: str | None = None,
+) -> dict[str, dict[str, Any]]:
     """Read launch claims with their exact trial and attempt identity."""
     directory = results_root / ".campaign" / "claims"
+    if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+        raise CampaignAuthorityError("launch claim directory is invalid")
     if not directory.exists():
         return {}
-    if directory.is_symlink() or not directory.is_dir():
-        raise CampaignAuthorityError("launch claim directory is invalid")
     found: dict[str, dict[str, Any]] = {}
-    for path in directory.iterdir():
+    if only_definition is None:
+        paths = directory.iterdir()
+    else:
+        path = directory / f"{only_definition}.json"
+        paths = [path] if path.exists() or path.is_symlink() else []
+    for path in paths:
         if path.suffix != ".json" or path.is_symlink() or not path.is_file():
             raise CampaignAuthorityError(f"unexpected launch claim entry: {path}")
         definition = path.stem
@@ -693,25 +700,52 @@ def read_launch_details(results_root: Path, campaign_id: str) -> dict[str, dict[
     return found
 
 
-def read_launch_claims(results_root: Path, campaign_id: str) -> dict[str, str]:
-    return {
-        definition: claim["trial_id"]
-        for definition, claim in read_launch_details(results_root, campaign_id).items()
-    }
+def read_launch_lineage(
+    results_root: Path,
+    campaign: Mapping[str, Any],
+    *,
+    only_definition: str | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """Qualify claims and their numbered predecessors from one campaign.
+
+    Status and reporting check the full manifest. Reuse reads only the
+    selected definition, avoiding a campaign scan for every completed trial.
+    """
+    selected = set(campaign["selected_definitions"])
+    if only_definition is not None and only_definition not in selected:
+        raise CampaignAuthorityError("launch definition exceeds campaign selection")
+    campaign_id = campaign["campaign_id"]
+    claims = read_launch_details(results_root, campaign_id, only_definition=only_definition)
+    attempts = read_interrupted_attempts(results_root, campaign_id, only_definition=only_definition)
+    if not selected.issuperset(claims):
+        raise CampaignAuthorityError("launch claim exceeds frozen campaign selection")
+    if not selected.issuperset(attempts):
+        raise CampaignAuthorityError("interruption attempt exceeds campaign selection")
+    for definition, claim in claims.items():
+        if claim["attempt"] != len(attempts.get(definition, [])) + 1:
+            raise CampaignAuthorityError(f"launch attempt lineage is invalid: {definition}")
+    return claims, attempts
 
 
 def read_interrupted_attempts(
     results_root: Path,
     campaign_id: str,
+    *,
+    only_definition: str | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
     """Read immutable interruption evidence grouped by definition."""
     root = results_root / ".campaign" / "attempts"
+    if root.is_symlink() or (root.exists() and not root.is_dir()):
+        raise CampaignAuthorityError("interruption attempt directory is invalid")
     if not root.exists():
         return {}
-    if root.is_symlink() or not root.is_dir():
-        raise CampaignAuthorityError("interruption attempt directory is invalid")
+    if only_definition is None:
+        directories = sorted(root.iterdir())
+    else:
+        directory = root / only_definition
+        directories = [directory] if directory.exists() or directory.is_symlink() else []
     found: dict[str, list[dict[str, Any]]] = {}
-    for definition_dir in sorted(root.iterdir()):
+    for definition_dir in directories:
         if definition_dir.is_symlink() or not definition_dir.is_dir():
             raise CampaignAuthorityError(
                 f"unexpected interruption attempt entry: {definition_dir}"
@@ -747,6 +781,7 @@ def read_interrupted_attempts(
                 or set(record) not in (old_fields, new_fields)
                 or record.get("campaign_id") != campaign_id
                 or record.get("definition_id") != definition
+                or type(record.get("attempt")) is not int
                 or record.get("attempt") != expected_attempt
                 or record.get("status") != "INTERRUPTED"
                 or not isinstance(record.get("trial_id"), str)
@@ -1443,14 +1478,16 @@ def launch_state(
     definition_id: str,
     trial_id: str,
 ) -> str:
-    path = results_root / ".campaign" / "claims" / f"{definition_id}.json"
-    if not path.exists():
+    claims, _ = read_launch_lineage(results_root, campaign, only_definition=definition_id)
+    claim = claims.get(definition_id)
+    final_dir = results_root / trial_id
+    if final_dir.exists() or final_dir.is_symlink():
+        if claim is None or claim["trial_id"] != trial_id:
+            return "CORRUPT"
+        valid, _reason = verify_bundle(final_dir, launch_claims=claims)
+        return "COMPLETE" if valid else "CORRUPT"
+    if claim is None:
         return "UNCLAIMED"
-    claim = _read_launch_claim(
-        path,
-        campaign_id=campaign["campaign_id"],
-        definition_id=definition_id,
-    )
     if claim["trial_id"] != trial_id:
         prior_final = results_root / str(claim["trial_id"])
         if prior_final.exists():
@@ -1458,8 +1495,4 @@ def launch_state(
                 "stale launch claim points at an existing prior-authority result"
             )
         return "STALE_INTERRUPTED"
-    final_dir = results_root / trial_id
-    if final_dir.exists():
-        valid, _reason = verify_bundle(final_dir)
-        return "COMPLETE" if valid else "CORRUPT"
     return "INTERRUPTED"

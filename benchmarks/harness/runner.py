@@ -18,6 +18,8 @@ from benchmarks.harness.campaign_authority import (
     campaign_trial_id,
     claim_launch,
     launch_state,
+    read_campaign,
+    read_launch_lineage,
     record_interrupted_attempt,
     retire_completed_events,
     start_attempt_events,
@@ -153,7 +155,15 @@ def reuse_completed_trial(
 ) -> TrialRunResult:
     """Reuse one verified durable result without participant admission."""
     final_dir = results_root / trial_id
-    valid, invalid_reason = verify_bundle(final_dir)
+    claims = None
+    if (results_root / ".campaign").exists():
+        try:
+            claims, _ = read_launch_lineage(
+                results_root, read_campaign(results_root), only_definition=definition_id
+            )
+        except CampaignAuthorityError as exc:
+            raise TrialRunnerError(str(exc)) from exc
+    valid, invalid_reason = verify_bundle(final_dir, launch_claims=claims)
     if not valid:
         raise TrialRunnerError(
             f"existing trial bundle is invalid: {final_dir}: {invalid_reason}"
@@ -161,6 +171,8 @@ def reuse_completed_trial(
     existing = json.loads(
         (final_dir / "result.json").read_text(encoding="utf-8")
     )
+    if claims is None and existing.get("execution", {}).get("campaign_id") is not None:
+        raise TrialRunnerError("saved campaign is missing launch authority")
     return result_from_receipt(
         existing,
         result_dir=final_dir,

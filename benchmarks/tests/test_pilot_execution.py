@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import os
 import runpy
@@ -51,7 +50,7 @@ from benchmarks.harness.campaign import (
     campaign_status,
     resolve_campaign_paths,
 )
-from benchmarks.harness.campaign_authority import AuthorityEpochBinding
+from benchmarks.harness.campaign_authority import AuthorityEpochBinding, publish_campaign_authority
 from benchmarks.harness.contamination import classify_contamination
 from benchmarks.harness.identity import definition_id, digest
 from benchmarks.harness.model import (
@@ -69,6 +68,7 @@ from benchmarks.harness.runner import (
     _oracle_failure_diagnostic,
     _reason_for_agent,
     _reason_for_oracle_failure,
+    reuse_completed_trial,
     run_trial,
 )
 from benchmarks.harness.runtime_authority import (
@@ -3188,7 +3188,7 @@ class PilotExecutionTests(unittest.TestCase):
             corrupt = results / ("c" * 64)
             corrupt.mkdir()
 
-            def verify(directory: Path):
+            def verify(directory: Path, *, launch_claims=None):
                 if directory == corrupt:
                     return False, "tampered"
                 return True, None
@@ -3453,6 +3453,12 @@ class PilotExecutionTests(unittest.TestCase):
             self.assertEqual(blocked.status, "INCOMPLETE")
             self.assertEqual(blocked.reason, "missing native MCP")
             self.assertFalse((root / "results").exists())
+            # A saved legacy seed trial has no execution.campaign_id. It must
+            # remain reusable under its original evidence contract.
+            kwargs["campaign"] = publish_campaign_authority(root / "results", {
+                "contract": "benchmark-campaign-authority.v6",
+                "selected_definitions": [checked.definition_id],
+            })
             first = run_trial(**kwargs)
             self.assertEqual(first.status, "PASS")
             self.assertFalse(first.reused)
@@ -3482,6 +3488,12 @@ class PilotExecutionTests(unittest.TestCase):
                 r"^[0-9a-f]{64}$",
             )
 
+            self.assertNotIn("campaign_id", first_receipt["execution"])
+            self.assertTrue(reuse_completed_trial(
+                results_root=root / "results",
+                definition_id=first.definition_id,
+                trial_id=first.trial_id,
+            ).reused)
             second = run_trial(**kwargs)
             self.assertEqual(second.trial_id, first.trial_id)
             self.assertTrue(second.reused)
@@ -3905,15 +3917,20 @@ class PilotExecutionTests(unittest.TestCase):
         suite = load_suite(CYCLE)
         definition = suite.trial_definitions()[0]["definition_id"]
         cycle_score = runpy.run_path(str(CYCLE / "score.py"))["score"]
-        with mock.patch(
+        with tempfile.TemporaryDirectory() as tmp, mock.patch(
             "benchmarks.harness.report._receipts",
             return_value=[
                 {"definition_id": definition, "trial_id": "a" * 64},
                 {"definition_id": definition, "trial_id": "b" * 64},
             ],
         ):
+            results = Path(tmp)
+            publish_campaign_authority(results, {
+                "contract": "benchmark-campaign-authority.v6",
+                "selected_definitions": [row["definition_id"] for row in suite.trial_definitions()],
+            })
             with self.assertRaisesRegex(ReportError, "multiple executions"):
-                cycle_score(Path("/unused"), require_complete=False)
+                cycle_score(results, require_complete=False)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ from typing import Any, Callable
 
 from benchmarks.harness.report import (
     VALID_OUTCOMES,
+    _pair_key,
     ReportError,
     classify_assistance_pair,
     repository_location_outcome_topology,
@@ -29,14 +30,6 @@ def _subject_label(subject: str) -> str:
     if subject == "none":
         return "Bare"
     return subject.replace("_", " ").replace("-", " ").title()
-
-
-def _replicate_key(row: dict[str, Any]) -> object:
-    if "replicate_id" in row:
-        return (row["trial"], "replicate", row["replicate_id"])
-    if "seed" in row:
-        return (row["trial"], "seed", row["seed"])
-    return (row["trial"],)
 
 
 def _render_table(headers: list[str], rows: list[list[str]]) -> list[str]:
@@ -106,7 +99,10 @@ class LiveTaskMatrix:
         self,
         suite: SuiteDefinition,
         selected_rows: list[dict[str, Any]],
+        *,
+        evidence_tainted: bool = False,
     ) -> None:
+        self._evidence_tainted = evidence_tainted
         self._conditions = {
             str(condition["id"]): condition
             for condition in suite.experiment["conditions"]
@@ -131,6 +127,9 @@ class LiveTaskMatrix:
     def record(self, row: dict[str, Any], receipt: dict[str, Any]) -> str | None:
         if receipt.get("definition_id") != row["definition_id"]:
             raise ValueError("live matrix receipt does not match selected definition")
+        epoch = receipt.get("execution", {}).get("authority_epoch")
+        if isinstance(epoch, dict) and epoch.get("transitioned") is True:
+            self._evidence_tainted = True
         condition = self._conditions[str(row["condition_id"])]
         group = (str(row["task_id"]), str(condition["agent"]))
         condition_id = str(row["condition_id"])
@@ -231,39 +230,40 @@ class LiveTaskMatrix:
                 )
             )
 
-        if "none" in subjects:
-            controls: dict[object, dict[str, Any]] = {}
-            for row, condition_id, receipt in outcomes:
-                if self._conditions[condition_id]["subject"] != "none":
-                    continue
-                key = _replicate_key(row)
-                if key in controls:
-                    raise ReportError(
-                        f"multiple bare executions for pair {task_id} / {agent} / {key}"
+        assisted_conditions = [
+            item for item in conditions if self._conditions[item]["subject"] != "none"
+        ]
+        if self._evidence_tainted:
+            lines.extend(["", "Evidence TAINTED by a participant change. Paired comparisons withheld."])
+        if "none" in subjects and assisted_conditions:
+            if not self._evidence_tainted:
+                controls = {}
+                for _, condition_id, receipt in outcomes:
+                    if self._conditions[condition_id]["subject"] != "none":
+                        continue
+                    key = _pair_key(receipt)
+                    if key in controls:
+                        raise ReportError(f"multiple bare executions for pair {key}")
+                    controls[key] = receipt
+
+                # Share both the context-qualified pairing key and the observed
+                # transition across the overall, usage and treatment tables.
+                pairs_by_condition = {name: [] for name in assisted_conditions}
+                for _, condition_id, candidate in outcomes:
+                    if condition_id not in pairs_by_condition:
+                        continue
+                    baseline = controls.get(_pair_key(candidate))
+                    transition = (
+                        classify_assistance_pair(baseline, candidate) if baseline else None
                     )
-                controls[key] = receipt
-            assisted_conditions = [
-                item for item in conditions if self._conditions[item]["subject"] != "none"
-            ]
-            if assisted_conditions:
+                    pairs_by_condition[condition_id].append((candidate, transition or "excluded"))
+
                 lines.extend(["", "Subject-configured condition vs Bare (all pairs)"])
                 transition_rows: list[list[str]] = []
                 for condition_id in assisted_conditions:
-                    assisted = {
-                        _replicate_key(row): receipt
-                        for row, observed_condition, receipt in outcomes
-                        if observed_condition == condition_id
-                    }
-                    counts: Counter[str] = Counter()
-                    for key in sorted(assisted, key=repr):
-                        baseline = controls.get(key)
-                        candidate = assisted.get(key)
-                        transition = (
-                            classify_assistance_pair(baseline, candidate)
-                            if baseline is not None and candidate is not None
-                            else None
-                        )
-                        counts[transition or "excluded"] += 1
+                    counts = Counter(
+                        transition for _, transition in pairs_by_condition[condition_id]
+                    )
                     transition_rows.append(
                         [
                             label(condition_id),
@@ -291,24 +291,12 @@ class LiveTaskMatrix:
                 lines.extend(["", "Paired outcome by subject use"])
                 attributed_rows: list[list[str]] = []
                 for condition_id in assisted_conditions:
-                    assisted = {
-                        _replicate_key(row): receipt
-                        for row, observed_condition, receipt in outcomes
-                        if observed_condition == condition_id
-                    }
                     by_use: dict[str, Counter[str]] = {
                         "invoked": Counter(),
                         "not-invoked": Counter(),
                         "unknown": Counter(),
                     }
-                    for key in sorted(assisted, key=repr):
-                        baseline = controls.get(key)
-                        candidate = assisted.get(key)
-                        transition = (
-                            classify_assistance_pair(baseline, candidate)
-                            if baseline is not None and candidate is not None
-                            else None
-                        )
+                    for candidate, transition in pairs_by_condition[condition_id]:
                         invoked, _calls, _names, _observability = _subject_tool_use(
                             candidate
                         )
@@ -319,7 +307,7 @@ class LiveTaskMatrix:
                             if invoked is False
                             else "unknown"
                         )
-                        by_use[use_state][transition or "excluded"] += 1
+                        by_use[use_state][transition] += 1
                     for use_state, interpretation in (
                         ("invoked", "subject-use observed"),
                         ("not-invoked", "not attributable to subject tool"),
@@ -363,30 +351,16 @@ class LiveTaskMatrix:
                 lines.extend(["", "Paired outcome by contracted treatment"])
                 treatment_rows: list[list[str]] = []
                 for condition_id in assisted_conditions:
-                    assisted = {
-                        _replicate_key(row): receipt
-                        for row, observed_condition, receipt in outcomes
-                        if observed_condition == condition_id
-                    }
                     by_treatment: dict[
                         tuple[str, str], Counter[str]
                     ] = {}
-                    for key in sorted(assisted, key=repr):
-                        baseline = controls.get(key)
-                        candidate = assisted.get(key)
-                        transition = (
-                            classify_assistance_pair(baseline, candidate)
-                            if baseline is not None and candidate is not None
-                            else None
-                        )
+                    for candidate, transition in pairs_by_condition[condition_id]:
                         treatment = contracted_treatment_evidence(candidate)
                         group_key = (
                             str(treatment["state"]),
                             str(treatment["attribution_interpretation"]),
                         )
-                        by_treatment.setdefault(group_key, Counter())[
-                            transition or "excluded"
-                        ] += 1
+                        by_treatment.setdefault(group_key, Counter())[transition] += 1
                     for (state, interpretation), counts in sorted(
                         by_treatment.items()
                     ):
@@ -424,120 +398,120 @@ class LiveTaskMatrix:
                         )
                     )
 
-                lines.extend(["", "Subject tool use"])
-                usage_rows: list[list[str]] = []
-                exposure_notes: list[str] = []
-                for condition_id in assisted_conditions:
-                    usage = [
-                        _subject_tool_use(receipt)
-                        for _row, observed_condition, receipt in outcomes
-                        if observed_condition == condition_id
-                    ]
-                    invoked = sum(value is True for value, *_rest in usage)
-                    not_invoked = sum(value is False for value, *_rest in usage)
-                    unknown = sum(value is None for value, *_rest in usage)
-                    total_calls = sum(
-                        calls
-                        for _value, calls, _names, _observability in usage
-                        if calls is not None
-                    )
-                    tool_names = sorted(
-                        {
-                            name
-                            for _value, _calls, names, _observability in usage
-                            for name in names
-                        }
-                    )
-                    observability = sorted(
-                        {
-                            value
-                            for _invoked, _calls, _names, value in usage
-                            if value != "unknown"
-                        }
-                    )
-                    usage_rows.append(
-                        [
-                            label(condition_id),
-                            str(invoked),
-                            str(not_invoked),
-                            str(unknown),
-                            str(total_calls),
-                            ",".join(tool_names) or "-",
-                            ",".join(observability) or "unknown",
-                        ]
-                    )
-                    if usage and invoked == 0 and unknown == 0:
-                        exposure_notes.append(
-                            f"{label(condition_id)} on {task_id}: configured condition, "
-                            f"0/{len(usage)} subject invocations; outcomes are "
-                            "not attributable to the subject tool"
-                        )
-                lines.extend(
-                    _render_table(
-                        [
-                            "Subject",
-                            "Invoked",
-                            "Not invoked",
-                            "Unknown",
-                            "Observed calls",
-                            "Tools",
-                            "Observation",
-                        ],
-                        usage_rows,
-                    )
-                )
-                if exposure_notes:
-                    lines.extend(
-                        [
-                            "",
-                            "Exposure note",
-                            *exposure_notes,
-                        ]
-                    )
-
-                lines.extend(["", "Subject use by replicate"])
-                adoption_headers = [
-                    "Replicate ID",
-                    *(label(condition_id) for condition_id in assisted_conditions),
+            lines.extend(["", "Subject tool use"])
+            usage_rows: list[list[str]] = []
+            exposure_notes: list[str] = []
+            for condition_id in assisted_conditions:
+                usage = [
+                    _subject_tool_use(receipt)
+                    for _row, observed_condition, receipt in outcomes
+                    if observed_condition == condition_id
                 ]
-                adoption_rows: list[list[str]] = []
-                for trial in trial_indexes:
-                    replicate_label = (
-                        str(next(iter(replicate_ids[trial])))
-                        if len(replicate_ids[trial]) == 1
-                        else f"trial {trial} (mixed IDs)"
+                invoked = sum(value is True for value, *_rest in usage)
+                not_invoked = sum(value is False for value, *_rest in usage)
+                unknown = sum(value is None for value, *_rest in usage)
+                total_calls = sum(
+                    calls
+                    for _value, calls, _names, _observability in usage
+                    if calls is not None
+                )
+                tool_names = sorted(
+                    {
+                        name
+                        for _value, _calls, names, _observability in usage
+                        for name in names
+                    }
+                )
+                observability = sorted(
+                    {
+                        value
+                        for _invoked, _calls, _names, value in usage
+                        if value != "unknown"
+                    }
+                )
+                usage_rows.append(
+                    [
+                        label(condition_id),
+                        str(invoked),
+                        str(not_invoked),
+                        str(unknown),
+                        str(total_calls),
+                        ",".join(tool_names) or "-",
+                        ",".join(observability) or "unknown",
+                    ]
+                )
+                if usage and invoked == 0 and unknown == 0:
+                    exposure_notes.append(
+                        f"{label(condition_id)} on {task_id}: configured condition, "
+                        f"0/{len(usage)} subject invocations; outcomes are "
+                        "not attributable to the subject tool"
                     )
-                    cells = [replicate_label]
-                    for condition_id in assisted_conditions:
-                        receipt = next(
-                            (
-                                receipt
-                                for row, observed_condition, receipt in outcomes
-                                if int(row["trial"]) == trial
-                                and observed_condition == condition_id
-                            ),
-                            None,
-                        )
-                        if receipt is None:
-                            cells.append("-")
-                            continue
-                        invoked, calls, names, observability = _subject_tool_use(receipt)
-                        state = (
-                            "used"
-                            if invoked is True
-                            else "not-used"
-                            if invoked is False
-                            else "unknown"
-                        )
-                        detail = ",".join(names)
-                        count = f" calls={calls}" if calls is not None else ""
-                        tools = f" {detail}" if detail else ""
-                        observation = (
-                            f" [{observability}]" if observability != "unknown" else ""
-                        )
-                        cells.append(f"{state}{tools}{count}{observation}")
-                    adoption_rows.append(cells)
-                lines.extend(_render_table(adoption_headers, adoption_rows))
+            lines.extend(
+                _render_table(
+                    [
+                        "Subject",
+                        "Invoked",
+                        "Not invoked",
+                        "Unknown",
+                        "Observed calls",
+                        "Tools",
+                        "Observation",
+                    ],
+                    usage_rows,
+                )
+            )
+            if exposure_notes:
+                lines.extend(
+                    [
+                        "",
+                        "Exposure note",
+                        *exposure_notes,
+                    ]
+                )
+
+            lines.extend(["", "Subject use by replicate"])
+            adoption_headers = [
+                "Replicate ID",
+                *(label(condition_id) for condition_id in assisted_conditions),
+            ]
+            adoption_rows: list[list[str]] = []
+            for trial in trial_indexes:
+                replicate_label = (
+                    str(next(iter(replicate_ids[trial])))
+                    if len(replicate_ids[trial]) == 1
+                    else f"trial {trial} (mixed IDs)"
+                )
+                cells = [replicate_label]
+                for condition_id in assisted_conditions:
+                    receipt = next(
+                        (
+                            receipt
+                            for row, observed_condition, receipt in outcomes
+                            if int(row["trial"]) == trial
+                            and observed_condition == condition_id
+                        ),
+                        None,
+                    )
+                    if receipt is None:
+                        cells.append("-")
+                        continue
+                    invoked, calls, names, observability = _subject_tool_use(receipt)
+                    state = (
+                        "used"
+                        if invoked is True
+                        else "not-used"
+                        if invoked is False
+                        else "unknown"
+                    )
+                    detail = ",".join(names)
+                    count = f" calls={calls}" if calls is not None else ""
+                    tools = f" {detail}" if detail else ""
+                    observation = (
+                        f" [{observability}]" if observability != "unknown" else ""
+                    )
+                    cells.append(f"{state}{tools}{count}{observation}")
+                adoption_rows.append(cells)
+            lines.extend(_render_table(adoption_headers, adoption_rows))
 
         return "\n".join(lines)
 

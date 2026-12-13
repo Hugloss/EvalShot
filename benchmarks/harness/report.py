@@ -26,7 +26,7 @@ from benchmarks.harness.bundle import verify_bundle
 from benchmarks.harness.campaign_authority import (
     CampaignAuthorityError,
     authority_epoch_projection,
-    read_launch_claims,
+    read_launch_lineage,
     read_campaign,
 )
 from benchmarks.harness.subject_exposure import subject_exposure_qualification
@@ -56,14 +56,16 @@ _NUMERIC_AGENT_METRICS = (
 )
 
 
-def _receipts(results_root: Path) -> list[dict[str, Any]]:
+def _receipts(
+    results_root: Path, *, launch_claims: dict[str, dict] | None = None,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     if not results_root.exists():
         return rows
     for directory in sorted(path for path in results_root.iterdir() if path.is_dir()):
         if directory.name.startswith("."):
             continue
-        valid, reason = verify_bundle(directory)
+        valid, reason = verify_bundle(directory, launch_claims=launch_claims)
         if not valid:
             raise ReportError(f"invalid published result bundle {directory}: {reason}")
         try:
@@ -2562,9 +2564,6 @@ def build_report(
     selection: dict[str, Any] | None = None,
     projected_receipts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    receipts = (
-        _receipts(results_root) if projected_receipts is None else projected_receipts
-    )
     all_expected = {str(row["definition_id"]): row for row in suite.trial_definitions()}
     expected = (
         all_expected
@@ -2577,13 +2576,39 @@ def build_report(
         raise ReportError("report selection contains definitions outside frozen suite")
     new_contract = any("replicate_id" in row for row in expected.values())
     interrupted: set[str] = set()
-    launch_claims: dict[str, str] = {}
+    launch_claims = None
     campaign_id = None
     epoch_projection: dict[str, Any] = {
         "evidence_tainted": False,
         "authority_epoch_transitions": 0,
         "authority_epochs": [],
     }
+    if new_contract:
+        try:
+            manifest = read_campaign(results_root)
+            campaign_id = manifest["campaign_id"]
+            if projected_receipts is None and not set(expected).issubset(
+                set(manifest["selected_definitions"])
+            ):
+                raise CampaignAuthorityError("report selection exceeds frozen campaign")
+            launch_claims, _ = read_launch_lineage(results_root, manifest)
+            selected_pairs = {
+                (str(row["task_id"]), str(row["condition_id"]))
+                for row in expected.values()
+            }
+            epoch_projection = authority_epoch_projection(
+                results_root=results_root,
+                campaign_id=campaign_id,
+                selected_pairs=selected_pairs,
+            )
+            interrupted = set(launch_claims)
+        except CampaignAuthorityError as exc:
+            raise ReportError(str(exc)) from exc
+
+    receipts = (
+        _receipts(results_root, launch_claims=launch_claims)
+        if projected_receipts is None else projected_receipts
+    )
     by_definition: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for receipt in receipts:
         definition = receipt.get("definition_id")
@@ -2610,40 +2635,12 @@ def build_report(
         )
 
     if new_contract:
-        try:
-            manifest = read_campaign(results_root)
-            campaign_id = manifest["campaign_id"]
-            if projected_receipts is None and not set(expected).issubset(
-                set(manifest["selected_definitions"])
-            ):
-                raise CampaignAuthorityError("report selection exceeds frozen campaign")
-            launch_claims = read_launch_claims(results_root, campaign_id)
-            selected_pairs = {
-                (str(row["task_id"]), str(row["condition_id"]))
-                for row in expected.values()
-            }
-            epoch_projection = authority_epoch_projection(
-                results_root=results_root,
-                campaign_id=campaign_id,
-                selected_pairs=selected_pairs,
-            )
-            if not set(launch_claims).issubset(set(manifest["selected_definitions"])):
-                raise CampaignAuthorityError(
-                    "launch claim exceeds frozen campaign selection"
-                )
-            interrupted = set(launch_claims)
-        except CampaignAuthorityError as exc:
-            raise ReportError(str(exc)) from exc
         for receipt in receipts:
             if (
                 receipt.get("definition_id") in expected
                 and receipt.get("execution", {}).get("campaign_id") != campaign_id
             ):
                 raise ReportError("receipt belongs to a different campaign authority")
-            if projected_receipts is None and launch_claims.get(
-                receipt["definition_id"]
-            ) != receipt.get("trial_id"):
-                raise ReportError("receipt has no matching launch claim")
 
     missing = sorted(set(expected) - set(by_definition))
     if require_complete and missing:
