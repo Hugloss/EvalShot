@@ -23,16 +23,16 @@ def _changed_paths(
     if path_file is not None:
         source = path_file if path_file.is_absolute() else repository_root / path_file
         try:
-            lines = source.read_text(encoding="utf-8").splitlines()
+            with source.open(encoding="utf-8") as lines:
+                for number, line in enumerate(lines, start=1):
+                    if number > 10_000:
+                        raise ValueError("changed-paths file exceeds 10,000-line bound")
+                    # # and whitespace are literal filename characters.
+                    value = line.removesuffix("\n")
+                    if value:
+                        result.append(Path(value))
         except OSError as exc:
             raise ValueError(f"cannot read changed-paths file: {exc}") from exc
-        if len(lines) > 10_000:
-            raise ValueError("changed-paths file exceeds 10,000-line bound")
-        for raw in lines:
-            value = raw.strip()
-            if not value or value.startswith("#"):
-                continue
-            result.append(Path(value))
     return result
 
 
@@ -41,7 +41,11 @@ def build_parser() -> argparse.ArgumentParser:
         "Group Hashmarks verification paths by stage for a change set."
     )
     parser.add_argument("--changed-path", action="append", type=Path, default=[])
-    parser.add_argument("--changed-paths-file", type=Path)
+    parser.add_argument(
+        "--changed-paths-file",
+        type=Path,
+        help="UTF-8 file of literal paths, one per line. Only empty lines are skipped.",
+    )
     parser.add_argument("--task", default=argparse.SUPPRESS)
     parser.add_argument("--impact-max-depth", type=int)
     parser.add_argument("--impact-limit", type=int, help="Hashmarks per-surface limit.")

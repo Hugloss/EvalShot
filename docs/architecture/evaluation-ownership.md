@@ -140,12 +140,29 @@ error invalidates a closed-case oracle observation. The workspace inventory
 also propagates enumeration failures so a failed scan cannot certify an
 unchanged workspace.
 
-Canonical report version 22 separates execution pairs from gradeable pairs.
+Canonical report version 22 separated execution pairs from gradeable pairs.
 Baseline headroom comes from gradeable baseline results, even if an assisted
 answer cannot be graded. Gains and regressions require two gradeable results.
 Each gain fraction identifies its gradeable task denominator. Display and
 summary code consult terminal status before interpreting an earlier grade.
 The structured adapter rejects disagreements across all duplicated fields.
+
+### Report version 23
+
+Version 23 applies the same semantic outcome rule in the canonical report,
+the [native availability study](../native-availability-study.md) and the
+native evidence pilot. A malformed location stays ungradeable even when
+the legacy oracle also recorded a false success flag. Only two gradeable
+answers with observed normalized values support a normalized change count.
+
+Context comparisons retain all selected variant arms, including arms with
+zero qualifying pairs. Each selected agent must meet the frozen minimum on
+its own. The live display uses the canonical context pairing key and carries
+forward participant changes. [Saved campaign integrity](../../benchmarks/README.md)
+is checked before counting an attempt or resuming the run. See the
+[version 22 implementation](https://github.com/Hugloss/EvalShot/blob/eed6c48919a530f0390fca21e4ed5269bdbbe346/benchmarks/harness/report.py)
+for the previous derived interpretation. Existing assignments and oracle
+receipts keep their original identities.
 
 ### Retired reports and supported handoffs
 
@@ -172,9 +189,17 @@ raw usage evidence. Neither provides current performance eligibility.
   oracle with `result_format=structured-semantic-v1`. Set
   `oracle.configuration.format_trial_identity` to the row's `trial_identity`.
   EvalShot recomputes that identity from the prompt, response, case, variant,
-  axis, source schema and optional MCP projection. The oracle must echo the
-  same identity in `rubric.trial_identity` for every grade. Use new definitions
-  for different inputs. Host delivery still requires independent capture.
+  axis, source schema and optional MCP projection. Admission checks response
+  shape even when both the trial and fixture hashes match. The
+  [Hashmarks format protocol](https://github.com/Hugloss/Hashmarks/blob/f1c9d9bd2c4bbd3514c196eb53166b5501f87d64/docs/qualification/AGENT_EVIDENCE_FORMATS.md)
+  defines two axes. `production-response` supplies native objects or structured,
+  compact and text presentations with the native result. Query responses
+  retain their query envelope. `encoding-only` supplies strings containing
+  pretty JSON, compact JSON or grouped text. A `native-json` arm belongs only
+  to `production-response`. Hashmarks owns the meaning of the evidence and
+  the MCP catalog. The oracle must echo the same identity in
+  `rubric.trial_identity` for every grade. Use new definitions for different
+  inputs. Host delivery still requires independent capture.
   A list of historical case/model/variant grades cannot seed a new campaign.
 
 ### Repository evidence and diagnostic policy

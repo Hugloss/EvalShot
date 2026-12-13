@@ -1543,26 +1543,26 @@ def _navigation_input(path: Path, schema: str) -> tuple[dict[str, Any], str]:
     return value, "sha256:" + hashlib.sha256(raw).hexdigest()
 
 
-def _navigation_path(value: Any) -> str:
+def _navigation_path(value: Any, *, scope: bool = False) -> str:
     if isinstance(value, str) and value.strip() and "\0" not in value:
         path = PurePosixPath(value.replace("\\", "/"))
-        if path.parts and ".." not in path.parts and not PureWindowsPath(path).anchor:
+        if (path.parts or scope) and ".." not in path.parts and not PureWindowsPath(path).anchor:
             return path.as_posix()
     raise TraceDiagnosticError("expected a repository-relative navigation path")
 
 
 def _navigation_paths(event: dict[str, Any], kind: str) -> set[str]:
     # Searches may name a scope without returning anything from it.
-    def listed(field: str) -> set[str]:
+    def listed(field: str, *, scope: bool = False) -> set[str]:
         values = event.get(field, [])
         if not isinstance(values, list):
             raise TraceDiagnosticError(f"invalid navigation {field}")
-        return {_navigation_path(value) for value in values}
+        return {_navigation_path(value, scope=scope) for value in values}
 
     result = listed("returned_paths") | listed("evidence_paths")
-    targets = listed("paths")
+    targets = listed("paths", scope=kind != "read")
     if "path" in event:
-        targets.add(_navigation_path(event["path"]))
+        targets.add(_navigation_path(event["path"], scope=kind != "read"))
     return result | targets if kind == "read" else result
 
 

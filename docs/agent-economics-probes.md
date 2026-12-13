@@ -65,8 +65,10 @@ never resolves that name locally.
 The last scanner implementations, P1–P5 qualifications and old options are
 pinned at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics).
 Keep earlier receipts under their original definitions. The three
-`agent-economics-probe` v1.1 tools report version 1.0.0. Their candidate scope
-and interpretation changed. Existing v1.0 readers in this package retain
+`agent-economics-probe` v1.1 tools retain their versioned report envelope.
+`test-focus` and `hotspot-focus` report tool version 1.1.0 for the corrected
+route and workspace history handling. Earlier [1.0.0 reports](https://github.com/Hugloss/EvalShot/tree/eed6c48919a530f0390fca21e4ed5269bdbbe346/scripts/agent_economics)
+retain their recorded values. Existing v1.0 readers in this package retain
 their original validation rules. The updated validator and `explain` also
 accept v1.1, which permits an explicit null `repository.identity` paired with
 `identity_kind=unavailable`. The current change-impact packet supplies a
@@ -92,8 +94,9 @@ python -m scripts.agent_economics.hotspot_focus_qualification
 ```
 
 The default checks use controlled provider replies and exercise the real
-bounded process runner. To verify the import and shadowing control against
-a selected Hashmarks installation on a temporary Git repository, run
+bounded process runner. To verify import shadowing and multiple changed
+paths under a one-test-per-stage limit with a selected Hashmarks
+installation in a temporary Git repository, run
 `python -m scripts.agent_economics.test_focus_qualification --hashmarks-executable /path/to/hashmarks`.
 These checks require no model.
 
@@ -122,12 +125,19 @@ The former `context_focus_audit`, `ContextBudget`, `ScanBudget`, lexical scanner
 
 ## Test focus (P7)
 
-Use repeatable `--changed-path` or `--changed-paths-file` with one path per
-line. A single native `hashmarks.task-change-impact.v1` packet covers all
+Use repeatable `--changed-path` or `--changed-paths-file` with one literal UTF-8
+path per line. Only empty lines are skipped. Leading `#`, spaces and tabs are
+filename characters. For a path containing a line break use `--changed-path`
+directly. A single native `hashmarks.task-change-impact.v1` packet covers all
 paths. Only the provider selects related verification. The stage called
 `direct` includes changed indexed verification files and paths reported one
-reverse-impact hop away. Other verification routes are `affected`.
-These names describe ordering, with all suggestions scoped to the change set.
+reverse-impact hop away. A `reverse-impact` row carries its observed route in
+`depth`. A `task-owner-path` row can carry a separate `reverse_depth` alongside
+the owner depth and relation. Only the reverse observation can establish a
+one-hop stage for an unchanged verifier. The probe preserves both depths
+when provided. Older owner-only observations stay in `affected`, along with
+other verification routes. These stages order suggestions for the change set.
+They cannot establish a global shortest route or test sufficiency.
 Caller-defined `--gate NAME=COMMAND` entries are displayed last and never run.
 
 `--task`, `--impact-max-depth` and `--impact-limit` control the authored
@@ -177,8 +187,12 @@ ties. Supply a comma-separated `--rank-by` to choose among those dimensions
 and `churn_lines`, `distinct_authors` or `top_author_share`.
 `--top` limits the report after ranking. Unknown values sort last.
 
-History uses a separate bounded first-parent Git log with exact paths and no
-rename tracking. Its digest is retained separately from provider identity.
+History uses a separate bounded first-parent Git log with no rename tracking.
+The commit window is scoped to the selected workspace, even when it is a
+subdirectory of the Git worktree. NUL-delimited paths are relative to that
+workspace. Unicode names and filenames containing tabs or quotes retain
+their spelling under either Git quoting setting. The history digest is
+retained separately from provider identity.
 `--history-policy auto` preserves missing history as unknown, `required`
 fails if unavailable, and `disabled` skips Git. Bound the observation with
 `--history-max-commits`, `--history-max-bytes` and `--git-timeout-seconds`.

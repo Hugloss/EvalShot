@@ -63,6 +63,10 @@ def _validate_impact(
             or not isinstance(row["via"], str)
             or not row["via"]
             or count(row["depth"]) < 1
+            or (
+                "reverse_depth" in row
+                and (row["via"] != "task-owner-path" or count(row["reverse_depth"]) < 1)
+            )
         ):
             raise ValueError("invalid verification route")
         seen.add(path)
@@ -148,12 +152,14 @@ def test_focus_audit(
                 }
             )
         for row in packet["surfaces"].get("verification", []):
-            stage = (
-                "direct"
-                if row["via"] == "reverse-impact" and row["depth"] == 1
-                else "affected"
+            # A task-owner route can coexist with a shorter observed reverse
+            # route. The owner depth by itself says nothing about directness.
+            reverse_depth = (
+                row["depth"]
+                if row["via"] == "reverse-impact"
+                else row.get("reverse_depth")
             )
-            stages[stage].append(row)
+            stages["direct" if reverse_depth == 1 else "affected"].append(row)
         for stage, rows in stages.items():
             for index, row in enumerate(rows):
                 item = {
@@ -163,6 +169,8 @@ def test_focus_audit(
                     "reason": row["via"],
                     "impact_depth": row.get("depth"),
                 }
+                if "reverse_depth" in row:
+                    item["reverse_depth"] = row["reverse_depth"]
                 if index >= max_tests_per_stage:
                     deferred.append({**item, "reason": "max_tests_per_stage"})
                 else:
@@ -187,6 +195,7 @@ def test_focus_audit(
     return report(
         observation,
         tool="test-focus",
+        tool_version="1.1.0",
         configuration={
             "changed_paths": paths,
             "task": task,

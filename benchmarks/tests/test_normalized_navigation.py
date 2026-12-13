@@ -107,6 +107,30 @@ class NormalizedNavigationTests(unittest.TestCase):
                 self.assertEqual(result["duplicate_queries"], 1)
                 self.assertEqual(result["duplicate_query_estimated_tokens"], 3)
 
+    def test_root_scope_never_counts_as_discovery(self):
+        for kind in ("grep", "repository_search", "hashmarks_find", "hashmarks_map"):
+            with self.subTest(kind=kind):
+                result = self.analyze(
+                    {"kind": kind, "path": ".", "paths": ["./", "src/example.py"]},
+                    {"kind": kind, "path": ".", "returned_paths": ["src/example.py"]},
+                )
+                self.assertEqual(result["events_before_first_required_evidence"], 1)
+                self.assertEqual(result["required_paths_discovered"], 1)
+
+    def test_root_scope_does_not_weaken_file_or_escape_checks(self):
+        for event in (
+            {"kind": "file_read", "path": "."},
+            {"kind": "grep", "returned_paths": ["."]},
+            {"kind": "grep", "evidence_paths": ["."]},
+            {"kind": "grep", "path": "../"},
+            {"kind": "grep", "paths": ["/"]},
+        ):
+            with self.subTest(event=event), self.assertRaises(TraceDiagnosticError):
+                self.analyze(event)
+        self.evidence.write_text(json.dumps({**self.required, "required_paths": ["."]}))
+        with self.assertRaises(TraceDiagnosticError):
+            self.analyze()
+
     def test_fields_are_not_additional_reads_or_token_charges(self):
         event = {
             "kind": "file_read", "path": "src/example.py",

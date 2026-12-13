@@ -25,8 +25,10 @@ repository paths and identifiers. Keep it with the original protected inputs.
   still exist in the repository. The counters before first or complete
   discovery exclude the discovering event and stay null for unreached milestones.
 - Searches and maps credit explicit `returned_paths` and `evidence_paths`.
-  A search scope alone earns no credit. `grep` and `hashmarks_grep` use the
-  same rule. Repeated queries compare the exact supplied strings.
+  The repository root `.` is valid in `path` and `paths` as a search or map
+  scope. A scope alone earns no credit. Required evidence, returned paths
+  and read targets still require repository-relative file paths. `grep` and
+  `hashmarks_grep` use the same rule. Repeated queries compare the exact supplied strings.
 - Reads also include `path` and `paths`. Each path counts once per event.
   A read mentioning two previously read paths contributes one duplicate read
   and two repeated paths. If a read combines old and new paths, the cost

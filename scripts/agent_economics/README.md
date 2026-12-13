@@ -124,7 +124,10 @@ python -m scripts.agent_economics test-focus --repository-root /repo \
 The `change-impact` packet covers the entire change set. EvalShot groups
 changed indexed verification files and one-hop reverse-impact paths first,
 other verification routes next, then caller-supplied gates. Suggestions remain
-advisory. The command never runs a gate or establishes exact test ownership.
+advisory. A separate `reverse_depth` preserves direct reverse evidence alongside
+a task-owner route. The command never runs a gate or establishes exact test ownership.
+`--changed-paths-file` accepts one literal UTF-8 path per line. It preserves
+leading `#` characters and spaces.
 
 ### P8 change-impact (retired)
 
@@ -167,7 +170,9 @@ python -m scripts.agent_economics hotspot-focus --repository-root /repo \
 ```
 
 Rank only sampled files by configurable dimensions, including file length,
-largest sampled callable and optional bounded Git churn. Missing history,
+largest sampled callable and optional bounded Git churn. Git history uses
+workspace-relative paths and counts commits touching that workspace.
+Missing history,
 branch counts, file import counts and exact test ownership remain unknown.
 
 ### P10 capability bridge

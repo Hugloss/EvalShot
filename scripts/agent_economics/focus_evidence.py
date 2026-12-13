@@ -122,6 +122,7 @@ def report(
     observation: FocusObservation,
     *,
     tool: str,
+    tool_version: str = "1.0.0",
     configuration: dict[str, Any],
     candidates: list[dict[str, Any]],
     uncertainty: list[dict[str, Any]],
@@ -141,7 +142,7 @@ def report(
     return build_probe_contract(
         schema_version=PROVIDER_SCHEMA_VERSION,
         tool_name=tool,
-        tool_version="1.0.0",
+        tool_version=tool_version,
         generated_at=iso_utc_now(),
         repository={
             "root": ".",
