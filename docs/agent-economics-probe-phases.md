@@ -1,5 +1,7 @@
 # Agent Economics Probes — Hardening and Expansion Phases
 
+> The local scanner descriptions and results for P0–P5, P7 and P9 are historical. The last implementations are pinned at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics). Current [focus commands](agent-economics-probes.md#provider-backed-focus-commands) consume Hashmarks observations. P12 hotspot measurements now cover only sampled callables.
+
 ## Goal
 
 Make the AgentCookbook probe family portable across ChatGPT coding environments and repositories. Probes should cheaply identify where an agent should spend evidence, context, tool-call, and verification budget. They may discover, measure, rank, bound, and explain; they must not edit production code.
@@ -81,17 +83,19 @@ Status: **complete** on the Agent Economics Probes branch.
 
 P5 replaces recursive path-fragment scanning with a parameterized repository discovery authority. `auto` prefers the Git worktree when available; explicit `git` and `filesystem` modes are also supported. Git discovery has separate tracked/untracked and ignored-file policy, lists the repository once for all requested roots, and records the backend and bounded command count in the artifact. Exclusions are normalized repository-relative segment globs, so patterns cannot silently cross directory boundaries and `docs/_build/**` now behaves as written. Python file symlinks have explicit `exclude`, `reject`, or `within-repo` policy; escaping symlinks and discovery roots outside the repository fail closed. Auto mode uses a deterministic filesystem fallback when Git is unavailable and publishes that loss of Git authority as a warning.
 
-P5 qualification covers Git tracked/untracked/ignored semantics, one-listing economics, normalized and anchored exclusions, the historical `docs/_build` case, symlink policy, out-of-repository and nested-root failures, explicit Git failure outside a worktree, filesystem fallback, and discovery-policy/repository-identity invalidation in the common P4 contract. P1–P4 qualification must remain green.
+P5 qualification covers Git tracked/untracked/ignored semantics, one-listing economics, normalized and anchored exclusions, the historical `docs/_build` case, symlink policy, out-of-repository and nested-root failures, explicit Git failure outside a worktree, filesystem fallback, configurable multi-language suffix discovery, and discovery-policy/repository-identity invalidation in the common P4 contract. The generic suffix check lives with this discovery owner after the P6 scanner retirement. P1–P4 qualification must remain green.
 
 ## Phase 6 — `context-focus`
 
-Status: **complete** on the Agent Economics Probes branch.
+Status: **local scanner retired; explicit Hashmarks observation retained.**
 
-Given a task/query, P6 returns a bounded ranked evidence set without editing repository files. The stdlib-only fallback is language-neutral across configurable code/text suffixes and reuses P5 Git/filesystem discovery. Ranking components remain visible: path-token overlap, basename overlap, content-token evidence, bounded occurrence evidence, and optional provider-neutral repository-intelligence support. Selection is independently bounded by files, lines, bytes, and an explicitly labeled token estimate; repository scanning is separately bounded by files, bytes, per-file bytes, and evidence anchors.
+P6 now invokes the public Hashmarks context CLI through EvalShot's existing bounded process owner. Hashmarks alone owns discovery, source interpretation, ranking, and selection. The caller must select `--hashmarks-executable`, `--state-dir`, and `--level`; optional `--budget`/`--limit` are forwarded only when authored, leaving defaults with Hashmarks. The retired scanner and provider-neutral score-hint loader are not fallback paths.
 
-Provider-neutral intelligence JSON can carry stronger repository facts from systems such as Hashmarks without creating a runtime dependency or granting execution authority. Stale intelligence paths are warnings; auxiliary intelligence and output artifacts cannot become context candidates themselves. Scan truncation, filesystem fallback, no-match results, read/stat failures, and oversized files remain explicit uncertainty/warnings rather than silently widening the scan. P6 also generalizes P5 discovery to configurable suffix sets while preserving the Python-specific wrapper used by refactor-focus.
+Output is `evalshot-hashmarks-context-observation.v1`, containing the native `hashmarks.context-pack.v2` packet plus request, execution, captured-output, and tracked-byte observation provenance. Provider warnings, unknown/stale freshness, and abstention remain visible without gaining benchmark or negative-evidence authority. Human output remains metadata-only. Full selected content is emitted only through explicit JSON output or an explicit artifact at the selected disclosure level. `doctor` reports that provider configuration is needed.
 
-P6 qualification requires multi-language ranking, strict context and scan budgets, external-intelligence vocabulary-mismatch rescue, stale-hint handling, checkout-independent repository path-set identity, task/config invalidation, auxiliary-input self-exclusion, bounded intelligence input, common P4 contract validity, and continued P1–P5 qualification.
+`context_focus_audit`, `ContextBudget`, and `ScanBudget` are removed; the public Python entrypoint is `observe_hashmarks_context`. Legacy selection/discovery/scan flags fail with migration guidance instead of being silently translated. Historical artifact consumers keep their old schemas, and the new observation is not reinterpreted as a P4 probe. The previous implementation and qualification remain available at [EvalShot commit bd2c367](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/scripts/agent_economics).
+
+Current P6 qualification exercises the real bounded runner with a controlled provider executable: native packet/request retention, authored flags and provider defaults, required provider/disclosure configuration, failures and output limits, malformed/mismatched packets, tracked mutation, unknown identity, stale/abstained evidence, metadata-only human output, explicit artifacts, retired API/options, and historical reader compatibility. It runs in repository and standalone package modes without a model. Generic multi-language repository discovery is qualified by P5, its existing owner.
 
 ## Phase 7 — `test-focus`
 
@@ -105,13 +109,31 @@ P7 qualification requires direct-vs-affected separation, naming-only false-autho
 
 ## Phase 8 — `change-impact` and `coupling-focus`
 
-Status: **complete** on the Agent Economics Probes branch.
+Status: **`change-impact` retired from the current package; `coupling-focus`
+retained.**
 
-P8 adds two deliberately separate probes. `change-impact` computes bounded reverse reachability over the current Python import graph for changed paths under a parameterized source root. Direct and transitive source dependents retain their explicit depth and module chain. Deleted/renamed Python paths may seed impact lexically while publishing that the current source bytes are unavailable; unsupported-only changes short-circuit without scanning/parsing the Python tree. Source-depth and source-count bounds preserve omitted dependents as deferred evidence.
+P8 originally added two separate probes. Its local Python reverse-import
+`change-impact` analyzer and lazy package API have been removed to give
+Hashmarks ownership of current repository impact evidence. The retained
+`change-impact` CLI is a migration message: help exits 0, while old invocations
+exit 2 without source reads, execution, or artifact writes. The message shows
+the public `hashmarks ... change-impact` command. Hashmarks emits native
+evidence, not a translation of the old probe contract.
+
+The original implementation and qualification remain available at
+[EvalShot commit 7e5cfe8](https://github.com/Hugloss/EvalShot/tree/7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76/scripts/agent_economics).
+Historical artifact readers are unchanged. Current validation runs
+`change_impact_retirement_qualification` to exercise failed legacy invocations,
+successful help, removed source/API access, capability reporting, and retained
+artifact reading. Other source-analysis probes require separate consolidation.
 
 `coupling-focus` mines bounded Git history for repeated co-change correlation. It exposes raw shared/target/candidate commit counts separately from derived target coverage, candidate coverage, and Jaccard. First-parent history is the default and is parameterized; mega-commits are suppressed by an explicit file-count ceiling; total history output has a hard byte bound; candidate suffixes, exclusions, history length, shared-commit threshold, top-N, commit samples, and Git timeout are all parameters. Co-change always carries `dependency_authority=false` and requires structural/domain inspection before use.
 
-P8 qualification requires reverse-impact depth/budget correctness, deleted-module recovery, zero Python scans for unsupported-only changes, repository identity stability/invalidation, history correlation counts, mega-commit suppression, bounded-history uncertainty, hard history-byte failure, suffix/exclusion policy, fail-closed paths/Git absence, common P4 contract validity, and continued P1–P7 qualification.
+The retained coupling qualification checks history correlation counts,
+mega-commit suppression, bounded-history uncertainty, hard history-byte
+failure, suffix/exclusion policy, fail-closed paths/Git absence, and common
+P4 contract validity. The former reverse-impact qualification belongs to the
+pinned historical implementation above.
 
 ## Phase 9 — `hotspot-focus`
 

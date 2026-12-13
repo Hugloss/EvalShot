@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from .evidence_next import EvidenceNextError, next_evidence
-from .evidence_next import main as next_main
-
 import contextlib
 import io
 import json
 import tempfile
 from pathlib import Path
+
+from .evidence_next import EvidenceNextError, next_evidence
+from .evidence_next import main as next_main
 
 
 def qualify() -> None:
@@ -38,7 +38,10 @@ def qualify() -> None:
         ],
     }
     profile = {
-        "repository": {"package_roots": ["pkg"], "test_roots": ["tests"]},
+        "hashmarks": {
+            "executable": "/selected/hashmarks",
+            "state_dir": "/selected/state",
+        },
     }
     try:
         next_evidence(payload, profile=profile)
@@ -64,68 +67,18 @@ def qualify() -> None:
     else:
         raise AssertionError("multiple required-next-evidence items must fail closed")
 
-    proposed_profile = {
-        "repository": {
-            "package_roots": ["pkg"],
-            "package_root_evidence": [
-                {"path": "pkg", "status": "PROPOSED", "basis": "convention"}
-            ],
-            "test_roots": ["tests"],
-            "test_root_evidence": [
-                {
-                    "path": "tests",
-                    "status": "DETECTED",
-                    "basis": "test_directory_layout",
-                }
-            ],
-        },
-        "quality_debt": {
-            "analysis_roots": ["pkg", "scripts"],
-            "analysis_root_evidence": [
-                {"path": "pkg", "status": "DETECTED", "basis": "python_package_layout"},
-                {
-                    "path": "scripts",
-                    "status": "PROPOSED",
-                    "basis": "conventional_directory_name",
-                },
-            ],
-        },
-    }
-    proposed = next_evidence(
-        payload,
-        target="pkg/hot.py",
-        profile=proposed_profile,
-        python_argv=["uv", "run", "python"],
-    )
-    assert proposed["command"] is None
-    assert proposed["unresolved"] == ["package_root_not_detected"]
-    assert proposed["interpretation"]["profile_root_provenance_is_preserved"] is True
-
-    detected_profile = {
-        "repository": {
-            "package_roots": ["pkg"],
-            "package_root_evidence": [
-                {"path": "pkg", "status": "DETECTED", "basis": "python_package_layout"}
-            ],
-            "test_roots": ["tests"],
-            "test_root_evidence": [
-                {
-                    "path": "tests",
-                    "status": "DETECTED",
-                    "basis": "test_directory_layout",
-                }
-            ],
-        },
-        "quality_debt": proposed_profile["quality_debt"],
-    }
-    detected = next_evidence(
-        payload,
-        target="pkg/hot.py",
-        profile=detected_profile,
-        python_argv=["uv", "run", "python"],
-    )
-    assert detected["command"] is not None
-    assert detected["unresolved"] == []
+    for field in ("executable", "state_dir"):
+        incomplete = dict(profile["hashmarks"])
+        del incomplete[field]
+        proposed = next_evidence(
+            payload,
+            target="pkg/hot.py",
+            profile={"hashmarks": incomplete},
+            python_argv=["uv", "run", "python"],
+        )
+        assert proposed["command"] is None
+        assert proposed["unresolved"] == ["hashmarks_" + field]
+        assert proposed["interpretation"]["provider_selection_must_be_explicit"] is True
 
     no_runtime = next_evidence(payload, target="pkg/hot.py", profile=profile)
     assert no_runtime["command"] is None
@@ -147,12 +100,9 @@ def qualify() -> None:
         "test-focus",
         "--repository-root",
         ".",
-        "--source-root",
-        "pkg",
-        "--tests-root",
-        "tests",
-        "--changed-path",
-        "pkg/hot.py",
+        "--hashmarks-executable=/selected/hashmarks",
+        "--state-dir=/selected/state",
+        "--changed-path=pkg/hot.py",
         "--artifact-path",
         ".agent-artifacts/test-focus.json",
     ]
@@ -175,7 +125,7 @@ def qualify() -> None:
         python_argv=["python"],
     )
     assert ambiguous["command"] is None
-    assert ambiguous["unresolved"] == ["single_package_root"]
+    assert ambiguous["unresolved"] == ["hashmarks_executable", "hashmarks_state_dir"]
 
     try:
         next_evidence(

@@ -1,143 +1,114 @@
+"""Check investigation ranking, provider scope and optional bounded history."""
+
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import tempfile
+import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from .hotspot_focus import hotspot_focus_audit
-from .probe_contract import validate_probe_contract
-
-
-def _write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
+from .__main__ import main
+from .hotspot_focus import HotspotFocusError, hotspot_focus_audit
+from .probe_contract_qualification import navigation_provider
 
 
-def _git(root: Path, *args: str) -> None:
-    subprocess.run(
-        ["git", "-C", str(root), *args], check=True, stdout=subprocess.DEVNULL
-    )
+class HotspotFocusTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.provider = navigation_provider(self.root)
 
-
-def _commit(root: Path, message: str) -> None:
-    _git(root, "add", ".")
-    _git(root, "commit", "-m", message)
-
-
-def main() -> None:
-    with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
-        _git(root, "init")
-        _git(root, "config", "user.email", "one@example.invalid")
-        _git(root, "config", "user.name", "One")
-        _write(
-            root / "src/app/a.py",
-            "def a(x):\n    if x:\n        return 1\n    return 0\n",
+    def audit(self, **options):
+        return hotspot_focus_audit(
+            repository_root=self.root,
+            source_root=Path("pkg"),
+            hashmarks_executable=str(self.provider),
+            state_dir=Path("state"),
+            **options,
         )
-        _write(
-            root / "src/app/b.py", "from app.a import a\ndef b():\n    return a(True)\n"
-        )
-        _write(
-            root / "src/app/c.py",
-            "from app.a import a\ndef c():\n    return a(False)\n",
-        )
-        _write(
-            root / "tests/test_a.py",
-            "from app.a import a\ndef test_a():\n    assert a(True) == 1\n",
-        )
-        _commit(root, "initial")
-        for i in range(3):
-            with (root / "src/app/a.py").open("a", encoding="utf-8") as handle:
-                handle.write(f"# churn {i}\n")
-            _commit(root, f"churn-a-{i}")
-        _git(root, "config", "user.email", "two@example.invalid")
-        _git(root, "config", "user.name", "Two")
-        with (root / "src/app/a.py").open("a", encoding="utf-8") as handle:
-            handle.write("# second author\n")
-        _commit(root, "second-author")
 
-        payload = hotspot_focus_audit(
-            repository_root=root,
-            source_root=root / "src/app",
-            tests_root=root / "tests",
-            package_name="app",
-            tests_package_name="tests",
-            top_n=3,
-            history_policy="required",
-            discovery_mode="git",
+    def test_history_unavailable_unknown_and_projection_bounded(self):
+        result = self.audit(top_n=1)
+        self.assertFalse(result["evidence"]["history"]["available"])
+        (candidate,) = result["candidates"]
+        self.assertIsNone(candidate["facts"]["churn_commits"])
+        self.assertIsNone(candidate["facts"]["confirmed_tests"])
+        self.assertEqual(candidate["target"], "pkg/a.py")
+        self.assertEqual(result["deferred_evidence"][0]["target"], "pkg/b.py")
+        self.assertEqual(
+            self.audit(ranking_dimensions=("source_lines",))["candidates"][0]["target"],
+            "pkg/b.py",
         )
-        errors = validate_probe_contract(payload)
-        assert not errors, errors
-        assert payload["interpretation"]["opaque_composite_score"] is False
-        assert payload["interpretation"]["ranking_policy"] == "lexicographic"
-        first = payload["candidates"][0]
-        assert first["target"] == "src/app/a.py", first
-        facts = first["facts"]
-        assert facts["fan_in"] == 2, facts
-        assert facts["churn_commits"] >= 5, facts
-        assert facts["distinct_authors"] == 2, facts
-        assert 0 < facts["top_author_share"] < 1, facts
-        assert facts["confirmed_tests"] == 1, facts
-        assert facts["largest_definitions"][0]["qualified_name"] == "a"
-        assert facts["largest_definitions"][0]["lines"] >= 4
-        assert "risk_score" not in facts
-        assert "score" not in facts
+        with self.assertRaises(HotspotFocusError):
+            self.audit(history_policy="required")
 
-        static_only = hotspot_focus_audit(
-            repository_root=root,
-            source_root=root / "src/app",
-            tests_root=None,
-            package_name="app",
-            top_n=2,
-            history_policy="disabled",
-            discovery_mode="filesystem",
+    def test_git_churn_can_prioritize_a_shorter_sample(self):
+        (self.root / "pkg").mkdir()
+        (self.root / "pkg/b.py").write_text("value = 1\n")
+        for args in (
+            ("init", "-q"),
+            ("add", "pkg"),
+            (
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "commit",
+                "-qm",
+                "fixture",
+            ),
+        ):
+            subprocess.run(["git", *args], cwd=self.root, check=True, timeout=10)
+        result = self.audit(history_policy="required")
+        first = result["candidates"][0]
+        self.assertEqual(first["target"], "pkg/b.py")
+        self.assertEqual(first["facts"]["churn_commits"], 1)
+        self.assertNotIn("fixture@example.invalid", json.dumps(result))
+
+    def test_no_fallback_or_unavailable_dimensions_as_rankers(self):
+        with self.assertRaises(HotspotFocusError):
+            self.audit(ranking_dimensions=("fan_in",))
+        self.provider.unlink()
+        with patch(
+            f"{__package__}.hotspot_focus._git_history",
+            side_effect=AssertionError("fallback"),
+        ):
+            report = self.audit()
+        self.assertEqual(report["evidence"]["status"], "INCOMPLETE")
+        self.assertEqual(report["candidates"], [])
+
+    def test_cli_and_retired_options(self):
+        args = [
+            "hotspot-focus",
+            "--repository-root",
+            str(self.root),
+            "--source-root",
+            str(self.root / "pkg"),
+            "--hashmarks-executable",
+            str(self.provider),
+            "--state-dir",
+            "state",
+            "--history-policy",
+            "disabled",
+            "--artifact",
+            "report.json",
+            "--quiet",
+        ]
+        main(args)
+        result = json.loads((self.root / "report.json").read_text())
+        self.assertEqual(result["evidence"]["status"], "OBSERVED")
+        self.assertEqual(
+            json.loads((self.root / "argv.json").read_text())[-2:],
+            ["navigation-profile", "--path=pkg"],
         )
-        assert validate_probe_contract(static_only) == []
-        assert static_only["evidence"]["history"]["available"] is False
-        assert static_only["evidence"]["test_tree_available"] is False
-        for candidate in static_only["candidates"]:
-            assert candidate["facts"]["churn_commits"] is None
-            assert candidate["facts"]["confirmed_tests"] is None
-        codes = {item["code"] for item in static_only["uncertainty"]}
-        assert "test_tree_unavailable" in codes
-
-        try:
-            hotspot_focus_audit(
-                repository_root=root,
-                source_root=root / "src/app",
-                package_name="app",
-                history_policy="required",
-                history_max_bytes=8,
-                discovery_mode="git",
-            )
-        except ValueError as exc:
-            assert "byte bound" in str(exc)
-        else:
-            raise AssertionError(
-                "tiny history byte bound must fail closed when history is required"
-            )
-
-        print(
-            json.dumps(
-                {
-                    "status": "PASS",
-                    "cases": [
-                        "visible-independent-dimensions",
-                        "lexicographic-ranking-no-opaque-score",
-                        "static-fan-in",
-                        "bounded-git-churn",
-                        "anonymized-author-concentration",
-                        "confirmed-test-evidence",
-                        "static-only-unknown-not-zero",
-                        "hard-history-byte-bound",
-                        "common-contract",
-                    ],
-                },
-                sort_keys=True,
-            )
-        )
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            main([*args, "--package-name", "pkg"])
 
 
 if __name__ == "__main__":
-    main()
+    unittest.main()

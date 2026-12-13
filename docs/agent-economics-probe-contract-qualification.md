@@ -1,5 +1,7 @@
 # P4 — Common Agent Economics Probe Contract Qualification
 
+> Historical qualification. The retired source scanners and their checks are available at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics). See the [current focus commands and validation](agent-economics-probes.md#provider-backed-focus-commands) for the Hashmarks handoff.
+
 Phase 4 establishes the reusable JSON envelope for every Agent Economics Probe.
 
 ## Contract authority

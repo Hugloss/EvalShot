@@ -1,0 +1,20 @@
+{
+  "adapter": "codex",
+  "capabilities": [
+    "shell",
+    "workspace_edit",
+    "mcp",
+    "jsonl_trace",
+    "native_config"
+  ],
+  "configuration": {
+    "controlled_subject": "hashmarks",
+    "native_host": true,
+    "timeout_seconds": 600
+  },
+  "id": "codex-native",
+  "identity": {
+    "id": "codex-native",
+    "version": "host-config-v1"
+  }
+}

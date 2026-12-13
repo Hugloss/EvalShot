@@ -6,7 +6,6 @@ import dataclasses
 import hashlib
 import os
 import platform
-import shutil
 from collections.abc import Mapping
 import tempfile
 import time
@@ -414,7 +413,8 @@ def _materialize_fixtures(
             source.relative_to(suite_root.resolve())
         except ValueError as exc:
             raise TrialAdmissionError("fixture source escapes suite") from exc
-        if hashlib.sha256(source.read_bytes()).hexdigest() != fixture["sha256"]:
+        payload = source.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != fixture["sha256"]:
             raise TrialAdmissionError("fixture changed after suite validation")
         target = (workspace / fixture["target"]).resolve()
         try:
@@ -426,7 +426,7 @@ def _materialize_fixtures(
                 f"fixture target already exists: {fixture['target']}"
             )
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        target.write_bytes(payload)
 
 
 @contextmanager

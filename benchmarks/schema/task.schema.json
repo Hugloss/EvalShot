@@ -43,6 +43,14 @@
         "tree": {
           "type": "string",
           "pattern": "^[0-9a-f]{40}$"
+        },
+        "history": {
+          "type": "string",
+          "enum": [
+            "full",
+            "commit-only"
+          ],
+          "description": "Git history supplied to the trial. Omission preserves full-history materialization; commit-only fetches the selected commit into an independent shallow object store without other refs."
         }
       }
     },

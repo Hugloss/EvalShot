@@ -150,6 +150,16 @@ def doctor(repository_root: Path) -> dict[str, object]:
             },
         },
         "suggestions": {
+            "focus_provider": {
+                "provider": "hashmarks",
+                "required_options": ["--hashmarks-executable", "--state-dir"],
+                "configuration_selected": False,
+            },
+            "context_provider": {
+                "provider": "hashmarks",
+                "required_options": ["--hashmarks-executable", "--state-dir", "--level"],
+                "configuration_selected": False,
+            },
             "source_roots": sources,
             "source_root_evidence": [
                 {"path": item, "status": "DETECTED", "basis": "python_package_layout"}
@@ -167,11 +177,10 @@ def doctor(repository_root: Path) -> dict[str, object]:
         },
         "ambiguity": ambiguity,
         "readiness": {
-            "context_focus": "READY",
-            "hotspot_focus": "READY" if len(sources) == 1 else "NEEDS_SOURCE_ROOT",
-            "test_focus": "READY"
-            if len(sources) == 1 and len(tests) == 1
-            else "NEEDS_CONFIG",
+            "context_focus": "NEEDS_PROVIDER_CONFIG",
+            "refactor_focus": "NEEDS_PROVIDER_CONFIG",
+            "hotspot_focus": "NEEDS_PROVIDER_CONFIG",
+            "test_focus": "NEEDS_PROVIDER_CONFIG",
             "quality_debt": (
                 "READY"
                 if ruff is not None

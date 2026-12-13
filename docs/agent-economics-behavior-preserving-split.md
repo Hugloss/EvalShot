@@ -53,7 +53,7 @@ Document the behavior-preserving split contract and its non-authority boundary. 
 
 ### BP1 — Pre-edit behavioral evidence
 
-Review whether `test-focus`, provider evidence, and repository-declared gates can establish direct owning tests, affected tests, broader gates, and important uncovered behavior. If evidence is insufficient, emit a **test-strengthening requirement**, not an edit recommendation.
+Use `test-focus` to identify related verification paths. Check owning tests separately against qualified provider evidence. Review repository-declared gates and important uncovered behavior. If evidence is insufficient, emit a **test-strengthening requirement**, not an edit recommendation.
 
 Prefer composing existing evidence over inventing a coverage score. If coverage data is admitted later, preserve exact producer/provenance/scope and never equate line coverage with behavioral adequacy.
 
@@ -113,17 +113,17 @@ Existing capabilities already cover most of the workflow:
 
 - `quality-debt` and `hotspot-focus` explicitly make ranking investigation-only rather than edit authority.
 - `quality-debt` routes a debt candidate to `test-focus` before editing.
-- `test-focus` distinguishes confirmed ownership from naming/path conventions, emits affected tests, requires repository-supplied broader gates, and explicitly states that focused suggestions never prove broader verification unnecessary.
+- `test-focus` groups advisory Hashmarks verification paths and caller-supplied gates. Only separate, target-bound evidence can establish exact ownership.
 - `working_evidence.evidence_stop_facts` can fail closed when declared risk boundaries lack fresh direct provider proof.
 - `repair_packet` keeps verification incomplete and CI separate.
 
-The missing reusable boundary is **pre-edit behavior protection readiness**. Today `test-focus` can say that a source has confirmed owning tests, but confirmed ownership is not the same fact as "the behavior we intend to preserve has been demonstrated by executable passing evidence." A test may import the source yet fail, be stale, cover only a neighboring behavior, or never have been executed in the current source state.
+The missing reusable boundary is **pre-edit behavior protection readiness**. Even confirmed ownership requires separate execution evidence for the intended behavior. A test may import the source yet fail, be stale, cover only a neighboring behavior, or never have been executed in the current source state.
 
 Therefore the next implementation must not add a coverage score or infer semantic adequacy from imports. Add a small provider-neutral **behavior-preservation evidence contract** that can bind:
 
 - exact target/source identity;
 - declared behavior/risk boundaries supplied by the caller or evidence provider;
-- confirmed owning-test references from `test-focus`;
+- confirmed owning-test references from a qualified provider;
 - a target-bound ownership packet tying those exact test identities to the exact target/source state and provider evidence;
 - execution receipts proving the selected pre-edit tests actually passed against the bound source state;
 - freshness/provider references when external repository intelligence is used;

@@ -10,7 +10,9 @@ from benchmarks.harness.identity import (
     EXECUTION_EVIDENCE_CONTRACT,
     REPLICATE_EVIDENCE_CONTRACT,
     REPLICATE_SCORE_CONTRACT,
+    TRIAL_OUTCOME_CONTRACT,
     canonical_json,
+    definition_id,
     digest,
     execution_evidence_id,
     score_projection_id,
@@ -20,6 +22,56 @@ from benchmarks.harness.receipt import is_complete_receipt
 
 def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
+
+
+def _projection_error(receipt: dict, observations: dict[str, dict]) -> str | None:
+    """Check receipt fields against the same trial's sealed adapter observations."""
+    execution = receipt["execution"]
+    if "outcome_contract" not in execution and "trial.outcome" not in observations:
+        return None  # Historical bundles did not claim a sealed terminal outcome.
+    if execution.get("outcome_contract") != TRIAL_OUTCOME_CONTRACT:
+        return "unsupported trial outcome contract"
+    scoring = receipt.get("scoring")
+    measurements = receipt.get("measurements")
+    if not isinstance(scoring, dict) or not isinstance(measurements, dict):
+        return "trial outcome is missing grade or measurements"
+    try:
+        frozen = definition_id(
+            experiment=receipt["experiment"], task=receipt["task"], condition=receipt["condition"],
+            trial=execution["trial_index"], seed=execution.get("seed"),
+            replicate_id=execution.get("replicate_id"),
+        )
+    except (KeyError, ValueError, TypeError):
+        return "sealed trial definition inputs are missing or invalid"
+    if frozen != receipt.get("definition_id"):
+        return "sealed trial definition identity mismatch"
+    expected = {
+        "contract": TRIAL_OUTCOME_CONTRACT,
+        "definition_id": receipt.get("definition_id"),
+        "projection_identity": scoring.get("projection_identity"),
+        "status": receipt.get("status"),
+    }
+    if observations.get("trial.outcome") != expected:
+        return "terminal outcome differs from the sealed trial"
+    agent = observations.get("agent.completed")
+    oracle = observations.get("oracle.graded")
+    if receipt.get("status") in {"PASS", "FAIL"} and (agent is None or oracle is None):
+        return "terminal grade lacks a sealed observation"
+    agent_payload = agent.get("payload") if agent is not None else {}
+    if not isinstance(agent_payload, dict) or any(
+        canonical_json(execution.get(field)) != canonical_json(agent_payload.get(observed))
+        for field, observed in (("agent_terminal", "terminal_event"), ("agent_answer", "final_message"))
+    ):
+        return "agent outcome differs from the sealed trial"
+    if canonical_json(measurements.get("agent")) != canonical_json(
+        agent.get("measurements") if agent is not None else {}
+    ):
+        return "agent usage or measurements differ from the sealed trial"
+    if oracle is not None and canonical_json(scoring.get("oracle_grade")) != canonical_json(
+        oracle.get("payload")
+    ):
+        return "oracle grade differs from the sealed trial"
+    return None
 
 
 def verify_bundle(directory: Path) -> tuple[bool, str | None]:
@@ -96,11 +148,19 @@ def verify_bundle(directory: Path) -> tuple[bool, str | None]:
     lines = events.splitlines()
     if events_evidence.get("event_count") != len(lines):
         return False, "event count differs from receipt"
+    observations = {}
     for sequence, line in enumerate(lines):
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
             return False, f"event {sequence} is not valid JSON"
+        if not isinstance(event, dict):
+            return False, f"event {sequence} is not an object"
+        kind = event.get("kind")
+        if kind in ("agent.completed", "oracle.graded", "trial.outcome"):
+            if kind in observations or not isinstance(event.get("payload"), dict):
+                return False, f"invalid or repeated {kind} observation"
+            observations[kind] = event["payload"]
         if event.get("trial_id") != trial_id:
             return False, f"event {sequence} trial identity mismatch"
         if event.get("sequence") != sequence:
@@ -113,7 +173,11 @@ def verify_bundle(directory: Path) -> tuple[bool, str | None]:
         return False, "event seal differs from receipt"
     if canonical_json(seal_value) != seal:
         return False, "event seal is not canonical JSON"
+    if error := _projection_error(receipt, observations):
+        return False, error
     contract = execution.get("evidence_contract")
+    if "outcome_contract" in execution and contract is None:
+        return False, "terminal outcome lacks execution evidence"
     if contract is not None:
         if contract not in {EXECUTION_EVIDENCE_CONTRACT, REPLICATE_EVIDENCE_CONTRACT}:
             return False, "unsupported execution evidence contract"

@@ -1,0 +1,601 @@
+{
+  "conditions": [
+    {
+      "agent": "codex-native",
+      "id": "none-codex-native",
+      "replicate_ids": [
+        9301,
+        9302,
+        9303
+      ],
+      "subject": "none",
+      "trials": 3
+    },
+    {
+      "agent": "codex-native",
+      "id": "hashmarks-codex-native",
+      "replicate_ids": [
+        9301,
+        9302,
+        9303
+      ],
+      "subject": "hashmarks",
+      "trials": 3
+    }
+  ],
+  "execution_order": [
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-service"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-service"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-service"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-service"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-service"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-service"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-storage"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-storage"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-storage"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-storage"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-storage"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-storage"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-validation"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-validation"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-validation"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-validation"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-validation"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-validation"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-test"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-test"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-config"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-config"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-config"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-config"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-config"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-config"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-authority"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "py-authority"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-authority"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "py-authority"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-authority"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "py-authority"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-api"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-api"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-api"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-api"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-api"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-api"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-panel"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-panel"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-panel"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-panel"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-panel"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-panel"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-selection"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-selection"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-selection"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-selection"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-selection"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-selection"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-test"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-test"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-package"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-package"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-package"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-package"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-package"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-package"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-vite"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "ts-vite"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-vite"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "ts-vite"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-vite"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "ts-vite"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-schema"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-schema"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-schema"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-schema"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-schema"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-schema"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-package"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-package"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-package"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-package"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-package"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-package"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-checksum"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-checksum"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-checksum"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-checksum"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-checksum"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-checksum"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-test"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-test"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-test"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-make"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-make"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-make"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-make"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-make"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-make"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-config"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9301,
+      "task_id": "rel-config"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-config"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9302,
+      "task_id": "rel-config"
+    },
+    {
+      "condition_id": "hashmarks-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-config"
+    },
+    {
+      "condition_id": "none-codex-native",
+      "replicate_id": 9303,
+      "task_id": "rel-config"
+    }
+  ],
+  "id": "repository-intelligence-edit-verifier-localization-v1",
+  "scoring": {
+    "id": "edit-verifier-localization-diagnostic",
+    "metrics": [
+      "first_edit_localization",
+      "related_verification_localization",
+      "semantic_gradeability",
+      "format_compliance"
+    ],
+    "version": 3
+  },
+  "suite": "repository-intelligence",
+  "tasks": [
+    "py-service",
+    "py-storage",
+    "py-validation",
+    "py-test",
+    "py-config",
+    "py-authority",
+    "ts-api",
+    "ts-panel",
+    "ts-selection",
+    "ts-test",
+    "ts-package",
+    "ts-vite",
+    "rel-schema",
+    "rel-package",
+    "rel-checksum",
+    "rel-test",
+    "rel-make",
+    "rel-config"
+  ],
+  "version": 3
+}

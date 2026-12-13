@@ -3,22 +3,28 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import shutil
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from .bounded_process import ProcessLimits, run_bounded
+from .bounded_process import ProcessLimits, command_identity, run_bounded
+from .hashmarks_cli import (
+    hashmarks_argv,
+    hashmarks_base,
+    read_packet,
+    resolve_executable,
+)
 from .workspace_state import (
     WorkspaceStateError,
     changed_tracked_paths,
     tracked_workspace_state,
 )
 
-SNAPSHOT_SCHEMA = "agentscookbook-refactor-locality-snapshot/v1"
-COMPARISON_SCHEMA = "agentscookbook-refactor-locality-comparison/v1"
-DECISION_SCHEMA = "agentscookbook-refactor-locality-decision/v1"
+SNAPSHOT_SCHEMA = "evalshot-refactor-locality-snapshot/v2"
+COMPARISON_SCHEMA = "evalshot-refactor-locality-comparison/v2"
+DECISION_SCHEMA = "evalshot-refactor-locality-decision/v2"
 HASHMARKS_STRUCTURAL_LOCALITY_SCHEMA = "hashmarks.structural-locality.v1"
-HASHMARKS_OBSERVATION_SCHEMA = "agentscookbook-hashmarks-locality-observation/v1"
+HASHMARKS_OBSERVATION_SCHEMA = "evalshot-hashmarks-locality-observation/v2"
 
 KEEP_COHESIVE_AUTHORITY = "KEEP_COHESIVE_AUTHORITY"
 DECOMPOSITION_JUSTIFIED = "DECOMPOSITION_JUSTIFIED"
@@ -134,13 +140,24 @@ def _hashmarks_identity(payload: Mapping[str, object]) -> str:
     )
 
 
-def _bounded_command_identity(argv: Sequence[str], cwd: str = ".") -> str:
-    raw = json.dumps(
-        {"argv": list(argv), "cwd": cwd},
-        sort_keys=True,
-        separators=(",", ":"),
-    ).encode()
-    return "sha256:" + hashlib.sha256(raw).hexdigest()
+def _locality_argv(
+    executable: str,
+    target: str,
+    max_depth: int,
+    call_limit: int,
+    ref_limit: int,
+) -> tuple[str, ...]:
+    return hashmarks_argv(
+        hashmarks_base(executable, None),
+        "structural-locality",
+        "--max-depth",
+        str(max_depth),
+        "--call-limit",
+        str(call_limit),
+        "--ref-limit",
+        str(ref_limit),
+        operand=target,
+    )
 
 
 def _artifact_identity_valid(payload: Mapping[str, object]) -> bool:
@@ -232,10 +249,8 @@ def locality_snapshot(
         value_kind = str(row.get("value_kind") or "")
         value_evidence_identity = str(row.get("value_evidence_identity") or "")
         exact_caller_count = row.get("exact_caller_count", 0)
-        exact_non_verifier_caller_count = row.get(
-            "exact_non_verifier_caller_count", exact_caller_count
-        )
-        direct_verifier_count = row.get("direct_verifier_count", 0)
+        exact_non_verifier_caller_count = row.get("exact_non_verifier_caller_count")
+        direct_verifier_count = row.get("direct_verifier_count")
         caller_reference_bound_complete = bool(
             row.get("caller_reference_bound_complete", False)
         )
@@ -257,13 +272,19 @@ def locality_snapshot(
             or not isinstance(exact_caller_count, int)
             or isinstance(exact_caller_count, bool)
             or exact_caller_count < 0
-            or not isinstance(exact_non_verifier_caller_count, int)
-            or isinstance(exact_non_verifier_caller_count, bool)
-            or exact_non_verifier_caller_count < 0
-            or exact_non_verifier_caller_count > exact_caller_count
-            or not isinstance(direct_verifier_count, int)
-            or isinstance(direct_verifier_count, bool)
-            or direct_verifier_count < 0
+            or (
+                exact_non_verifier_caller_count is not None
+                and (
+                    type(exact_non_verifier_caller_count) is not int
+                    or not 0 <= exact_non_verifier_caller_count <= exact_caller_count
+                )
+            )
+            or (
+                direct_verifier_count is not None
+                and (
+                    type(direct_verifier_count) is not int or direct_verifier_count < 0
+                )
+            )
         ):
             raise ValueError(
                 "symbols must contain valid path/qualname/span/depth/kind evidence"
@@ -425,7 +446,7 @@ def _hashmarks_packet_validation(
     freshness = packet.get("freshness")
     if not isinstance(freshness, Mapping):
         errors.append("hashmarks-freshness")
-    elif freshness.get("state") != "current":
+    elif freshness.get("state") != "current" or freshness.get("stale") is True:
         incomplete.append("hashmarks-current-freshness")
     claims = packet.get("claims")
     if not isinstance(claims, Mapping):
@@ -487,6 +508,7 @@ def _observation_semantic(
     executable: str,
     argv: Sequence[str],
     command_identity: str,
+    environment_identity: str,
     packet: Mapping[str, object] | None,
     status: str,
     classification: str,
@@ -506,6 +528,7 @@ def _observation_semantic(
         "executable": executable,
         "argv": list(argv),
         "command_identity": command_identity,
+        "environment_identity": environment_identity,
         "packet_evidence_identity": None
         if packet is None
         else packet.get("evidence_identity"),
@@ -547,8 +570,7 @@ def observe_hashmarks_locality(
         raise ValueError(f"repository root does not exist: {root}")
     if not target.strip():
         raise ValueError("target must be non-empty")
-    if shutil.which(hashmarks_executable) is None:
-        raise ValueError(f"Hashmarks executable not found: {hashmarks_executable}")
+    hashmarks_executable = resolve_executable(hashmarks_executable)
 
     try:
         before = tracked_workspace_state(root)
@@ -557,18 +579,8 @@ def observe_hashmarks_locality(
             "authoritative Hashmarks observation requires bounded Git tracked-byte identity"
         ) from exc
 
-    argv = (
-        hashmarks_executable,
-        "--workspace",
-        ".",
-        "structural-locality",
-        target,
-        "--max-depth",
-        str(max_depth),
-        "--call-limit",
-        str(call_limit),
-        "--ref-limit",
-        str(ref_limit),
+    argv = _locality_argv(
+        hashmarks_executable, target, max_depth, call_limit, ref_limit
     )
     result = run_bounded(
         repository_root=root,
@@ -604,18 +616,15 @@ def observe_hashmarks_locality(
         classification = "tracked_workspace_mutation"
     else:
         try:
-            parsed = json.loads(result.stdout.decode("utf-8", errors="strict"))
-        except (UnicodeDecodeError, json.JSONDecodeError):
+            parsed = read_packet(result)
+        except ValueError:
             classification = "invalid_hashmarks_json"
         else:
-            if not isinstance(parsed, Mapping):
+            errors, _ = _hashmarks_packet_validation(parsed)
+            if errors or parsed.get("target") != target:
                 classification = "invalid_hashmarks_packet"
             else:
-                errors, _ = _hashmarks_packet_validation(parsed)
-                if errors:
-                    classification = "invalid_hashmarks_packet"
-                else:
-                    packet = parsed
+                packet = parsed
 
     status = "PASS" if classification == "pass" and packet is not None else "FAIL"
     semantic = _observation_semantic(
@@ -623,6 +632,7 @@ def observe_hashmarks_locality(
         executable=hashmarks_executable,
         argv=argv,
         command_identity=result.command_identity,
+        environment_identity=result.environment_identity,
         packet=packet,
         status=status,
         classification=classification,
@@ -669,23 +679,19 @@ def _observation_receipt_matches(
         or isinstance(argv, (str, bytes, bytearray))
     ):
         return False
-    expected_argv = [
+    expected_argv = _locality_argv(
         str(executable),
-        "--workspace",
-        ".",
-        "structural-locality",
         str(packet.get("target") or ""),
-        "--max-depth",
-        str(bounds.get("max_depth")),
-        "--call-limit",
-        str(bounds.get("call_limit_per_symbol")),
-        "--ref-limit",
-        str(bounds.get("ref_limit_per_symbol")),
-    ]
-    observed_argv = [str(value) for value in argv]
-    if observed_argv != expected_argv:
+        bounds.get("max_depth"),
+        bounds.get("call_limit_per_symbol"),
+        bounds.get("ref_limit_per_symbol"),
+    )
+    environment_identity = receipt.get("environment_identity")
+    if tuple(argv) != expected_argv or not _nonempty(environment_identity):
         return False
-    if receipt.get("command_identity") != _bounded_command_identity(observed_argv):
+    if receipt.get("command_identity") != command_identity(
+        expected_argv, ".", environment_identity
+    ):
         return False
     return (
         receipt.get("status") == "PASS"
@@ -757,7 +763,6 @@ def locality_snapshot_from_hashmarks(
         verifier_paths, (str, bytes, bytearray)
     ):
         raise ValueError("Hashmarks verification_paths is malformed")
-    verifier_file_set = {str(value) for value in verifier_paths if _nonempty(value)}
 
     raw_nodes = packet["nodes"]
     assert isinstance(raw_nodes, Sequence)
@@ -811,11 +816,13 @@ def locality_snapshot_from_hashmarks(
             )
         if any(not _nonempty(caller.get("path")) for caller in caller_rows):
             raise ValueError(f"exact caller rows require paths for {symbol_id}")
-        exact_non_verifier_caller_count = sum(
-            1
-            for caller in caller_rows
-            if str(caller.get("path") or "") not in verifier_file_set
-        )
+        # v1 paths scope the target's related tests. They cannot establish
+        # individual caller roles, even when every caller row was returned.
+        if value is not None and value.get("value_kind") in {
+            "shared_reuse",
+            "direct_test_seam",
+        }:
+            incomplete.append(f"caller-roles:{symbol_id}")
         structure_kind = (
             str(value.get("structure_kind") or "") if value is not None else ""
         ) or ("forwarding_helper" if forwarding is True else "implementation")
@@ -845,11 +852,11 @@ def locality_snapshot_from_hashmarks(
                 if value is None
                 else repository_identity,
                 "exact_caller_count": caller_count,
-                "exact_non_verifier_caller_count": exact_non_verifier_caller_count,
+                "exact_non_verifier_caller_count": None,
                 "caller_reference_bound_complete": caller_complete,
                 # Hashmarks v1 exposes related verifier paths, not exact
                 # symbol-to-test seam ownership. Do not manufacture direct seams.
-                "direct_verifier_count": 0,
+                "direct_verifier_count": None,
                 "provider_symbol_evidence_identity": raw.get(
                     "symbol_evidence_identity"
                 ),
@@ -887,6 +894,10 @@ def locality_snapshot_from_hashmarks(
         dimension: int(provider_dimensions[dimension])
         for dimension in LOCALITY_DIMENSIONS
     }
+    normalized["provider_version"] = packet["provider_version"]
+    normalized["provider_implementation_identity"] = packet[
+        "provider_implementation_identity"
+    ]
     normalized["provider_packet_schema"] = HASHMARKS_STRUCTURAL_LOCALITY_SCHEMA
     normalized["provider_packet_identity"] = packet["evidence_identity"]
     normalized["provider_observation_identity"] = (
@@ -955,9 +966,8 @@ def _structural_value_is_credible(row: Mapping[str, object]) -> bool:
     value_identity = row.get("value_evidence_identity")
     structure_kind = str(row.get("structure_kind") or "implementation")
     forwarding_only = bool(row.get("forwarding_only", False))
-    caller_count = row.get("exact_caller_count", 0)
-    non_verifier_caller_count = row.get("exact_non_verifier_caller_count", caller_count)
-    verifier_count = row.get("direct_verifier_count", 0)
+    non_verifier_caller_count = row.get("exact_non_verifier_caller_count")
+    verifier_count = row.get("direct_verifier_count")
     value_provider = row.get("value_evidence_provider")
     value_repository_identity = row.get("value_repository_identity")
     if (
@@ -1007,6 +1017,7 @@ def _structural_value_is_credible(row: Mapping[str, object]) -> bool:
 def _introduced_structure_evidence(
     pre_snapshot: Mapping[str, object],
     post_snapshot: Mapping[str, object],
+    introduced_ids: list[str] | None = None,
 ) -> tuple[list[dict[str, object]], list[str], list[str], list[dict[str, str]]]:
     pre_symbols = _symbol_map(pre_snapshot)
     post_symbols = _symbol_map(post_snapshot)
@@ -1014,7 +1025,12 @@ def _introduced_structure_evidence(
     unjustified: list[str] = []
     easy_path: list[str] = []
     anti_patterns: list[dict[str, str]] = []
-    for key in sorted(set(post_symbols) - set(pre_symbols)):
+    if introduced_ids is None:
+        keys = sorted(set(post_symbols) - set(pre_symbols))
+    else:
+        lookup = {f"{path}::{name}": (path, name) for path, name in post_symbols}
+        keys = [lookup[symbol] for symbol in introduced_ids]
+    for key in keys:
         row = post_symbols[key]
         path, qualname = key
         structure_kind = str(row.get("structure_kind") or "implementation")
@@ -1058,10 +1074,9 @@ def _introduced_structure_evidence(
                 "value_evidence_identity": value_identity,
                 "exact_caller_count": row.get("exact_caller_count", 0),
                 "exact_non_verifier_caller_count": row.get(
-                    "exact_non_verifier_caller_count",
-                    row.get("exact_caller_count", 0),
+                    "exact_non_verifier_caller_count"
                 ),
-                "direct_verifier_count": row.get("direct_verifier_count", 0),
+                "direct_verifier_count": row.get("direct_verifier_count"),
                 "caller_reference_bound_complete": row.get(
                     "caller_reference_bound_complete", False
                 ),
@@ -1078,9 +1093,58 @@ def _introduced_structure_evidence(
     )
 
 
+def _native_delta_issues(
+    delta: Mapping[str, object] | None,
+    before: Mapping[str, object],
+    after: Mapping[str, object],
+) -> list[str]:
+    """Check transport integrity and bind the provider's decision to this pair."""
+    if delta is None:
+        return ["hashmarks-delta-unavailable"]
+    bindings = {
+        "schema": "hashmarks.structural-locality-delta.v1",
+        "target": before.get("target"),
+        "before_evidence_identity": before.get("provider_evidence_identity"),
+        "after_evidence_identity": after.get("provider_evidence_identity"),
+        "before_repository_identity": before.get("repository_identity"),
+        "after_repository_identity": after.get("repository_identity"),
+        "measurement_configuration_identity": before.get(
+            "measurement_configuration_identity"
+        ),
+    }
+    semantic = {
+        key: value for key, value in delta.items() if key != "evidence_identity"
+    }
+    if any(delta.get(key) != value for key, value in bindings.items()) or delta.get(
+        "evidence_identity"
+    ) != _hashmarks_identity(semantic):
+        return ["hashmarks-delta-binding"]
+    reasons = delta.get("incomparability_reasons")
+    if not isinstance(reasons, list) or not all(_nonempty(r) for r in reasons):
+        return ["hashmarks-delta-invalid"]
+    if delta.get("comparable") is not True or reasons:
+        return [f"hashmarks-delta:{r}" for r in reasons] or [
+            "hashmarks-delta-incomparable"
+        ]
+    dimensions = delta.get("dimension_delta")
+    introduced = delta.get("introduced_symbol_ids")
+    known = {f"{path}::{name}" for path, name in _symbol_map(after)}
+    if (
+        not isinstance(dimensions, dict)
+        or any(type(dimensions.get(field)) is not int for field in LOCALITY_DIMENSIONS)
+        or not isinstance(introduced, list)
+        or not all(isinstance(item, str) and item in known for item in introduced)
+        or len(set(introduced)) != len(introduced)
+    ):
+        return ["hashmarks-delta-invalid"]
+    return []
+
+
 def compare_locality(
     pre_snapshot: Mapping[str, object],
     post_snapshot: Mapping[str, object],
+    *,
+    _observed_delta: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     unresolved: list[str] = []
     if not _artifact_identity_valid(pre_snapshot):
@@ -1092,14 +1156,25 @@ def compare_locality(
         or post_snapshot.get("schema") != SNAPSHOT_SCHEMA
     ):
         unresolved.append("valid-locality-snapshots")
-    if pre_snapshot.get("target") != post_snapshot.get("target"):
-        unresolved.append("same-semantic-target")
-    if pre_snapshot.get("measurement_configuration_identity") != post_snapshot.get(
-        "measurement_configuration_identity"
-    ):
-        unresolved.append("comparable-measurement-configuration")
-    if pre_snapshot.get("provider") != post_snapshot.get("provider"):
-        unresolved.append("same-measurement-provider")
+    native = any(
+        item.get("provider") == "hashmarks" or "provider_packet_schema" in item
+        for item in (pre_snapshot, post_snapshot)
+    )
+    delta_issues = []
+    if native:
+        delta_issues = _native_delta_issues(
+            _observed_delta, pre_snapshot, post_snapshot
+        )
+        unresolved.extend(delta_issues)
+    else:
+        if pre_snapshot.get("target") != post_snapshot.get("target"):
+            unresolved.append("same-semantic-target")
+        if pre_snapshot.get("measurement_configuration_identity") != post_snapshot.get(
+            "measurement_configuration_identity"
+        ):
+            unresolved.append("comparable-measurement-configuration")
+        if pre_snapshot.get("provider") != post_snapshot.get("provider"):
+            unresolved.append("same-measurement-provider")
     pre_claims = pre_snapshot.get("claims")
     post_claims = post_snapshot.get("claims")
     pre_independent = (
@@ -1119,7 +1194,9 @@ def compare_locality(
     distinct_source = pre_snapshot.get("source_identity") != post_snapshot.get(
         "source_identity"
     )
-    if same_repository and not (proposed_post and distinct_source):
+    if native and not (pre_independent and post_independent):
+        unresolved.append("hashmarks-execution-unobserved")
+    if not native and same_repository and not (proposed_post and distinct_source):
         unresolved.append("distinct-observed-state-or-proposal")
     for label, snapshot in (("pre", pre_snapshot), ("post", post_snapshot)):
         if snapshot.get("unresolved_evidence"):
@@ -1142,7 +1219,7 @@ def compare_locality(
     worsened: list[str] = []
     improved: list[str] = []
     hard_regressions: list[str] = []
-    for dimension in LOCALITY_DIMENSIONS:
+    for dimension in () if delta_issues else LOCALITY_DIMENSIONS:
         pre_value = pre_dimensions.get(dimension)
         post_value = post_dimensions.get(dimension)
         if (
@@ -1153,7 +1230,10 @@ def compare_locality(
         ):
             unresolved.append(f"dimension:{dimension}")
             continue
-        delta = post_value - pre_value
+        if native:
+            delta = _observed_delta["dimension_delta"][dimension]
+        else:
+            delta = post_value - pre_value
         deltas[dimension] = delta
         if delta > 0:
             worsened.append(dimension)
@@ -1162,8 +1242,13 @@ def compare_locality(
         elif delta < 0:
             improved.append(dimension)
 
+    introduced_ids = None
+    if native:
+        introduced_ids = (
+            [] if delta_issues else _observed_delta["introduced_symbol_ids"]
+        )
     introduced, unjustified, easy_path, anti_patterns = _introduced_structure_evidence(
-        pre_snapshot, post_snapshot
+        pre_snapshot, post_snapshot, introduced_ids
     )
     limited_observed_reuse = sorted(
         f"{row['path']}::{row['qualname']}"
@@ -1188,6 +1273,11 @@ def compare_locality(
 
     semantic = {
         "schema": COMPARISON_SCHEMA,
+        "provider_delta_identity": (
+            _observed_delta.get("evidence_identity")
+            if native and not delta_issues
+            else None
+        ),
         "target": pre_snapshot.get("target"),
         "pre_repository_identity": pre_snapshot.get("repository_identity"),
         "post_repository_identity": post_snapshot.get("repository_identity"),
@@ -1213,7 +1303,7 @@ def compare_locality(
         "composite_score_used": False,
         "lower_entrypoint_loc_is_improvement_proof": False,
         "locality_preserved": status == LOCALITY_PRESERVED_OR_IMPROVED,
-        "all_new_structure_earned_value": not unjustified,
+        "all_new_structure_earned_value": None if unresolved else not unjustified,
         "limited_observed_reuse_proves_single_use": False,
         "wrappers_shims_are_default_solution": False,
     }
@@ -1261,7 +1351,9 @@ def decomposition_decision(
         and comparison.get("post_snapshot_identity")
         == post_snapshot.get("evidence_identity")
     )
-    structural_value_complete = not bool(comparison.get("unjustified_new_structures"))
+    structural_value_complete = comparison.get("claims", {}).get(
+        "all_new_structure_earned_value"
+    )
     pre_claims = pre_snapshot.get("claims")
     post_claims = post_snapshot.get("claims")
     independent_structural_evidence = (
@@ -1269,6 +1361,7 @@ def decomposition_decision(
         and isinstance(post_claims, Mapping)
         and pre_claims.get("independent_structural_provider") is True
         and post_claims.get("independent_structural_provider") is True
+        and _nonempty(comparison.get("provider_delta_identity"))
     )
 
     if (
@@ -1379,6 +1472,77 @@ def _write(path: Path | None, payload: Mapping[str, object]) -> None:
         path.write_text(rendered, encoding="utf-8")
 
 
+def _observe_endpoint(
+    args: argparse.Namespace, root: Path, values: Path | None
+) -> dict:
+    observed = observe_hashmarks_locality(
+        repository_root=root,
+        target=args.target,
+        hashmarks_executable=args.hashmarks_executable,
+        max_depth=args.max_depth,
+        call_limit=args.call_limit,
+        ref_limit=args.ref_limit,
+        timeout_seconds=args.timeout_seconds,
+    )
+    packet = observed["packet"]
+    snapshot = None
+    if isinstance(packet, Mapping):
+        snapshot = _locality_snapshot_from_observed_hashmarks(
+            packet=packet,
+            observation_receipt=observed["observation_receipt"],
+            structural_values=_load_structural_values(values),
+        )
+    return {
+        "schema": "evalshot-observed-hashmarks-locality/v2",
+        **observed,
+        "snapshot": snapshot,
+    }
+
+
+def _observe_delta(before: dict, after: dict, timeout: float) -> dict:
+    """Compare the exact observed packets in a temporary directory, outside both roots."""
+    executable = after["observation_receipt"]["executable"]
+    with TemporaryDirectory(prefix="evalshot-locality-") as directory:
+        root = Path(directory)
+        for endpoint, name in ((before, "before.json"), (after, "after.json")):
+            _write(root / name, endpoint["packet"])
+        result = run_bounded(
+            repository_root=root,
+            argv=hashmarks_argv(
+                hashmarks_base(executable, None),
+                "structural-locality-delta",
+                "--before",
+                "before.json",
+                "--after",
+                "after.json",
+            ),
+            limits=ProcessLimits(timeout_seconds=timeout, max_stdout_bytes=2_000_000),
+        )
+    try:
+        packet = read_packet(result)
+    except ValueError as exc:
+        return {"packet": None, "execution": result.metrics(), "error": str(exc)}
+    return {"packet": packet, "execution": result.metrics()}
+
+
+def _decision_from_file(
+    path: Path,
+    pre: dict,
+    post: dict,
+    comparison: dict,
+) -> dict[str, object]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    rows = raw.get("decomposition_evidence") if isinstance(raw, dict) else raw
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("decomposition evidence must be a JSON array of objects")
+    return decomposition_decision(
+        pre_snapshot=pre,
+        post_snapshot=post,
+        comparison=comparison,
+        decomposition_evidence=rows,
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         description=(
@@ -1410,6 +1574,14 @@ def main(argv: list[str] | None = None) -> None:
     )
     observe_parser.add_argument("target")
     observe_parser.add_argument("--repository-root", type=Path, default=Path("."))
+    observe_parser.add_argument(
+        "--before-root",
+        type=Path,
+        help="Observe a second checkout as the baseline and request Hashmarks' native delta.",
+    )
+    observe_parser.add_argument(
+        "--evidence", type=Path, help="Decomposition evidence for a live pair."
+    )
     observe_parser.add_argument("--hashmarks-executable", default="hashmarks")
     observe_parser.add_argument(
         "--values",
@@ -1457,54 +1629,44 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     if args.command == "observe-hashmarks":
-        observed = observe_hashmarks_locality(
-            repository_root=args.repository_root,
-            target=args.target,
-            hashmarks_executable=args.hashmarks_executable,
-            max_depth=args.max_depth,
-            call_limit=args.call_limit,
-            ref_limit=args.ref_limit,
-            timeout_seconds=args.timeout_seconds,
+        if args.evidence and args.before_root is None:
+            parser.error("--evidence requires --before-root for a live comparison")
+        before = (
+            _observe_endpoint(args, args.before_root, None)
+            if args.before_root is not None
+            else None
         )
-        packet = observed.get("packet")
-        receipt = observed.get("observation_receipt")
-        snapshot = None
-        if isinstance(packet, Mapping) and isinstance(receipt, Mapping):
-            snapshot = _locality_snapshot_from_observed_hashmarks(
-                packet=packet,
-                observation_receipt=receipt,
-                structural_values=_load_structural_values(args.values),
-            )
+        observed = _observe_endpoint(args, args.repository_root, args.values)
+        if before is None:
+            _write(args.artifact, observed)
+            if observed["snapshot"] is None:
+                raise SystemExit(1)
+            return
+        pre, post = before["snapshot"], observed["snapshot"]
         payload = {
-            "schema": "agentscookbook-observed-hashmarks-locality/v1",
-            **observed,
-            "snapshot": snapshot,
+            "schema": "evalshot-observed-locality-pair/v1",
+            "before": before,
+            "after": observed,
+            "comparison": None,
         }
-        _write(args.artifact, payload)
-        if snapshot is None:
+        if pre is None or post is None:
+            _write(args.artifact, payload)
             raise SystemExit(1)
-        return
-
-    pre = _load(args.pre)
-    post = _load(args.post)
-    comparison = compare_locality(pre, post)
-    if args.evidence is None:
-        _write(args.artifact, comparison)
-        return
-    raw_evidence = json.loads(args.evidence.read_text(encoding="utf-8"))
-    if isinstance(raw_evidence, dict):
-        rows = raw_evidence.get("decomposition_evidence", [])
+        delta = _observe_delta(before, observed, args.timeout_seconds)
+        payload["delta"] = delta
+        comparison = compare_locality(pre, post, _observed_delta=delta["packet"])
+        payload["comparison"] = comparison
     else:
-        rows = raw_evidence
-    if not isinstance(rows, list):
-        raise ValueError("decomposition evidence must be a JSON array")
-    decision = decomposition_decision(
-        pre_snapshot=pre,
-        post_snapshot=post,
-        comparison=comparison,
-        decomposition_evidence=[row for row in rows if isinstance(row, dict)],
-    )
-    _write(args.artifact, {"comparison": comparison, "decision": decision})
+        pre = _load(args.pre)
+        post = _load(args.post)
+        comparison = compare_locality(pre, post)
+        payload = {"comparison": comparison}
+        if args.evidence is None:
+            _write(args.artifact, comparison)
+            return
+    if args.evidence is not None:
+        payload["decision"] = _decision_from_file(args.evidence, pre, post, comparison)
+    _write(args.artifact, payload)
 
 
 if __name__ == "__main__":

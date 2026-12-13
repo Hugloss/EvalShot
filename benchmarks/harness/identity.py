@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 
+TRIAL_OUTCOME_CONTRACT = "evalshot-trial-outcome.v1"
 EXECUTION_EVIDENCE_CONTRACT = "benchmark-execution-evidence.v2"
 SCORE_PROJECTION_CONTRACT = "benchmark-score-projection.v2"
 REPLICATE_EVIDENCE_CONTRACT = "benchmark-execution-evidence.v3"

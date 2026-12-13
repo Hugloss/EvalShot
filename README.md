@@ -75,6 +75,10 @@ This boundary is why an evaluation can pin a cookbook checkout, run through
 OH-Goon, observe Hashmarks-assisted behavior and still retain one explicit
 owner for the experiment and its claims.
 
+The [Hashmarks/EvalShot consolidation plan](docs/architecture/evaluation-ownership.md#hashmarks-and-evalshot-consolidation)
+records the active handoffs, retired entry points and historical compatibility. It also describes how developer findings and model comparisons
+can use the same qualified results with different comparison controls.
+
 ## Get started
 
 The Python harness uses the standard library and the Python version pinned in

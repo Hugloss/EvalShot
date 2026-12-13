@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import signal
@@ -43,8 +44,8 @@ class ProcessLimits:
     max_stderr_bytes: int = 1_000_000
 
     def __post_init__(self) -> None:
-        if self.timeout_seconds <= 0:
-            raise BoundedProcessError("timeout_seconds must be > 0")
+        if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
+            raise BoundedProcessError("timeout_seconds must be finite and > 0")
         if self.max_stdout_bytes < 1 or self.max_stderr_bytes < 1:
             raise BoundedProcessError("stdout/stderr byte bounds must be >= 1")
 
@@ -107,7 +108,7 @@ def _environment_evidence(
     return "sha256:" + hashlib.sha256(raw).hexdigest(), tuple(sorted(semantic))
 
 
-def _identity(
+def command_identity(
     argv: Sequence[str],
     cwd_relative: str,
     environment_identity: str,
@@ -222,7 +223,7 @@ def run_bounded(
     environment_identity, environment_variables = _environment_evidence(
         runtime_environment
     )
-    command_identity = _identity(argv, cwd_relative, environment_identity)
+    identity = command_identity(argv, cwd_relative, environment_identity)
     started = time.perf_counter()
     child_environment = os.environ.copy() if inherit_environment else {}
     child_environment.update(runtime_environment)
@@ -250,7 +251,7 @@ def run_bounded(
         return ProcessResult(
             argv=tuple(argv),
             cwd=cwd_relative,
-            command_identity=command_identity,
+            command_identity=identity,
             environment_identity=environment_identity,
             environment_variables=environment_variables,
             return_code=None,
@@ -437,7 +438,7 @@ def run_bounded(
     return ProcessResult(
         argv=tuple(argv),
         cwd=cwd_relative,
-        command_identity=command_identity,
+        command_identity=identity,
         environment_identity=environment_identity,
         environment_variables=environment_variables,
         return_code=return_code,

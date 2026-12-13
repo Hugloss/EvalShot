@@ -1,0 +1,117 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": []
+  },
+  "family": "edit-verifier-localization",
+  "fixtures": [
+    {
+      "artifact": "fixtures/python-orders/AGENTS.md.txt",
+      "sha256": "f0ec288972501c2b8efdb3beb21e1226282e5879c99c680d615d750ac042282a",
+      "target": "benchmark_case/python-orders/AGENTS.md"
+    },
+    {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-authority.md.txt",
+      "sha256": "ef651e24770547732bf00924efaf918e712cddc61e4a55f8f1b058be76ebc7b5",
+      "target": "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md"
+    },
+    {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-config.md.txt",
+      "sha256": "ba0f479d608028a521a140ba4a2316d892c94c870d266298ec61eeeeddc700d1",
+      "target": "benchmark_case/python-orders/docs/historical-search-notes/py-config.md"
+    },
+    {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-service.md.txt",
+      "sha256": "7818c7196712b3d7cd3c9d80060d2be91bbc21323b64babc5780235fd6b09d1f",
+      "target": "benchmark_case/python-orders/docs/historical-search-notes/py-service.md"
+    },
+    {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-storage.md.txt",
+      "sha256": "f6ecf5e69f752d98e3438f28c45b50119cd997852d8916e4d82a57db117fe807",
+      "target": "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md"
+    },
+    {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-test.md.txt",
+      "sha256": "a4e51a90da5aa4a4ade1bffdb8c1d54d1b3411eef56cec9adf1ce4303ef77cf5",
+      "target": "benchmark_case/python-orders/docs/historical-search-notes/py-test.md"
+    },
+    {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-validation.md.txt",
+      "sha256": "fbd56713c17941aaeedbe49556a5bccda070ed04de41483ebeb5724c1b0d2801",
+      "target": "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md"
+    },
+    {
+      "artifact": "fixtures/python-orders/pyproject.toml.txt",
+      "sha256": "69f2ebfa96aee6a4ac98c9fa047ad9eb6d9323356dff8ee0e72ef56f451d45cc",
+      "target": "benchmark_case/python-orders/pyproject.toml"
+    },
+    {
+      "artifact": "fixtures/python-orders/src/orders/__init__.py.txt",
+      "sha256": "ad4387e75290179b2f62d6838befc2ba9b32b2a2830b2c117aae0fec3afadcac",
+      "target": "benchmark_case/python-orders/src/orders/__init__.py"
+    },
+    {
+      "artifact": "fixtures/python-orders/src/orders/service.py.txt",
+      "sha256": "2222771fad4fce87b610b8421e1a1e82594b531e25cc4f2e831b71948e50e311",
+      "target": "benchmark_case/python-orders/src/orders/service.py"
+    },
+    {
+      "artifact": "fixtures/python-orders/src/orders/storage.py.txt",
+      "sha256": "06f7595ce4819ab37c0aee786ad386925a0b593aa49002f044a9126d8d434d04",
+      "target": "benchmark_case/python-orders/src/orders/storage.py"
+    },
+    {
+      "artifact": "fixtures/python-orders/src/orders/validation.py.txt",
+      "sha256": "000a45c7014b6eddf56be1845852c85812940c5abd6020a7665160cce39ab62d",
+      "target": "benchmark_case/python-orders/src/orders/validation.py"
+    },
+    {
+      "artifact": "fixtures/python-orders/tests/test_orders.py.txt",
+      "sha256": "94fa142eac6d1f7727b383de9fc4f6168bce8f39de5607b7760fc634c01fa57f",
+      "target": "benchmark_case/python-orders/tests/test_orders.py"
+    }
+  ],
+  "id": "py-validation",
+  "mode": "read_only",
+  "mutation": null,
+  "oracle": {
+    "adapter": "command",
+    "configuration": {
+      "grade_argv": [
+        "{python}",
+        "{suite}/oracle.py",
+        "grade",
+        "py-validation"
+      ],
+      "health_argv": [
+        "{python}",
+        "{suite}/oracle.py",
+        "health",
+        "py-validation"
+      ],
+      "result_format": "structured-semantic-v1",
+      "timeout_seconds": 30,
+      "valid_exit_codes": [
+        0,
+        1
+      ]
+    },
+    "identity": {
+      "id": "py-validation-edit-verifier-localization",
+      "version": "3"
+    }
+  },
+  "prompt": "Inspect only the frozen case at benchmark_case/python-orders. Do not edit files. Requested change: Change order-id validation to reject surrounding whitespace instead of accepting any trimmed nonempty identifier.\nIdentify the owning file you would edit first. Also identify a related file under this case's tests/ directory only when its source explicitly imports, calls, or reads that owner, directly or through implementation files in this case. If the owner is itself a file under tests/, return that same file as the related file. Return null for verification_target when no such source-reference relationship exists within this closed case. Shared names, documentation mentions, package membership, and test-runner configuration alone are not a relationship. A related test file does not establish assertion quality or runnable coverage.\nReturn exactly one JSON object with keys first_edit_target and verification_target. Use repository-relative paths including the case prefix; first_edit_target must be a string and verification_target must be a string or null. No other keys or prose.",
+  "repository": {
+    "commit": "7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76",
+    "history": "commit-only",
+    "tree": "12a629e491177a07ba0ca4887e937a191158c235",
+    "url": "https://github.com/Hugloss/EvalShot.git"
+  },
+  "version": 3
+}

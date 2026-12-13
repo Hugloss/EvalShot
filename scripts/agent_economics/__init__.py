@@ -9,8 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 __all__ = [
-    "change_impact_audit",
-    "context_focus_audit",
+    "observe_hashmarks_context",
     "coupling_focus_audit",
     "hotspot_focus_audit",
     "refactor_focus_audit",
@@ -19,14 +18,10 @@ __all__ = [
 
 
 def __getattr__(name: str) -> Any:
-    if name == "change_impact_audit":
-        from .change_impact import change_impact_audit
+    if name == "observe_hashmarks_context":
+        from .context_focus import observe_hashmarks_context
 
-        return change_impact_audit
-    if name == "context_focus_audit":
-        from .context_focus import context_focus_audit
-
-        return context_focus_audit
+        return observe_hashmarks_context
     if name == "coupling_focus_audit":
         from .coupling_focus import coupling_focus_audit
 

@@ -10,15 +10,14 @@ from pathlib import Path
 from typing import Iterable
 
 from .bounded_process import ProcessLimits, run_bounded
-from .probe_contract import analyzed_input_identity, build_probe_contract
-from .refactor_focus_discovery import (
+from .path_patterns import (
     DEFAULT_EXCLUDE_PATTERNS,
-    DiscoveryError,
+    PathPatternError,
     is_excluded_repo_path,
     normalize_exclude_patterns,
     normalize_suffixes,
 )
-from .refactor_focus_paths import iso_utc_now
+from .probe_contract import analyzed_input_identity, build_probe_contract, iso_utc_now
 
 TOOL_NAME = "coupling-focus"
 TOOL_VERSION = "0.8.0"
@@ -161,7 +160,7 @@ def coupling_focus_audit(
         suffixes = (
             tuple(normalize_suffixes(candidate_suffixes)) if candidate_suffixes else ()
         )
-    except DiscoveryError as exc:
+    except PathPatternError as exc:
         raise CouplingFocusError(str(exc)) from exc
     excluded_targets = [
         path for path in targets if is_excluded_repo_path(path, excludes)

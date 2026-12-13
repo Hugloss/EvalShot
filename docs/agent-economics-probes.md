@@ -1,178 +1,167 @@
-# Agent Economics Probes
+# Agent Economics probes
 
-Agent Economics Probes are optional, portable helpers for deciding where a coding agent should spend its next context, evidence, tool-call, and verification budget.
+## Provider-backed focus commands
 
-They are deliberately narrower than an agent framework:
-
-- probes may discover, measure, rank, bound, and explain;
-- probes do not edit target repository source code;
-- the host runtime still owns execution, permissions, sandboxing, sessions, and persistence;
-- repository-specific assumptions should be parameters or unambiguous derivations, not hardcoded policy.
-
-The first reference probe is **`refactor-focus`**. It identifies oversized Python refactoring candidates and separates direct source/test evidence from weaker conventions and heuristics.
-
-## Portable use
-
-The implementation uses only the Python standard library and its own package modules.
-
-From this repository:
+Hashmarks observes source and relationships. EvalShot groups the returned
+evidence for a specific question. Choose the executable and state directory
+explicitly. Run these commands from EvalShot or replace `scripts.agent_economics`
+with `agent_economics` when using the standalone package.
 
 ```bash
-python -m scripts.agent_economics.refactor_focus_cli \
-  --source-root src/my_package \
-  --tests-root tests \
-  --repository-root . \
-  --package-name my_package \
-  --tests-package-name tests \
-  --artifact-path .agent-artifacts/refactor-focus.json
+python -m scripts.agent_economics test-focus \
+  --repository-root /repo --hashmarks-executable /path/to/hashmarks --state-dir /state \
+  --changed-path src/pkg/foo.py --gate 'package=pytest -q' --format json
+
+python -m scripts.agent_economics refactor-focus \
+  --repository-root /repo --hashmarks-executable /path/to/hashmarks --state-dir /state \
+  --source-root src/pkg --limit 12 --file-line-threshold 800 \
+  --function-line-threshold 80 --top-n 3 --format json
+
+python -m scripts.agent_economics hotspot-focus \
+  --repository-root /repo --hashmarks-executable /path/to/hashmarks --state-dir /state \
+  --source-root src/pkg --limit 12 --history-policy auto --top 5 --format json
 ```
 
-If the `agent_economics/` directory is copied into another ChatGPT or coding-agent environment, run it from the directory that contains the package:
+All three run one bounded Hashmarks process. Use `--timeout-seconds` and
+`--max-output-bytes` for that process. Relative state and artifact paths start
+at the selected repository root. Full JSON goes to stdout with `--format json`
+or to a file with `--artifact PATH` (`--artifact-path` is also accepted).
+There is no automatic file output. A selected executable runs with host
+permissions. Process bounds alone do not provide isolation.
 
-```bash
-python -m agent_economics.refactor_focus_cli \
-  --source-root src/my_package \
-  --tests-root verification \
-  --repository-root . \
-  --package-name my_package \
-  --tests-package-name checks
-```
+| Question | Native observation | EvalShot projection | Unavailable conclusions |
+| --- | --- | --- | --- |
+| Which verification paths relate to a change set? | `change-impact` returns indexed, missing or excluded changed paths plus bounded verification routes and depth | `test-focus` stages paths and lists caller-supplied gates | Per-file test ownership, coverage, sufficiency and unreported relationships |
+| Which sampled files exceed my threshold? | `navigation-profile` returns file lengths, callable spans, coverage flags and verifier previews | `refactor-focus` filters by file length and ranks by sampled callables over threshold, then file length and path | Complete file inventory, pytest/loader ownership, test size and decomposition value |
+| Which sampled files warrant inspection? | The same navigation packet supplies file and callable lengths | `hotspot-focus` ranks with optional bounded Git history | File import fan-in/out, branch counts, exact test ownership and repository-wide ranking |
 
-`--repository-root`, package names, output path, file/function thresholds, top-N selection, source-transitive depth, test-helper depth, and pytest ownership depth are configurable. `--ownership-hints-path` optionally supplies explicit repository-relative source/test relationships. The source package name can be derived from the source-root basename when that is correct for the target repository.
+### Refactor focus and navigation scope
 
-## Evidence authority
+`--source-root` scopes both navigation probes to a file or directory.
+`--limit` sets the Hashmarks sample of longest indexed callables. Without it,
+the provider chooses the sample size. Each probe groups selected callables by
+file. Files without a selected callable are outside the measured set. Native
+selection counts, omitted callables, coverage, unresolved calls and omitted
+verifier paths remain in `evidence.packet`. A preview never establishes a
+direct test owner. An empty preview cannot prove that no tests exist.
 
-`refactor-focus` does not treat every match as equivalent.
+`refactor-focus` defers unknown file lengths. For files longer than
+`--file-line-threshold` it counts sampled callables longer than
+`--function-line-threshold` and reports up to `--top-n` files. This is
+investigation priority only. A structural decision needs separate locality
+and behavior evidence.
 
-| Authority | Current evidence | May establish corresponding-test authority? |
-| --- | --- | --- |
-| `confirmed` | exact static import; literal dynamic import; bounded helper chain; active pytest fixture; loaded pytest plugin module-scope dependency; explicit repository ownership declaration | yes |
-| `supporting` | mirrored path; same-name convention; bounded transitive owner | no |
-| `candidate` | path-feature overlap | no |
+### Report compatibility and migration
 
-When the same test is found by more than one mechanism, stronger evidence wins. For example, an exact import overrides a same-name match for that test file.
+The three Python audit names remain available. Pass `hashmarks_executable`
+and `state_dir` explicitly. The audit functions return dictionaries. The CLI
+owns output and exit handling. The former Python discovery, AST, import,
+pytest, inheritance, ownership hint, lexical matching and test-tree options
+have no automatic translation. Unsupported options fail with migration guidance.
+For example, the name of a local function called `import_module` was sufficient
+to produce false direct ownership in the old scanner. This implementation
+never resolves that name locally.
 
-Only confirmed evidence can set `has_corresponding_tests`, `test_sync_required_if_split`, confirmed test-size metrics, or actions such as updating/splitting an existing corresponding test. Supporting and candidate evidence instead tell the agent what it should inspect next.
+The last scanner implementations, P1–P5 qualifications and old options are
+pinned at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics).
+Keep earlier receipts under their original definitions. The three
+`agent-economics-probe` v1.1 tools report version 1.0.0. Their candidate scope
+and interpretation changed. Existing v1.0 readers in this package retain
+their original validation rules. The updated validator and `explain` also
+accept v1.1, which permits an explicit null `repository.identity` paired with
+`identity_kind=unavailable`. The current change-impact packet supplies a
+generation without a repository digest or independent freshness. The
+navigation packet supplies its own identity and freshness. A stdout digest
+identifies captured bytes only. Configuration identity covers report settings,
+while execution identity and bounded process metrics live in `economics.process`.
 
-## P2 qualification
+`evidence.status` is `OBSERVED` for a captured, request-matched packet.
+Missing providers, nonzero exits, timeouts, output limits and stale observations
+produce `INCOMPLETE`. Malformed or mismatched replies produce `INVALID`.
+Both unsuccessful statuses return exit 2 with no local replacement candidates.
+An unknown freshness value stays unknown. No outcome qualifies a benchmark
+or certifies a repair.
 
-Run the built-in stdlib-only adversarial corpus with:
-
-```bash
-python -m scripts.agent_economics.refactor_focus_p2_qualification
-```
-
-The corpus materializes a temporary repository and exercises:
-
-- exact source imports;
-- helper-loader ownership;
-- package `__init__.py` identity;
-- stronger exact evidence overriding same-name evidence;
-- mirrored-path and direct-name conventions without imports;
-- bounded transitive ownership;
-- heuristic feature matching;
-- same-name false-authority pressure;
-- unrelated negative cases;
-- a literal `importlib.import_module()` relationship;
-- non-default source and test package names.
-
-Qualification records `TRUE_RELEVANT`, `FALSE_RELEVANT`, `MISSED_RELEVANT`, `UNKNOWN`, and true-negative counts plus precision, recall, bounded-candidate reduction, evidence reduction, runtime, and exact probe economics.
-
-The gate fails if a non-authoritative signal becomes confirmed authority, if a relationship that the probe claims to support is missed, or if a discovered Python file is read or AST-parsed more than once in a probe run. P2 independently instruments `Path.read_bytes` and `ast.parse`; it does not trust the probe's own counters as proof.
-
-Each probe artifact now includes an `economics` object with exact Python-analysis `files_read`, `bytes_read`, `ast_parses`, `read_failures`, `parse_failures`, `cache_hits`, `unique_files_cached`, `elapsed_ms`, `candidate_reduction`, `evidence_files_selected`, `evidence_lines_selected`, and active depth bounds. Auxiliary ownership-hint reads are reported separately and folded into `total_files_read` / `total_bytes_read`.
-
-## P3 Python/pytest ownership
-
-P3 adds bounded structural ownership recovery without promoting conventions into facts:
-
-- exact static imports and literal `importlib.import_module(...)` / `__import__(...)`;
-- test-helper to helper traversal bounded by `--helper-max-depth`;
-- ancestor `conftest.py` fixtures, autouse fixtures, fixture dependencies, `usefixtures`, and literal `request.getfixturevalue(...)`;
-- repository-local `pytest_plugins` traversal bounded by `--pytest-max-depth`;
-- plugin fixtures are authoritative only when active; imports inside unused plugin fixtures do not become plugin-wide ownership;
-- optional versioned JSON ownership hints using repository-relative paths; stale, absolute, or escaping declarations fail closed;
-- provenance is attached to every match so another agent can inspect why evidence was admitted.
-
-Run the P3 qualification with:
-
-```bash
-python -m scripts.agent_economics.refactor_focus_p3_qualification
-```
-
-Runtime-built dynamic module names remain unknown rather than guessed. Supporting filename/path conventions and candidate token overlap remain non-authoritative.
-
-## Common probe contract
-
-Every probe artifact now uses the same versioned `agent-economics-probe` v1 envelope:
-
-```text
-schema
-tool
-generated_at
-repository
-configuration
-evidence
-derived
-interpretation
-uncertainty
-warnings
-candidates
-required_next_evidence
-deferred_evidence
-verification_suggestions
-economics
-```
-
-The contract deliberately separates **measured facts**, **derived state**, **interpretation**, and **recommendations**. A candidate recommendation such as a refactoring strategy cannot appear in its `facts` object. Confirmed source/test evidence can yield focused verification suggestions; supporting or ambiguous evidence yields explicit uncertainty plus the next evidence the agent should obtain. Candidates omitted by a bounded `top_n` budget are preserved as `deferred_evidence` rather than disappearing silently.
-
-Repository identity is a SHA-256 over the analyzed repository inputs and is independent of the checkout path. Configuration identity is a SHA-256 over semantic probe configuration; changing the artifact destination does not change it, while changing a depth/budget/threshold does. Ownership-hint bytes, when configured, participate through their content identity. Paths in the portable contract are repository-relative.
-
-Run the P4 contract qualification with:
+### Focus qualification
 
 ```bash
 python -m scripts.agent_economics.probe_contract_qualification
+python -m scripts.agent_economics.test_focus_qualification
+python -m scripts.agent_economics.refactor_focus_qualification
+python -m scripts.agent_economics.hotspot_focus_qualification
 ```
 
-P4 qualification also reruns the earlier probe behavior indirectly and checks contract validation, identity invalidation/stability, facts-versus-recommendations separation, deferred-evidence accounting, uncertainty requirements, and verification suggestions.
+The default checks use controlled provider replies and exercise the real
+bounded process runner. To verify the import and shadowing control against
+a selected Hashmarks installation on a temporary Git repository, run
+`python -m scripts.agent_economics.test_focus_qualification --hashmarks-executable /path/to/hashmarks`.
+These checks require no model.
 
-## Current capability map
-
-The probe family is no longer only a refactor experiment. The current public surfaces are:
-
-- evidence selection: `refactor-focus`, `context-focus`, `test-focus`, `change-impact`, `coupling-focus`, and `hotspot-focus`;
-- analyzer evidence: `quality-debt`;
-- structural-change evidence: `refactor-locality`, which keeps locality dimensions visible and rejects size-only decomposition authority;
-- local capability/execution: `capabilities`, `run-command`, and `qualify-local`;
-- measurement: `benchmark-outcomes` and `dogfood-corpus`.
-
-All source-analysis probes preserve evidence authority and bounded economics. Execution commands are separately authorized through the manifest and never gain source-edit authority.
-
-See [Agent Economics Probe phases](agent-economics-probe-phases.md) for the completed hardening sequence and [the dogfood gate](agent-economics-dogfood.md) for the remaining empirical validation boundary.
-
-
-## Repository discovery semantics (P5)
-
-Repository discovery is part of probe evidence, not an invisible filesystem assumption. `refactor-focus` accepts `auto`, `git`, or `filesystem` discovery; tracked/untracked and ignored-file policy; explicit Python-file symlink policy; repeatable repository-relative exclusion globs; optional default exclusions; and a bounded Git command timeout. `auto` prefers Git repository truth and reports when it must fall back to filesystem discovery. The effective discovery policy is included in configuration identity and discovery observations are included in the evidence envelope.
-
+See the [phase history](agent-economics-probe-phases.md) and
+[paired dogfood protocol](agent-economics-dogfood.md).
 
 ## Context focus (P6)
 
-`context-focus` answers a narrower question than a repo map: **what should the agent inspect next for this task within this explicit budget?** It discovers configurable source/text suffixes through the P5 repository policy, then performs a bounded lexical fallback scan and emits transparent ranking evidence plus explicit uncertainty. The selection budget has independent file, line, byte, and estimated-token ceilings; the repository scan has separate file/byte/per-file ceilings so a large repository cannot silently consume the entire agent budget.
+`context-focus` captures context selected by Hashmarks for an authored task. It no longer discovers repository files, scans content, extracts symbols, or computes a second ranking in EvalShot. The command invokes the selected executable's public `hashmarks --workspace . --state-dir ... context ...` surface through the existing bounded process owner. No missing-provider or failed-provider path falls back to local analysis.
 
-Optional `--repository-intelligence-path` accepts a versioned provider-neutral JSON shortlist. That is the integration seam for Hashmarks or another repository-intelligence producer. External scores are supporting ranking evidence only: they cannot bypass discovery policy, stale paths are ignored with warnings, and the auxiliary JSON itself is excluded from context candidates. The output uses the common Agent Economics Probe contract from P4.
+```bash
+python -m scripts.agent_economics context-focus \
+  --repository-root /repo --task "Trace checkout total calculation" \
+  --hashmarks-executable /path/to/hashmarks --state-dir /state/hashmarks \
+  --level outline --budget 1200 --limit 12
+```
+
+The executable, state directory, and disclosure level are required. The optional token budget and result limit are forwarded only when supplied; Hashmarks owns defaults and selection semantics. The level is one of `orient`, `outline`, `evidence`, or `source`. It is mandatory because native context packets may contain selected source or outlines, whereas the old probe's report did not disclose source previews. Human output contains metadata, paths, and provider qualifications. Full JSON requires `--format json`; writing a full artifact requires `--artifact` or its `--artifact-path` alias. Relative state/artifact paths resolve against the target repository. Neither an artifact path nor a disclosure level is silently selected.
+
+The versioned `evalshot-hashmarks-context-observation.v1` result contains the unchanged native `hashmarks.context-pack.v2` packet, authored request and resolved executable, exact argv, process bounds/outcome, captured-output hashes, and before/after Git-tracked byte identities where available. Packet validation checks JSON shape and task/disclosure binding; it does not regrade provider confidence, freshness, selection, or completeness. Provider `stale`, `identity_generation`, `abstained`, `warnings`, `cache`, and item content retain their native values. Unknown freshness and an empty result never become proof of absence. Tracked-byte observation covers tracked inputs only; unavailable identities are explicit, and the result does not attest the provider implementation or certify source completeness.
+
+An `OBSERVED` status means the expected provider packet was captured successfully. A timeout, nonzero exit, or output limit makes the observation `INCOMPLETE`; a malformed/mismatched packet or observed tracked mutation makes it `INVALID`. These statuses are execution/transport observations, not benchmark qualification. `doctor` reports `NEEDS_PROVIDER_CONFIG` because it cannot select an executable, state, or disclosure for the caller. Missing executables and invalid authored options fail before provider execution.
+
+The former `context_focus_audit`, `ContextBudget`, `ScanBudget`, lexical scanner, and external score-hint loader are removed. Python callers use `observe_hashmarks_context`. Old discovery/suffix/file/line/byte/scan flags and `--repository-intelligence-path` exit with migration guidance; translating them automatically would change their meaning. Historical `agent-economics-context-focus` and `context-focus` artifacts retain their existing reader contracts. The new observation envelope is not a P4 probe and is not supplied to `repair_packet`/`explain` as one. Reproduce the retired implementation at [EvalShot commit bd2c367](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/scripts/agent_economics).
 
 
 ## Test focus (P7)
 
-`test-focus` answers **what is the cheapest defensible verification ladder for these changed paths?** It reuses confirmed source/test ownership from the refactor-focus analyzers and separates direct owning tests from tests belonging to bounded reverse dependents. Naming/path conventions remain supporting investigation evidence only. Changed test files are directly suggested; non-Python or unresolved changes require repository gates or stronger provider evidence rather than guessed focused tests.
+Use repeatable `--changed-path` or `--changed-paths-file` with one path per
+line. A single native `hashmarks.task-change-impact.v1` packet covers all
+paths. Only the provider selects related verification. The stage called
+`direct` includes changed indexed verification files and paths reported one
+reverse-impact hop away. Other verification routes are `affected`.
+These names describe ordering, with all suggestions scoped to the change set.
+Caller-defined `--gate NAME=COMMAND` entries are displayed last and never run.
 
-Use repeatable `--changed-path`, optional `--changed-paths-file`, explicit traversal/test-selection bounds, and repeatable `--gate NAME=COMMAND`. Gates are suggestions for the external agent or repository authority to execute; this probe never executes them and never treats a focused green set as proof that broader validation is unnecessary.
+`--task`, `--impact-max-depth` and `--impact-limit` control the authored
+request. The latter two override native depth and per-surface limits only
+when supplied. `--max-tests-per-stage` limits the report after observation.
+Additional paths are retained under `deferred_evidence`. Missing or excluded
+changed paths stay visible. A shadowed function name or a naming convention
+cannot add a test locally.
 
+When `next` translates a quality-debt request to this command, pass
+`--python-command` for every launcher token and select a JSON `--profile`
+containing `{"hashmarks":{"executable":"/path/to/hashmarks","state_dir":"/state"}}`.
+A doctor-generated profile with only proposed roots leaves provider selection
+unresolved. `next` prints the command without running it.
 
-## Change impact (P8)
+## Change impact (P8, retired)
 
-`change-impact` answers **what source files are structurally reachable upstream of these changed Python modules?** The fallback authority is intentionally narrow: current Python import relationships under the configured source/package root. It reports direct and transitive depth, the module chain that produced the relationship, bounded omissions, and uncertainty for non-Python or absent changed source. Static reachability is evidence for investigation scope, not proof of runtime behavior or permission to edit dependent files.
+EvalShot no longer implements the P8 Python reverse-import analyzer or exposes
+`change_impact_audit`. Current repository impact evidence belongs to Hashmarks:
+
+```bash
+hashmarks --workspace /repo --state-dir /state \
+  change-impact 'task description' --changed src/pkg/foo.py \
+  --max-depth 3 --impact-limit 100
+```
+
+Repeat `--changed` for additional paths. This command produces Hashmarks'
+native contract, not the old Agent Economics probe schema. EvalShot's old
+`change-impact` CLI only displays migration guidance: help exits 0 and execution
+attempts exit 2, without source reads, process launches, or artifact writes.
+Historical artifact readers retain their original contracts. The removed
+implementation and qualification remain reproducible at
+[EvalShot commit 7e5cfe8](https://github.com/Hugloss/EvalShot/tree/7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76/scripts/agent_economics).
+The separate `test-focus` workflow consumes the provider directly.
 
 
 ## Coupling focus (P8)
@@ -182,18 +171,52 @@ Use repeatable `--changed-path`, optional `--changed-paths-file`, explicit trave
 
 ## Hotspot focus (P9)
 
-`hotspot-focus` answers **which source files deserve the next investigation budget, and why?** It keeps source size/control-flow, static fan-in/fan-out, bounded Git churn, anonymized author concentration, and confirmed test ownership as independent facts. Ranking is configurable and lexicographic; there is no hidden composite score and the ordering never authorizes an edit.
+`hotspot-focus` orders the sampled files lexicographically by
+`churn_commits,largest_sampled_span,source_lines` by default, using path for
+ties. Supply a comma-separated `--rank-by` to choose among those dimensions
+and `churn_lines`, `distinct_authors` or `top_author_share`.
+`--top` limits the report after ranking. Unknown values sort last.
 
-Git history can be `auto`, `required`, or `disabled`. Missing history and missing test-tree evidence are represented as unknown, not as reassuring zeros. Use `python -m scripts.agent_economics hotspot-focus --source-root src/pkg --tests-root tests --package-name pkg`.
-
+History uses a separate bounded first-parent Git log with exact paths and no
+rename tracking. Its digest is retained separately from provider identity.
+`--history-policy auto` preserves missing history as unknown, `required`
+fails if unavailable, and `disabled` skips Git. Bound the observation with
+`--history-max-commits`, `--history-max-bytes` and `--git-timeout-seconds`.
 
 ## Refactor locality preservation
 
-A maintainability hotspot is permission to investigate, not permission to decompose. `refactor-locality` compares explicit pre/post (or pre/proposed) evidence for one semantic authority without an opaque score. It keeps file fan-out, symbol fan-out, navigation depth, forwarding-only layers, context footprint, verifier files, edit surface, evidence surface, and cross-file reach separate. Introduced symbols with zero or one observed exact caller are surfaced as `limited_observed_reuse_structures`: this is a review signal only, because exact callers are a positive lower bound and do not prove global single-use.
+Use two explicitly selected Git checkouts of the same target to compare
+observed repository states. The first path is the baseline. The second is
+the candidate.
 
-The decision contract has four outcomes: `KEEP_COHESIVE_AUTHORITY`, `DECOMPOSITION_JUSTIFIED`, `DECOMPOSITION_LOCALITY_RISK`, and `INSUFFICIENT_LOCALITY_EVIDENCE`. A drop from 225 lines to 16 lines is not justification by itself. New structure must earn its existence: each introduced helper/module/layer carries a structure kind plus an evidence-bound structural value. Wrapper, shim, adapter, facade, proxy, delegate, re-export, manager, service, and forwarding-helper shapes are treated as easy-path structures and remain visible even when justified. Size-only evidence keeps the cohesive authority. A decomposition that increases hard locality costs such as files, forwarding-only layers, context/evidence/edit surface, or cross-file reach is a locality risk even if line/branch counts improve. Same-file semantic extraction may expose a navigation tradeoff and can be justified only by independent non-size evidence such as mixed responsibilities, duplicated authority, ownership ambiguity, hidden side effects, or change-isolation failure, plus explicit evidence accepting the bounded locality tradeoff. Merely moving statements into private helpers without evidence-bound semantic value is classified as unearned structure; a low observed exact-caller count is not used to prove global single-use. Forwarding-only layers must own an evidence-bound external compatibility/protocol boundary; otherwise they are locality regressions. Exact caller evidence and forwarding shape come from Hashmarks, not from agent-authored claims; ambiguous Hashmarks call edges make the locality evidence incomplete rather than being promoted to reuse. Exact caller counts are positive lower-bound evidence, but `shared_reuse` specifically requires `>=2` exact callers outside the Hashmarks verifier set. Test/verifier callers remain verification evidence and cannot manufacture semantic reuse. `0` or `1` observed caller still cannot prove global single-use because aliased/dynamic callers may be outside the exact observed set.
+```sh
+python -m scripts.agent_economics refactor-locality observe-hashmarks \
+  'src/pkg/core.py::authority' --before-root /checkouts/before \
+  --repository-root /checkouts/after --hashmarks-executable /path/to/hashmarks \
+  --artifact /reports/locality.json
+```
 
-This evidence is deliberately separate from BP1/BP2 behavior preservation and quality-debt reduction. Passing tests prove behavior; debt delta proves measured debt movement; locality evidence addresses whether the structural change made future agent understanding and safe editing more or less expensive. A decomposition may reach `DECOMPOSITION_JUSTIFIED` only when both pre/post locality snapshots are backed by fresh, identity-valid Hashmarks structural-locality packets **and** each packet is bound to an observed bounded Hashmarks execution. The receipt binds exact argv/target/bounds, Hashmarks producer implementation identity, packet/repository identities, output identities, and unchanged Git-tracked workspace bytes. Manual counts, packet-only JSON, and caller-supplied saved receipt bundles remain useful diagnostics but are not independent structural authority; a saved receipt cannot self-promote.
+This runs two bounded observations and sends their exact packets to
+`structural-locality-delta` in a temporary directory. The returned bundle
+retains both receipts, the native delta, its process outcome and the EvalShot
+comparison. Inspect the comparison status before interpreting it. Missing
+or mismatched evidence, unresolved calls, incomplete reference bounds or an
+incomparable provider delta yield `INSUFFICIENT_LOCALITY_EVIDENCE`. Two builds
+with the same version string can have different implementation identities.
+
+Omit `--before-root` for one observation. For a live pair, optional `--values`
+supplies structural value evidence bound to the candidate repository and
+`--evidence` supplies decomposition evidence. Size alone cannot justify a split.
+The provider's exact callers are observed lower bounds. Its v1 verifier list
+covers the target, so caller roles remain unknown for reuse decisions.
+`shared_reuse` gets no credit without evidence of two non-verifier callers.
+Limited observed reuse cannot establish global single use.
+
+The new observation, snapshot, comparison and decision contracts use v2.
+`from-hashmarks` and `compare` on saved data remain diagnostic. The
+[previous contracts](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics)
+retain their historical meaning. A locality decision authorizes no edit,
+merge or execution and provides no behavior-preservation proof.
 
 ## Capability bridge boundary
 
@@ -212,7 +235,7 @@ Debt reduction is not architectural closure. The behavior-preservation debt-delt
 
 Baseline states are `NO_BASELINE`, `INCOMPARABLE_BASELINE`, `NEW`, `INCREASED`, `UNCHANGED`, `REDUCED`, and `RESOLVED`. A global reduction never hides a per-file increase. Measurement remains separate from repository policy.
 
-P12 also extends hotspot evidence with largest-definition facts, local qualification with explicit execution economics, repair packets with quality-debt evidence, and P11 records with optional bridge/manifest/local-qualification/final-source/CI receipt identities plus freeze-before-oracle protocol evidence.
+P12 also extends local qualification with explicit execution economics, repair packets with quality-debt evidence, and P11 records with optional bridge/manifest/local-qualification/final-source/CI receipt identities plus freeze-before-oracle protocol evidence.
 
 
 ## Qualification before contribution

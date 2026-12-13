@@ -21,7 +21,7 @@ class CommandRunnerError(ValueError):
 
 
 def _allowed(path: str, patterns: tuple[str, ...]) -> bool:
-    from .refactor_focus_discovery import is_excluded_repo_path
+    from .path_patterns import is_excluded_repo_path
 
     return any(is_excluded_repo_path(path, (pattern,)) for pattern in patterns)
 

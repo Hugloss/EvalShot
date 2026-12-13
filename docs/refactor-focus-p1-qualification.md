@@ -1,5 +1,7 @@
 # Refactor Focus — P1 Qualification
 
+> Historical qualification. The retired source scanners and their checks are available at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics). See the [current focus commands and validation](agent-economics-probes.md#provider-backed-focus-commands) for the Hashmarks handoff.
+
 Status: **PASS**
 
 P1 establishes an explicit evidence-authority boundary and an adversarial qualification corpus.

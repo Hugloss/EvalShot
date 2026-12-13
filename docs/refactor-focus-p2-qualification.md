@@ -1,5 +1,7 @@
 # Refactor Focus P2 Qualification
 
+> Historical qualification. The retired source scanners and their checks are available at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics). See the [current focus commands and validation](agent-economics-probes.md#provider-backed-focus-commands) for the Hashmarks handoff.
+
 Phase 2 closes parse-once economics for the portable `refactor-focus` probe.
 
 ## Result

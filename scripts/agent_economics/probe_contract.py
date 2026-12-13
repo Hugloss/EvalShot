@@ -3,10 +3,11 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any
+from datetime import datetime, timezone
 
 SCHEMA_NAME = "agent-economics-probe"
 SCHEMA_VERSION = "1.0"
+PROVIDER_SCHEMA_VERSION = "1.1"
 
 COMMON_TOP_LEVEL_KEYS = (
     "schema",
@@ -39,6 +40,14 @@ COMMON_CANDIDATE_KEYS = (
 )
 
 
+def iso_utc_now() -> str:
+    return (
+        datetime.now(timezone.utc)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+
+
 def canonical_json_bytes(value: object) -> bytes:
     return json.dumps(
         value,
@@ -69,6 +78,7 @@ def configuration_identity(values: Mapping[str, object]) -> str:
 
 def build_probe_contract(
     *,
+    schema_version: str = SCHEMA_VERSION,
     tool_name: str,
     tool_version: str,
     generated_at: str,
@@ -87,7 +97,7 @@ def build_probe_contract(
 ) -> dict[str, object]:
     config_values = dict(configuration_values)
     return {
-        "schema": {"name": SCHEMA_NAME, "version": SCHEMA_VERSION},
+        "schema": {"name": SCHEMA_NAME, "version": schema_version},
         "tool": {"name": tool_name, "version": tool_version},
         "generated_at": generated_at,
         "repository": dict(repository),
@@ -123,8 +133,8 @@ def validate_probe_contract(payload: object) -> list[str]:
     else:
         if schema.get("name") != SCHEMA_NAME:
             errors.append(f"schema.name must be {SCHEMA_NAME!r}")
-        if schema.get("version") != SCHEMA_VERSION:
-            errors.append(f"schema.version must be {SCHEMA_VERSION!r}")
+        if schema.get("version") not in (SCHEMA_VERSION, PROVIDER_SCHEMA_VERSION):
+            errors.append("unsupported probe schema.version")
 
     tool = payload.get("tool")
     if (
@@ -139,7 +149,16 @@ def validate_probe_contract(payload: object) -> list[str]:
         errors.append("repository must be an object")
     else:
         identity = repository.get("identity")
-        if not isinstance(identity, str) or not identity.startswith("sha256:"):
+        unavailable = (
+            isinstance(schema, dict)
+            and schema.get("version") == PROVIDER_SCHEMA_VERSION
+            and "identity" in repository
+            and identity is None
+            and repository.get("identity_kind") == "unavailable"
+        )
+        if not unavailable and (
+            not isinstance(identity, str) or not identity.startswith("sha256:")
+        ):
             errors.append("repository.identity must be a sha256 identity")
         if repository.get("root") != ".":
             errors.append("repository.root must be portable '.'")

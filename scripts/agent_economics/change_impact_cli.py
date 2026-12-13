@@ -1,81 +1,37 @@
 from __future__ import annotations
 
 import argparse
-import json
-from pathlib import Path
 
-from .change_impact import ChangeImpactError, change_impact_audit
+
+_MIGRATION = """The EvalShot P8 change-impact source analyzer has been retired.
+Run the public Hashmarks CLI directly for repository impact evidence:
+
+  hashmarks --workspace /repo --state-dir /state change-impact 'task description' --changed src/pkg/foo.py --max-depth 3 --impact-limit 100
+
+Repeat --changed for multiple paths. Hashmarks emits its native evidence
+contract; it does not reproduce the retired Agent Economics probe schema.
+This command does not read repository source, run Hashmarks, or write artifacts.
+
+Historical implementation and qualification:
+https://github.com/Hugloss/EvalShot/tree/7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76/scripts/agent_economics
+"""
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        description="Bound static Python reverse-impact evidence for changed paths.",
+    return argparse.ArgumentParser(
+        description="Retired P8 change-impact probe; use Hashmarks for source evidence.",
+        epilog=_MIGRATION,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
     )
-    parser.add_argument("--repository-root", type=Path, default=Path("."))
-    parser.add_argument("--source-root", type=Path, required=True)
-    parser.add_argument(
-        "--changed-path",
-        action="append",
-        default=[],
-        required=True,
-        help="Repository-relative changed path. Repeat as needed.",
-    )
-    parser.add_argument("--package-name", default=None)
-    parser.add_argument(
-        "--artifact-path",
-        type=Path,
-        default=Path(".agent-artifacts/change-impact.json"),
-    )
-    parser.add_argument("--impact-max-depth", type=int, default=3)
-    parser.add_argument("--impact-max-sources", type=int, default=100)
-    parser.add_argument(
-        "--discovery-mode",
-        choices=("auto", "git", "filesystem"),
-        default="auto",
-    )
-    parser.add_argument(
-        "--untracked-policy",
-        choices=("include", "exclude"),
-        default="include",
-    )
-    parser.add_argument(
-        "--ignored-policy",
-        choices=("exclude", "include"),
-        default="exclude",
-    )
-    parser.add_argument(
-        "--symlink-policy",
-        choices=("exclude", "reject", "within-repo"),
-        default="exclude",
-    )
-    parser.add_argument("--exclude-path", action="append", default=[])
-    parser.add_argument("--no-default-excludes", action="store_true")
-    parser.add_argument("--git-timeout-seconds", type=float, default=5.0)
-    return parser
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
-    try:
-        payload = change_impact_audit(
-            repository_root=args.repository_root,
-            source_root=args.source_root,
-            changed_paths=args.changed_path,
-            package_name=args.package_name,
-            artifact_path=args.artifact_path,
-            impact_max_depth=args.impact_max_depth,
-            impact_max_sources=args.impact_max_sources,
-            discovery_mode=args.discovery_mode,
-            untracked_policy=args.untracked_policy,
-            ignored_policy=args.ignored_policy,
-            symlink_policy=args.symlink_policy,
-            exclude_patterns=tuple(args.exclude_path),
-            use_default_excludes=not args.no_default_excludes,
-            git_timeout_seconds=args.git_timeout_seconds,
-        )
-    except ChangeImpactError as exc:
-        raise SystemExit(str(exc)) from exc
-    print(json.dumps(payload, indent=2, ensure_ascii=False))
+    parser = build_parser()
+    # Accept legacy arguments only to return the same actionable retirement
+    # error; none of their values are interpreted or passed to another tool.
+    parser.parse_known_args(argv)
+    parser.error(_MIGRATION)
 
 
 if __name__ == "__main__":

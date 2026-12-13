@@ -371,6 +371,7 @@ class CommandOracle:
     timeout_seconds: int = 60
     valid_exit_codes: tuple[int, ...] | None = None
     result_format: str = "text"
+    format_trial_identity: str | None = None
 
     def identity(self) -> ParticipantIdentity:
         return ParticipantIdentity(
@@ -381,6 +382,8 @@ class CommandOracle:
                 "health_argv": self.health_argv,
                 "grade_argv": self.grade_argv,
                 "result_format": self.result_format,
+                **({"format_trial_identity": self.format_trial_identity}
+                   if self.format_trial_identity is not None else {}),
             },
         )
 
@@ -458,7 +461,24 @@ class CommandOracle:
         )
         passed = valid and result.return_code == 0
         detail: dict[str, Any] = {}
-        if valid and self.result_format == "lexigram-v1":
+        if valid and self.result_format == "structured-semantic-v1":
+            try:
+                value = json.loads(
+                    _text(result.stdout),
+                    object_pairs_hook=_unique_json_object,
+                    parse_constant=_reject_nonfinite_json,
+                )
+                projected = _structured_semantic_result(value, passed=passed)
+                if (
+                    self.format_trial_identity is not None
+                    and projected["rubric"].get("trial_identity") != self.format_trial_identity
+                ):
+                    raise ValueError("oracle grade does not identify this frozen format trial")
+                detail = projected
+            except (ValueError, json.JSONDecodeError):
+                valid = False
+                passed = False
+        elif valid and self.result_format == "lexigram-v1":
             try:
                 value = json.loads(_text(result.stdout))
                 if (
@@ -485,3 +505,63 @@ class CommandOracle:
             _text(result.stdout),
             {"duration_ms": result.elapsed_ms},
         )
+
+
+def _reject_nonfinite_json(value: str) -> None:
+    raise ValueError(f"non-finite structured oracle value: {value}")
+
+
+def _structured_semantic_result(
+    value: Any, *, passed: bool
+) -> dict[str, Any]:
+    """Validate a declared semantic grade without interpreting its answer."""
+    # JSON's exponent syntax can overflow a float without invoking
+    # parse_constant. Keep that non-finite value out of receipts as well.
+    json.dumps(value, allow_nan=False)
+    fields = {
+        "answer_shape", "format_compliant", "semantic_gradeable",
+        "semantic_success", "semantic_status", "normalized_actual",
+    }
+    required = {"schema", "passed", "reason", "rubric", *fields}
+    if (
+        not isinstance(value, dict)
+        or not required.issubset(value)
+        or set(value) - required - {"expected"}
+        or value["schema"] != "evalshot-structured-semantic-oracle.v1"
+        or type(value["passed"]) is not bool
+        or value["passed"] != passed
+        or not isinstance(value["reason"], str)
+        or not isinstance(value["rubric"], dict)
+        or type(value["semantic_gradeable"]) is not bool
+        or type(value["format_compliant"]) is not bool
+        or not isinstance(value["answer_shape"], str)
+        or not value["answer_shape"]
+    ):
+        raise ValueError("invalid structured semantic oracle result")
+    gradeable = value["semantic_gradeable"]
+    success = value["semantic_success"]
+    if gradeable:
+        expected_status = "CORRECT" if success is True else "INCORRECT"
+        consistent = (
+            type(success) is bool
+            and passed == success
+            and isinstance(value["normalized_actual"], dict)
+        )
+    else:
+        expected_status = "UNSCORABLE"
+        consistent = (
+            success is None
+            and not passed
+            and value["normalized_actual"] is None
+        )
+    if not consistent or value["semantic_status"] != expected_status:
+        raise ValueError("inconsistent structured semantic oracle result")
+    # Rubrics may retain the same observations for a suite-specific display,
+    # but must not contradict the canonical semantic projection.
+    for field in value.keys() & value["rubric"].keys():
+        if canonical_json(value["rubric"][field]) != canonical_json(value[field]):
+            raise ValueError("rubric contradicts structured semantic result")
+    result = {key: value[key] for key in fields | {"reason", "rubric"}}
+    if "expected" in value:
+        result["expected"] = value["expected"]
+    return result

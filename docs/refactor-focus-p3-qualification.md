@@ -1,5 +1,7 @@
 # Refactor Focus P3 Qualification
 
+> Historical qualification. The retired source scanners and their checks are available at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics). See the [current focus commands and validation](agent-economics-probes.md#provider-backed-focus-commands) for the Hashmarks handoff.
+
 Phase 3 closes bounded Python/pytest ownership recovery while preserving the probe rule that discovery hints are not ownership facts.
 
 Run:

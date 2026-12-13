@@ -12,8 +12,8 @@ from .probe_contract import (
     analyzed_input_identity,
     build_probe_contract,
     configuration_identity,
+    iso_utc_now,
 )
-from .refactor_focus_paths import iso_utc_now
 
 TOOL_NAME = "quality-debt"
 TOOL_VERSION = "0.15.0"

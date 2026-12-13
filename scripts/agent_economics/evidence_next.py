@@ -119,32 +119,13 @@ def next_evidence(
         if profile is None:
             unresolved.append("profile")
         else:
-            repository = profile.get("repository")
-            if not isinstance(repository, dict):
-                raise EvidenceNextError("profile has no repository section")
-            packages = repository.get("package_roots")
-            tests = repository.get("test_roots")
-            if not isinstance(packages, list) or len(packages) != 1:
-                unresolved.append("single_package_root")
-            if not isinstance(tests, list) or len(tests) != 1:
-                unresolved.append("single_test_root")
-            for field, selected, unresolved_code in (
-                ("package_root_evidence", packages, "package_root_not_detected"),
-                ("test_root_evidence", tests, "test_root_not_detected"),
-            ):
-                evidence = repository.get(field)
-                if (
-                    isinstance(evidence, list)
-                    and isinstance(selected, list)
-                    and len(selected) == 1
-                ):
-                    matches = [
-                        row
-                        for row in evidence
-                        if isinstance(row, dict) and row.get("path") == selected[0]
-                    ]
-                    if len(matches) != 1 or matches[0].get("status") != "DETECTED":
-                        unresolved.append(unresolved_code)
+            provider = profile.get("hashmarks", {})
+            if not isinstance(provider, dict):
+                raise EvidenceNextError("profile.hashmarks must be an object")
+            for key in ("executable", "state_dir"):
+                value = provider.get(key)
+                if not isinstance(value, str) or not value.strip():
+                    unresolved.append("hashmarks_" + key)
             if runtime_argv is None:
                 unresolved.append("python_runtime_argv")
             if not unresolved:
@@ -155,12 +136,9 @@ def next_evidence(
                     "test-focus",
                     "--repository-root",
                     ".",
-                    "--source-root",
-                    str(packages[0]),
-                    "--tests-root",
-                    str(tests[0]),
-                    "--changed-path",
-                    candidate_target,
+                    f"--hashmarks-executable={provider['executable']}",
+                    f"--state-dir={provider['state_dir']}",
+                    f"--changed-path={candidate_target}",
                     "--artifact-path",
                     ".agent-artifacts/test-focus.json",
                 ]
@@ -182,7 +160,7 @@ def next_evidence(
             "does_not_authorize_edit": True,
             "does_not_execute_command": True,
             "profile_is_configuration_input_not_policy_authority": True,
-            "profile_root_provenance_is_preserved": True,
+            "provider_selection_must_be_explicit": True,
             "runtime_authority_must_be_explicit": True,
         },
     }
@@ -194,7 +172,12 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("artifact", type=Path)
     parser.add_argument("--target", default=None)
-    parser.add_argument("--profile", type=Path, default=None)
+    parser.add_argument(
+        "--profile",
+        type=Path,
+        default=None,
+        help="For test-focus, select hashmarks.executable and hashmarks.state_dir in this JSON file.",
+    )
     parser.add_argument(
         "--python-command",
         action="append",

@@ -22,9 +22,9 @@ from .behavior_preservation import (
     source_set_identity,
     target_test_ownership_evidence,
 )
+from .refactor_locality_qualification import fixture_comparison
 from .refactor_locality import (
     _identity as _locality_identity,
-    compare_locality,
     decomposition_decision,
     locality_snapshot,
 )
@@ -652,7 +652,7 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
         repository_identity="sha256:repo-b",
         source_identity="sha256:locality-source-b",
     )
-    locality_comparison = compare_locality(locality_pre, locality_post)
+    locality_comparison = fixture_comparison(locality_pre, locality_post)
     locality_decision = decomposition_decision(
         pre_snapshot=locality_pre,
         post_snapshot=locality_post,
@@ -693,7 +693,7 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
         source_identity="sha256:locality-source-extracted",
         include_earned_helper=True,
     )
-    extracted_comparison = compare_locality(locality_pre, extracted_post)
+    extracted_comparison = fixture_comparison(locality_pre, extracted_post)
     extracted_unreviewed = decomposition_decision(
         pre_snapshot=locality_pre,
         post_snapshot=extracted_post,

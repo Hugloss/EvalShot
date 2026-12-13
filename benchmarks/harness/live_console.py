@@ -14,6 +14,7 @@ from time import monotonic
 from typing import Any, Callable
 
 from benchmarks.harness.report import (
+    VALID_OUTCOMES,
     ReportError,
     classify_assistance_pair,
     repository_location_outcome_topology,
@@ -22,9 +23,6 @@ from benchmarks.harness.runner import TrialRunResult, bind_result_to_receipt
 from benchmarks.harness.treatment_attribution import contracted_treatment_evidence
 
 from benchmarks.harness.suite import SuiteDefinition
-
-
-_QUALIFYING_OUTCOMES = {"PASS", "FAIL", "NO_QUALIFYING_DEFECT"}
 
 
 def _subject_label(subject: str) -> str:
@@ -61,6 +59,8 @@ def _render_table(headers: list[str], rows: list[list[str]]) -> list[str]:
 
 def _display_outcome(receipt: dict[str, Any]) -> str:
     status = str(receipt.get("status") or "UNKNOWN")
+    if status not in VALID_OUTCOMES:
+        return status
     grade = receipt.get("scoring", {}).get("oracle_grade", {})
     if not isinstance(grade, dict):
         return status
@@ -696,7 +696,7 @@ class LiveCampaignProgress:
             elif previous == "INTERRUPTED":
                 self._interrupted -= 1
             self._states[result.definition_id] = "COMPLETE"
-            if result.status not in _QUALIFYING_OUTCOMES:
+            if result.status not in VALID_OUTCOMES:
                 self._unresolved += 1
         if not result.reused and trial_seconds > 0:
             self._durations.append(trial_seconds)
