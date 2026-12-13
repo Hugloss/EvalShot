@@ -52,8 +52,8 @@ internal grader trusted a caller-declared verified flag; the full-edit runner
 performed disclosed gold-driven recovery. These are historical evaluation
 protocols, not additional current authorities. Their last callable source is
 [Hashmarks `de6f132b7f4b577ae4454608d25145bed94b4091`](https://github.com/Hugloss/Hashmarks/tree/de6f132b7f4b577ae4454608d25145bed94b4091/scripts/agent_evaluation).
-The corpus generators and strict trace/experiment/regret readers remain intact;
-old receipts are not silently regraded under a new meaning.
+The corpus generators and ungraded trace readers remain available. Historical
+experiment and regret reports retain their original source pins and meaning.
 
 EvalShot's Agent Economics `change-impact` command now gives migration guidance
 and refuses to run its former local Python import graph implementation. Use the
@@ -131,27 +131,69 @@ Revision 1 remains reproducible at
 These are harness and evidence-contract repairs. Their model-free regressions
 do not establish an agent failure rate or an improvement in agent performance.
 
-### Remaining ownership work
+### Revision 3 and the paired report
 
-These are bounded consolidations; the following overlapping paths remain.
+[Revision 2](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/benchmarks/suites/repository-intelligence/edit-verifier-localization-v1)
+retains its original definitions. Revision 3 keeps the same prompts, fixtures
+and expected relationships. Its 108 definitions have new identities. A scan
+error invalidates a closed-case oracle observation. The workspace inventory
+also propagates enumeration failures so a failed scan cannot certify an
+unchanged workspace.
 
-| Remaining implementation | Current location | Required next step |
-| --- | --- | --- |
-| General source parsing, import resolution and test ownership used by several Agent Economics probes | `refactor_focus_analysis`, `refactor_focus_imports`, `refactor_focus_matching`, `refactor_focus_pytest`, `inherited_method_ownership` | Map each supported observation to a public Hashmarks contract before retiring its dependency closure. Replacing only the AST parser would leave a second semantic owner. |
-| `refactor-focus`, `test-focus` and `hotspot-focus` workflows that still interpret repository source | EvalShot Agent Economics | Preserve their useful task/report policies while moving general repository facts to the selected provider. Missing or unsupported facts must remain unavailable; do not silently restore the old parser. |
-| Trace normalization, experiment comparison and retrieval-regret readers | Hashmarks development tooling | Inventory consumers, source pins, denominators and historical schemas before consolidating active evaluation reporting into EvalShot. Model-free does not automatically mean Hashmarks-owned. |
-| Broader agent-decision and code-improvement reports | EvalShot | Extend existing qualified episode/report owners after the evidence boundary is established. Do not introduce another runner or scorer. |
+Canonical report version 22 separates execution pairs from gradeable pairs.
+Baseline headroom comes from gradeable baseline results, even if an assisted
+answer cannot be graded. Gains and regressions require two gradeable results.
+Each gain fraction identifies its gradeable task denominator. Display and
+summary code consult terminal status before interpreting an earlier grade.
+The structured adapter rejects disagreements across all duplicated fields.
 
-Independent fixture oracles and transport/integrity validation remain necessary.
-They are not competing repository-intelligence implementations. An oracle must
-be able to reject an incorrect Hashmarks answer without consulting Hashmarks
-for the expected answer.
+### Retired reports and supported handoffs
 
-The retained hotspot probe also received two bounded usability fixes found in
-this audit: relative source/test roots resolve against `repository_root`, and
-an omitted package name uses the source-root basename as documented. These
-repairs preserve its current observation contract while its larger source
-analysis consolidation remains in the table above.
+The last Hashmarks [experiment and regret implementations](https://github.com/Hugloss/Hashmarks/tree/661fa55077a9870ee0ca97cea30d2dbd074afc02/scripts/agent_evaluation)
+include two incompatible reports with the same v1 schema. Preserve the
+producer, source revision and original denominator when reading either.
+The separate task-wide scorer could award one lane another lane's grade.
+The experiment-set gate could accept a changed token count with identical
+raw usage evidence. Neither provides current performance eligibility.
+
+- Use the ordinary EvalShot harness for new comparisons. Each new native
+  receipt carries an `evalshot-trial-outcome.v1` event after workspace checks
+  and cleanup. Bundle verification checks the frozen definition, terminal
+  status and score projection against that event. It compares usage with the
+  sealed adapter measurements and the grade with the sealed oracle reply.
+  The execution identity still binds the raw trace digest. These are internal
+  consistency checks. They do not authenticate a provider or establish a
+  public savings claim. Earlier receipts retain their original contract.
+- For one historical normalized trace, use the [navigation diagnostic](../normalized-navigation.md).
+  Its event counts and token estimates are separate from native measurements.
+- For a new Hashmarks format study, freeze **one unchanged JSONL row** from
+  `agent_evidence_format_study emit` as the task's single digest-bound fixture.
+  Use family `evidence-format`, the exported prompt and an independent command
+  oracle with `result_format=structured-semantic-v1`. Set
+  `oracle.configuration.format_trial_identity` to the row's `trial_identity`.
+  EvalShot recomputes that identity from the prompt, response, case, variant,
+  axis, source schema and optional MCP projection. The oracle must echo the
+  same identity in `rubric.trial_identity` for every grade. Use new definitions
+  for different inputs. Host delivery still requires independent capture.
+  A list of historical case/model/variant grades cannot seed a new campaign.
+
+### Repository evidence and diagnostic policy
+
+The [focus probes](../agent-economics-probes.md) now consume Hashmarks'
+`change-impact` and `navigation-profile` directly. The
+[former local scanners](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics)
+remain reproducible at their source pin. Missing branch counts, exact caller
+roles or direct test ownership remain unknown. EvalShot keeps staged
+verification suggestions, sampling-based review priorities and bounded Git
+history analysis. A shadowed function named `import_module` cannot establish
+a direct test relationship from its spelling.
+
+All Hashmarks query paths place free text after the option terminator. The
+shared bounded process runner owns command identity, including declared
+environment overrides. For [live locality comparisons](../agent-economics-probes.md#refactor-locality-preservation),
+Hashmarks supplies the native delta and its comparability reasons. EvalShot
+interprets comparable observations. The independent localization oracle
+continues to use its frozen cases and can disagree with the provider.
 
 ## Developer and model views of the same evidence
 

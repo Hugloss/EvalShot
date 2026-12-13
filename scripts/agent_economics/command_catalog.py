@@ -14,7 +14,7 @@ class CommandSpec:
 COMMANDS = (
     CommandSpec(
         "refactor-focus",
-        "Find bounded refactoring candidates and ownership evidence.",
+        "Inspect oversized files in a Hashmarks navigation sample.",
         "repository evidence",
         "refactor_focus_cli",
     ),
@@ -26,7 +26,7 @@ COMMANDS = (
     ),
     CommandSpec(
         "test-focus",
-        "Build a bounded verification ladder for changed paths.",
+        "Group advisory Hashmarks verification paths for a change set.",
         "repository evidence",
         "test_focus_cli",
     ),
@@ -44,7 +44,7 @@ COMMANDS = (
     ),
     CommandSpec(
         "hotspot-focus",
-        "Rank transparent repository investigation hotspots.",
+        "Rank a Hashmarks navigation sample with optional Git history.",
         "repository evidence",
         "hotspot_focus_cli",
     ),

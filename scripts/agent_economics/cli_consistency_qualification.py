@@ -9,8 +9,10 @@ from .test_focus_cli import build_parser as test_parser
 def qualify() -> None:
     test = test_parser().parse_args(
         [
-            "--source-root",
-            "pkg",
+            "--hashmarks-executable",
+            "/selected/hashmarks",
+            "--state-dir",
+            "/selected/state",
             "--changed-path",
             "pkg/a.py",
             "--artifact",
@@ -25,8 +27,10 @@ def qualify() -> None:
 
     legacy_test = test_parser().parse_args(
         [
-            "--source-root",
-            "pkg",
+            "--hashmarks-executable",
+            "/selected/hashmarks",
+            "--state-dir",
+            "/selected/state",
             "--changed-path",
             "pkg/a.py",
             "--artifact-path",

@@ -6,8 +6,8 @@ import subprocess
 import sys
 import tempfile
 import time
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 from .bounded_process import ProcessLimits, process_tree_capability, run_bounded
 from .capabilities import capabilities
@@ -16,11 +16,7 @@ from .command_runner import classify_result, run_named_command
 from .hotspot_focus import hotspot_focus_audit
 from .local_qualify import qualify_local
 from .loop_state import LoopBudget, LoopSession
-from .refactor_focus_discovery import (
-    DiscoveryConfig,
-    DiscoveryError,
-    discover_python_roots,
-)
+from .workspace_state import WorkspaceStateError, tracked_workspace_state
 
 
 def _write(path: Path, text: str | bytes) -> None:
@@ -172,36 +168,32 @@ def _hotspot_identity_case(root: Path) -> None:
     _write(tests / "test_a.py", "from pkg.a import f\ndef test_f(): assert f(1)==1\n")
     _git(root, "add", ".")
     _git(root, "commit", "-qm", "fixture")
-    first = hotspot_focus_audit(
-        repository_root=root,
-        source_root=src,
-        tests_root=tests,
-        package_name="pkg",
-        history_policy="required",
-        discovery_mode="git",
-    )
-    first_id = first["repository"]["identity"]
+    from .probe_contract_qualification import navigation_provider
+
+    provider = navigation_provider(root, scope="src/pkg")
+
+    def current():
+        return hotspot_focus_audit(
+            repository_root=root,
+            source_root=src,
+            hashmarks_executable=str(provider),
+            state_dir=root / "state",
+            history_policy="required",
+        )
+
+    first = current()
     _write(tests / "test_a.py", "from pkg.a import f\ndef test_f(): assert f(0)==0\n")
-    second = hotspot_focus_audit(
-        repository_root=root,
-        source_root=src,
-        tests_root=tests,
-        package_name="pkg",
-        history_policy="required",
-        discovery_mode="git",
-    )
-    assert second["repository"]["identity"] != first_id
-    _git(root, "add", ".")
+    navigation_provider(root, scope="src/pkg", revision="b")
+    second = current()
+    assert second["repository"]["identity"] != first["repository"]["identity"]
+    _git(root, "add", "tests")
     _git(root, "commit", "-qm", "test change")
-    third = hotspot_focus_audit(
-        repository_root=root,
-        source_root=src,
-        tests_root=tests,
-        package_name="pkg",
-        history_policy="required",
-        discovery_mode="git",
+    third = current()
+    assert third["repository"]["identity"] == second["repository"]["identity"]
+    assert (
+        third["evidence"]["history"]["history_identity"]
+        != second["evidence"]["history"]["history_identity"]
     )
-    assert third["repository"]["identity"] != second["repository"]["identity"]
 
 
 def main() -> None:
@@ -315,17 +307,13 @@ def main() -> None:
         assert no_git["capabilities"]["git"]["available"] is False
         assert caps["capabilities"]["network_isolation"]["available"] is False
 
-        # P5 must fail while streaming, not after unbounded buffering.
+        # Truncated tracked-workspace listings must remain unavailable.
         for i in range(30):
             _write(root / f"src/p{i:03}.py", "x=1\n")
         _git(root, "add", "src")
         _expect(
-            DiscoveryError,
-            lambda: discover_python_roots(
-                roots={"source": root / "src"},
-                repository_root=root,
-                config=DiscoveryConfig(mode="git", git_max_stdout_bytes=32),
-            ),
+            WorkspaceStateError,
+            lambda: tracked_workspace_state(root, max_path_bytes=32),
         )
 
         _loop_budget_cases(root)

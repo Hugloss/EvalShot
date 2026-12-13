@@ -4,21 +4,18 @@ Portable, standard-library-only probes and a constrained capability bridge that 
 
 **Runtime:** Python 3.11+ (the command-manifest reader uses stdlib `tomllib`).
 
-Run the refactor probe from an EvalShot checkout:
+Select Hashmarks explicitly for source and relationship evidence.
 
 ```bash
-python -m scripts.agent_economics.refactor_focus_cli --source-root src/pkg --tests-root tests --repository-root . --package-name pkg
+python -m scripts.agent_economics refactor-focus \
+  --repository-root /repo --source-root src/pkg \
+  --hashmarks-executable /path/to/hashmarks --state-dir /state --limit 12
 ```
 
-Run its adversarial qualification corpora:
-
-```bash
-python -m scripts.agent_economics.refactor_focus_p2_qualification
-python -m scripts.agent_economics.refactor_focus_p3_qualification
-python -m scripts.agent_economics.probe_contract_qualification
-```
-
-The directory can also be copied by itself into another environment. From the copied package's parent directory, use `python -m agent_economics.refactor_focus_cli ...`.
+The [probe guide](../../docs/agent-economics-probes.md) covers the evidence
+contracts, migration and qualification. For standalone use run
+`python -m agent_economics refactor-focus ...` from the directory containing
+this package.
 
 ### Start in an unfamiliar repository
 
@@ -78,13 +75,23 @@ A consumer-specific adapter is only needed when the repository must prove parity
 
 See `docs/agent-economics-probes.md` in the repository for the evidence-authority contract and portability rules.
 
-The local source-analysis probes use the versioned `agent-economics-probe` v1 contract. Facts, derived state, interpretation, recommendations, uncertainty, required/deferred evidence, verification suggestions, and economics are separate sections. Repository and semantic configuration identities are deterministic and portable across checkout locations. Exact per-run Python analysis economics include files/bytes read, AST parses, cache reuse, elapsed time, candidate reduction, and selected evidence lines, plus separately accounted auxiliary ownership-hint reads when configured. The `context-focus` provider observation has its own explicit contract, described below.
+### Provider-backed focus reports
 
+`test-focus`, `refactor-focus` and `hotspot-focus` consume native Hashmarks
+packets with no local source parser or discovery fallback. Pass
+`--hashmarks-executable` and `--state-dir` to each command. Use `--format json`
+or an explicit `--artifact` to retain the packet, process metrics, bounds,
+uncertainty and selected report. An unavailable provider returns exit 2.
 
-### P5 discovery portability
+These three reports use `agent-economics-probe` v1.1. A missing repository
+identity is explicit. Historical reports keep their original interpretation.
+Old package, test-root, discovery and ownership-hint options are retired.
+See [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics)
+for their last implementations and qualification corpora.
 
-`refactor-focus` defaults to `--discovery-mode auto`, which uses Git tracked plus non-ignored untracked Python files when the supplied repository root is a Git worktree root. Use `--untracked-policy exclude` for tracked-only analysis, `--ignored-policy include` only when ignored untracked files are intentionally evidence, `--symlink-policy exclude|reject|within-repo`, and repeat `--exclude-path` for repository-specific exclusions. `--no-default-excludes` disables the portable defaults. Explicit `filesystem` mode never pretends to apply `.gitignore`; that limitation is emitted in the probe warnings.
-
+`refactor-focus` applies file and callable line thresholds to files represented
+in one `navigation-profile` sample. `--limit` controls the provider sample.
+`--top-n` bounds the report. An omitted file or verifier stays unknown.
 
 ### P6 context-focus
 
@@ -108,8 +115,16 @@ The old `context_focus_audit` API, `ContextBudget`/`ScanBudget`, lexical scanner
 
 ### P7 test-focus
 
-Run `python -m scripts.agent_economics test-focus --source-root src/pkg --changed-path src/pkg/foo.py --gate 'package=pytest -q'`. Changed paths, source/test roots, package names, ownership hints, discovery policy, reverse-impact depth/source limits, per-stage test limits, changed-input identity byte bounds, and broader gates are all parameters. `test-focus` only suggests verification order; it does not execute tests or waive broader repository validation. Exact first-party static façade re-exports are followed back to one unambiguous top-level defining symbol for direct ownership; ambiguous, cyclic, dynamic, or non-defining re-export chains remain unclaimed.
+```bash
+python -m scripts.agent_economics test-focus --repository-root /repo \
+  --hashmarks-executable /path/to/hashmarks --state-dir /state \
+  --changed-path src/pkg/foo.py --gate 'package=pytest -q'
+```
 
+The `change-impact` packet covers the entire change set. EvalShot groups
+changed indexed verification files and one-hop reverse-impact paths first,
+other verification routes next, then caller-supplied gates. Suggestions remain
+advisory. The command never runs a gate or establishes exact test ownership.
 
 ### P8 change-impact (retired)
 
@@ -135,8 +150,7 @@ Reproduce the original analyzer and P8 qualification at
 The current `change_impact_retirement_qualification` checks the migration
 entrypoints and retained artifact reading instead of rerunning that analyzer.
 
-This retirement is scoped to P8 `change-impact`; the other repository-evidence
-probes remain separate consolidation work.
+The `test-focus` workflow uses native Hashmarks impact evidence directly.
 
 
 ### P8 coupling-focus
@@ -146,8 +160,15 @@ Run `python -m scripts.agent_economics coupling-focus --target-path src/pkg/foo.
 
 ### P9 hotspot-focus
 
-Run `python -m scripts.agent_economics hotspot-focus --source-root src/pkg --tests-root tests --package-name pkg`. Visible dimensions include source size, branch points, largest function, static fan-in/fan-out, bounded Git churn, anonymized author concentration, and confirmed test ownership. Ranking is configurable lexicographic investigation priority only; unavailable history/test evidence remains unknown rather than zero.
+```bash
+python -m scripts.agent_economics hotspot-focus --repository-root /repo \
+  --hashmarks-executable /path/to/hashmarks --state-dir /state \
+  --source-root src/pkg --limit 12 --history-policy auto
+```
 
+Rank only sampled files by configurable dimensions, including file length,
+largest sampled callable and optional bounded Git churn. Missing history,
+branch counts, file import counts and exact test ownership remain unknown.
 
 ### P10 capability bridge
 
@@ -187,24 +208,23 @@ Repeat `--exclude` for repository-relative path prefixes that are outside the ad
 
 A baseline comparison is valid only when analyzer/version, roots, exclusions, limits, and file-line policy have the same comparable identity. Otherwise the result is `INCOMPARABLE_BASELINE`. Per-file increases remain visible even when repository-wide debt falls. Baselines are measurement evidence, not acceptance or certification authority.
 
-The artifact also exposes `evidence.detailed_findings` as deterministic machine-readable rows with `path`, `line`, `rule`, `observed`, `limit`, and `excess`. `derived.summary.files` remains the per-file aggregation, so a low-context consumer can rank current hotspots without reparsing analyzer messages or opening candidate files first. These measurements prioritize investigation; they do not authorize edits or change repository policy. Each debt candidate therefore publishes `required_next_evidence.kind=test_focus` for its exact target instead of pretending that a high debt value is sufficient edit evidence. Run `test-focus` with that target as the changed path and the repository's source/test roots to recover confirmed/supporting test ownership and affected verification before selecting an edit.
+The artifact also exposes `evidence.detailed_findings` as deterministic machine-readable rows with `path`, `line`, `rule`, `observed`, `limit`, and `excess`. `derived.summary.files` remains the per-file aggregation, so a low-context consumer can rank current hotspots without reparsing analyzer messages or opening candidate files first. These measurements prioritize investigation; they do not authorize edits or change repository policy. Each debt candidate therefore publishes `required_next_evidence.kind=test_focus` for its exact target instead of pretending that a high debt value is sufficient edit evidence. Run `test-focus` with that changed path and the selected Hashmarks installation. For `next`, supply a profile with `hashmarks.executable` and `hashmarks.state_dir`.
 
-Hotspot evidence also reports the largest definitions (functions/classes with qualified names and line spans), while keeping those dimensions independent rather than creating a composite quality score.
+Hotspot reports retain the exact navigation sample and its span and coverage evidence.
 
 `qualify-local` receipts expose cumulative and per-stage execution economics so P11 dogfood can consume actual local command cost rather than reconstructing it manually.
 
 
 ### refactor-locality
 
-Use `refactor-locality` before and after a proposed structural decomposition. It records visible locality dimensions rather than collapsing them into a score: symbol count, file fan-out, navigation depth, forwarding-only symbols, context lines, verifier files, edit files, evidence files, and cross-file symbol count. Structural signals such as authority lines, branches, and nesting remain separate.
-
-A large function is an investigation signal, not decomposition authority. Size-only evidence yields `KEEP_COHESIVE_AUTHORITY`. **Every introduced structural layer must earn its existence**: a new helper, module, wrapper, shim, adapter, facade, manager, service, or forwarding layer must bind a concrete value such as semantic/policy ownership, validation/data-contract ownership, side-effect or resource-lifetime isolation, duplicated-authority removal, shared reuse, a direct test seam, change isolation, or a required external compatibility/protocol boundary. Cross-file fragmentation, extractions without evidence-bound semantic value, forwarding layers, or larger edit/evidence surfaces can yield `DECOMPOSITION_LOCALITY_RISK` even when the public entry point becomes much smaller. Prefer deletion, consolidation, in-place simplification, and removal of alternate paths before adding another abstraction. A pass-through wrapper is not a value by itself; forwarding is accepted only when evidence binds it to a real external compatibility or protocol boundary. Hashmarks exact-caller evidence is a conservative lower bound: two or more exact **non-verifier** callers may substantiate real shared reuse, but verifier/test callers do not count toward `shared_reuse`, and zero or one observed caller must never be treated as proof that a helper is globally single-use. A decomposition can become `DECOMPOSITION_JUSTIFIED` only when non-size evidence identifies a real responsibility/ownership/change-isolation problem and locality evidence does not show a hard regression. The contract never authorizes edits or merges.
-
-`refactor-focus` therefore no longer recommends wrappers or splits from size/dependency counts alone. Its ranking is investigation-only and confirmed candidates require `measure_refactor_locality` as the next evidence before decomposition. For architectural decisions, use `python -m scripts.agent_economics refactor-locality observe-hashmarks path/to/file.py::qualname --repository-root .`. That executes Hashmarks through the bounded process runner, binds the exact command/target/bounds, exact Hashmarks implementation identity, packet identity, and unchanged tracked repository bytes, and returns an observation bundle. When the observed post-edit structure introduced responsibility-owned symbols, pass `--values structural-values.json` on this same live command so repository-bound semantic value evidence is incorporated without losing independent provider-execution authority. `from-hashmarks` can inspect a saved packet/bundle, but saved input remains diagnostic even when it contains a receipt; only the live `observe-hashmarks` path can promote provider execution to independent structural authority.
-
-Introduced symbols with zero or one observed exact caller are explicitly surfaced as limited-observed-reuse structures for review. This must never be described as proven single-use: Hashmarks caller evidence is a positive lower bound. A low-reuse helper may still be valid, but it must earn an independently evidenced semantic boundary instead of existing only to lower Ruff complexity.
-
-A bounded caller-reference observation is authoritative only when every observed symbol reports `caller_reference_bound_complete=true`. A false value is explicit incomplete evidence, even when the bounded sample already contains several exact callers. Raise `--ref-limit` within the producer's supported bounds and re-observe; do not infer reuse, single-use, or decomposition safety from a truncated sample, and do not shrink navigation depth merely to make locality qualify.
+Use `refactor-locality observe-hashmarks path/to/file.py::qualname` with
+`--hashmarks-executable` and `--repository-root` for one live observation.
+Add `--before-root /baseline` to observe two Git checkouts and compare them
+through the provider's structural-locality delta. Pass `--values` for
+candidate-bound value evidence and `--evidence` for a decomposition decision
+on a live pair. Saved packets and receipts remain diagnostic. The target's
+verifier paths cannot establish caller roles for `shared_reuse`.
+See [locality interpretation and limits](../../docs/agent-economics-probes.md#refactor-locality-preservation).
 
 ### behavior-preservation
 

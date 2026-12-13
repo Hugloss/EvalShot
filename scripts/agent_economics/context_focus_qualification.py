@@ -77,7 +77,6 @@ class ContextProviderTests(unittest.TestCase):
     def test_native_packet_and_authored_arguments_pass_without_source_analysis(self):
         self._provider("packet['extension']={'ratio':0.125,'records':[1,True,None]}")
         with (
-            patch(f"{__package__}.refactor_focus_discovery.discover_repository_roots", side_effect=AssertionError("local discovery")),
             patch("ast.parse", side_effect=AssertionError("local source parser")),
         ):
             observed = self.observe(budget=123, limit=6)
@@ -243,7 +242,7 @@ class ContextProviderTests(unittest.TestCase):
     def test_doctor_requires_provider_selection_and_keeps_other_readiness(self):
         payload = doctor(self.root)
         self.assertEqual(payload["readiness"]["context_focus"], "NEEDS_PROVIDER_CONFIG")
-        self.assertEqual(payload["readiness"]["hotspot_focus"], "NEEDS_SOURCE_ROOT")
+        self.assertEqual(payload["readiness"]["hotspot_focus"], "NEEDS_PROVIDER_CONFIG")
         self.assertEqual(payload["suggestions"]["context_provider"]["required_options"], [
             "--hashmarks-executable", "--state-dir", "--level",
         ])

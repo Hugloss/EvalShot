@@ -76,8 +76,7 @@ OH-Goon, observe Hashmarks-assisted behavior and still retain one explicit
 owner for the experiment and its claims.
 
 The [Hashmarks/EvalShot consolidation plan](docs/architecture/evaluation-ownership.md#hashmarks-and-evalshot-consolidation)
-records the retired entry points, historical compatibility and remaining
-ownership work. It also describes how developer findings and model comparisons
+records the active handoffs, retired entry points and historical compatibility. It also describes how developer findings and model comparisons
 can use the same qualified results with different comparison controls.
 
 ## Get started

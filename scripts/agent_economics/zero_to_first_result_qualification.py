@@ -108,15 +108,15 @@ def qualify() -> None:
             payload["interpretation"]["suggestions_are_not_repository_authority"]
             is True
         )
-        assert payload["readiness"]["test_focus"] == "READY"
+        assert payload["readiness"]["test_focus"] == "NEEDS_PROVIDER_CONFIG"
 
         (root / "src/second").mkdir()
         (root / "src/second/__init__.py").write_text("", encoding="utf-8")
         ambiguous = doctor(root)
         assert ambiguous["suggestions"]["source_roots"] == ["src/acme", "src/second"]
         assert "source_root" in ambiguous["ambiguity"]
-        assert ambiguous["readiness"]["hotspot_focus"] == "NEEDS_SOURCE_ROOT"
-        assert ambiguous["readiness"]["test_focus"] == "NEEDS_CONFIG"
+        assert ambiguous["readiness"]["hotspot_focus"] == "NEEDS_PROVIDER_CONFIG"
+        assert ambiguous["readiness"]["test_focus"] == "NEEDS_PROVIDER_CONFIG"
         ambiguous_profile = profile_suggestion(ambiguous)
         assert "package_roots" in ambiguous_profile["unresolved"]
         assert ambiguous_profile["status"] == "REVIEW_REQUIRED"

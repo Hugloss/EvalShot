@@ -1,5 +1,7 @@
 # Agent Economics Probes — Hardening and Expansion Phases
 
+> The local scanner descriptions and results for P0–P5, P7 and P9 are historical. The last implementations are pinned at [EvalShot 8153f4e3](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/scripts/agent_economics). Current [focus commands](agent-economics-probes.md#provider-backed-focus-commands) consume Hashmarks observations. P12 hotspot measurements now cover only sampled callables.
+
 ## Goal
 
 Make the AgentCookbook probe family portable across ChatGPT coding environments and repositories. Probes should cheaply identify where an agent should spend evidence, context, tool-call, and verification budget. They may discover, measure, rank, bound, and explain; they must not edit production code.
