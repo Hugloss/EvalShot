@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
 from benchmarks.adapters.runtime import observe_executable
+from benchmarks.harness.workspace import WorkspaceError, _run_git
 from benchmarks.harness.model import (
     McpExposure,
     Observation,
@@ -15,6 +15,7 @@ from benchmarks.harness.model import (
     TrialContext,
 )
 from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
+from scripts.agent_economics.hashmarks_cli import hashmarks_argv, hashmarks_base
 
 
 @dataclass(frozen=True)
@@ -43,44 +44,29 @@ class HashmarksSubject:
         if not expected.is_file():
             return None, f"Hashmarks benchmark executable does not exist: {expected}"
 
-        def git(*args: str) -> bytes | None:
-            result = subprocess.run(
-                ("git", "-C", str(root), *args),
-                capture_output=True,
-                timeout=30,
-                check=False,
-            )
-            return result.stdout if result.returncode == 0 else None
+        def git(*args: str) -> bytes:
+            return _run_git(root, ("git", *args), timeout=30)
 
         try:
             start_head_raw = git("rev-parse", "HEAD")
-            if start_head_raw is None:
-                return None, "cannot establish Hashmarks source identity"
             start_head = start_head_raw.decode().strip()
 
             tree_raw = git("rev-parse", f"{start_head}^{{tree}}")
             diff = git("diff", "--binary", start_head)
             untracked_raw = git("ls-files", "--others", "--exclude-standard", "-z")
-            if tree_raw is None or diff is None or untracked_raw is None:
-                return None, "cannot establish Hashmarks source identity"
 
             untracked = [path for path in untracked_raw.split(b"\0") if path]
             if diff or untracked:
                 return None, "Hashmarks benchmark source must be a clean committed checkout"
 
             end_head_raw = git("rev-parse", "HEAD")
-            if end_head_raw is None or end_head_raw.decode().strip() != start_head:
+            if end_head_raw.decode().strip() != start_head:
                 return None, "Hashmarks benchmark source changed during identity observation"
             final_diff = git("diff", "--binary", start_head)
             final_untracked = git("ls-files", "--others", "--exclude-standard", "-z")
-            if (
-                final_diff is None
-                or final_untracked is None
-                or final_diff != diff
-                or final_untracked != untracked_raw
-            ):
+            if final_diff != diff or final_untracked != untracked_raw:
                 return None, "Hashmarks benchmark source changed during identity observation"
-        except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
+        except (OSError, WorkspaceError, UnicodeDecodeError):
             return None, "cannot fingerprint Hashmarks source checkout"
 
         fingerprint = hashlib.sha256(diff)
@@ -106,13 +92,7 @@ class HashmarksSubject:
         return path
 
     def _base(self, context: TrialContext) -> tuple[str, ...]:
-        return (
-            self._executable(context),
-            "--workspace",
-            ".",
-            "--state-dir",
-            str(self._state_dir(context)),
-        )
+        return hashmarks_base(self._executable(context), self._state_dir(context))
 
     def _run(self, context: TrialContext, argv: tuple[str, ...]):
         return run_bounded(
@@ -177,7 +157,7 @@ class HashmarksSubject:
         )
 
     def query(self, context: TrialContext, prompt: str) -> Observation:
-        result = self._run(context, (*self._base(context), "find", prompt))
+        result = self._run(context, hashmarks_argv(self._base(context), "find", operand=prompt))
         return Observation(
             {
                 "available": not result.executable_missing,
@@ -193,7 +173,7 @@ class HashmarksSubject:
         """Native structured task evidence for model-free corpus probes."""
         result = self._run(
             context,
-            (*self._base(context), "task-evidence", task, "--limit", "20"),
+            hashmarks_argv(self._base(context), "task-evidence", "--limit", "20", operand=task),
         )
         return Observation(
             {

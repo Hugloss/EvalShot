@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
-import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from benchmarks.harness.bundle import verify_bundle
+from benchmarks.harness.workspace import WorkspaceError, _run_git
+from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
+from scripts.agent_economics.hashmarks_cli import hashmarks_argv, hashmarks_base, read_packet
 from benchmarks.harness.trace_diagnostics import _hashmarks_evidence
 
 
@@ -19,25 +20,19 @@ class HashmarksRetrievalProbeError(ValueError):
 
 
 def _command(
-    argv: list[str], workspace: Path, *, cache_root: Path, timeout: int = 180
+    argv: tuple[str, ...], workspace: Path, *, cache_root: Path, timeout: int = 180
 ) -> dict[str, Any]:
     try:
-        process = subprocess.run(
-            argv, cwd=workspace, capture_output=True, text=True,
-            timeout=timeout, check=False,
-            env={**os.environ, "XDG_CACHE_HOME": str(cache_root)},
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        return read_packet(run_bounded(
+            repository_root=workspace, argv=argv,
+            environment={"XDG_CACHE_HOME": str(cache_root)},
+            limits=ProcessLimits(
+                timeout_seconds=timeout, max_stdout_bytes=10_000_000,
+                max_stderr_bytes=2_000_000,
+            ),
+        ))
+    except (OSError, ValueError) as exc:
         raise HashmarksRetrievalProbeError(f"Hashmarks command could not finish: {exc}") from exc
-    if process.returncode != 0:
-        raise HashmarksRetrievalProbeError(
-            f"Hashmarks command failed with exit {process.returncode}: "
-            + process.stderr.strip()[-500:]
-        )
-    try:
-        return json.loads(process.stdout)
-    except ValueError as exc:
-        raise HashmarksRetrievalProbeError("Hashmarks output is not JSON") from exc
 
 
 def _observed_queries(
@@ -98,21 +93,19 @@ def run_hashmarks_retrieval_probe(
     if not workspace.is_dir() or not executable.is_file():
         raise HashmarksRetrievalProbeError("workspace or executable is missing")
     queries, expected, expected_commit = _observed_queries(results_root, task_id)
-    git_commit = subprocess.run(
-        ["git", "-C", str(workspace), "rev-parse", "HEAD"],
-        capture_output=True, text=True, check=False,
-    )
-    if git_commit.returncode != 0:
-        raise HashmarksRetrievalProbeError("workspace is not a Git checkout")
+    try:
+        git_commit = _run_git(workspace, ("git", "rev-parse", "HEAD")).decode("ascii").strip()
+    except (OSError, WorkspaceError, UnicodeError) as exc:
+        raise HashmarksRetrievalProbeError("workspace is not a Git checkout") from exc
     with tempfile.TemporaryDirectory(prefix="hashmarks-retrieval-probe-") as state:
-        base = [str(executable), "--workspace", ".", "--state-dir", state]
+        base = hashmarks_base(str(executable), Path(state))
         cache_root = Path(state)
-        _command([*base, "map", "sync"], workspace, cache_root=cache_root)
+        _command((*base, "map", "sync"), workspace, cache_root=cache_root)
         observations = []
         for query in queries:
             for limit in (20, 50):
                 packet = _command(
-                    [*base, "task-evidence", query, "--limit", str(limit)],
+                    hashmarks_argv(base, "task-evidence", "--limit", str(limit), operand=query),
                     workspace, cache_root=cache_root,
                 )
                 observations.append({
@@ -122,7 +115,7 @@ def run_hashmarks_retrieval_probe(
                     "evidence": _hashmarks_evidence(packet, expected),
                 })
         exact = _command(
-            [*base, "find", expected["symbol"]], workspace,
+            hashmarks_argv(base, "find", operand=expected["symbol"]), workspace,
             cache_root=cache_root,
         )
     exact_rows = exact.get("results") if isinstance(exact, dict) else None
@@ -130,9 +123,9 @@ def run_hashmarks_retrieval_probe(
         "schema": "agents-cookbook-hashmarks-retrieval-probe.v1",
         "authority": {"diagnostic_only": True, "product_defect_proven": False},
         "task_id": task_id,
-        "workspace_commit": git_commit.stdout.strip(),
+        "workspace_commit": git_commit,
         "frozen_task_repository_commit": expected_commit,
-        "workspace_matches_frozen_task_commit": git_commit.stdout.strip() == expected_commit,
+        "workspace_matches_frozen_task_commit": git_commit == expected_commit,
         "executable_sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
         "expected": expected,
         "observations": observations,

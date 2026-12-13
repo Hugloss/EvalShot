@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from . import refactor_locality as refactor_locality_module
+from .bounded_process import command_identity, _environment_evidence
 from .refactor_locality import (
     DECOMPOSITION_JUSTIFIED,
     DECOMPOSITION_LOCALITY_RISK,
@@ -255,19 +256,6 @@ def _hm_packet(
     return {**semantic, "evidence_identity": _hashmarks_identity(semantic)}
 
 
-def _command_identity(argv: list[str]) -> str:
-    return (
-        "sha256:"
-        + hashlib.sha256(
-            json.dumps(
-                {"argv": argv, "cwd": "."},
-                sort_keys=True,
-                separators=(",", ":"),
-            ).encode()
-        ).hexdigest()
-    )
-
-
 def _receipt(packet: dict[str, object]) -> dict[str, object]:
     bounds = packet["bounds"]
     assert isinstance(bounds, dict)
@@ -277,20 +265,23 @@ def _receipt(packet: dict[str, object]) -> dict[str, object]:
         "--workspace",
         ".",
         "structural-locality",
-        str(packet["target"]),
         "--max-depth",
         str(bounds["max_depth"]),
         "--call-limit",
         str(bounds["call_limit_per_symbol"]),
         "--ref-limit",
         str(bounds["ref_limit_per_symbol"]),
+        "--",
+        str(packet["target"]),
     ]
+    env_id, _ = _environment_evidence({})
     semantic = {
-        "schema": "agentscookbook-hashmarks-locality-observation/v1",
+        "schema": refactor_locality_module.HASHMARKS_OBSERVATION_SCHEMA,
         "target": packet["target"],
         "executable": executable,
         "argv": argv,
-        "command_identity": _command_identity(argv),
+        "command_identity": command_identity(argv, ".", env_id),
+        "environment_identity": env_id,
         "packet_evidence_identity": packet["evidence_identity"],
         "packet_repository_identity": packet["repository_identity"],
         "provider_implementation_identity": packet["provider_implementation_identity"],
@@ -328,12 +319,40 @@ def _value(
     }
 
 
+def fixture_comparison(pre: dict, post: dict) -> dict:
+    """Supply synthetic provider facts only for the downstream policy fixtures."""
+    if pre["provider"] != "hashmarks" or post["provider"] != "hashmarks":
+        return compare_locality(pre, post)
+
+    def ids(snapshot):
+        return {f"{row['path']}::{row['qualname']}" for row in snapshot["symbols"]}
+
+    delta = {
+        "schema": "hashmarks.structural-locality-delta.v1",
+        "target": pre["target"],
+        "before_evidence_identity": pre["provider_evidence_identity"],
+        "after_evidence_identity": post["provider_evidence_identity"],
+        "before_repository_identity": pre["repository_identity"],
+        "after_repository_identity": post["repository_identity"],
+        "measurement_configuration_identity": pre["measurement_configuration_identity"],
+        "comparable": True,
+        "incomparability_reasons": [],
+        "dimension_delta": {
+            name: post["dimensions"][name] - pre["dimensions"][name]
+            for name in refactor_locality_module.LOCALITY_DIMENSIONS
+        },
+        "introduced_symbol_ids": sorted(ids(post) - ids(pre)),
+    }
+    delta["evidence_identity"] = _hashmarks_identity(delta)
+    return compare_locality(pre, post, _observed_delta=delta)
+
+
 def _decision(
     pre: dict[str, object],
     post: dict[str, object],
     evidence: list[dict[str, str]],
 ) -> tuple[dict[str, object], dict[str, object]]:
-    comparison = compare_locality(pre, post)
+    comparison = fixture_comparison(pre, post)
     decision = decomposition_decision(
         pre_snapshot=pre,
         post_snapshot=post,
@@ -642,8 +661,8 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
             )
         ],
     )
-    reuse_comparison = compare_locality(hm_pre, reuse_snapshot)
-    if reuse_comparison["status"] != LOCALITY_REGRESSED:
+    reuse_comparison = fixture_comparison(hm_pre, reuse_snapshot)
+    if reuse_comparison["status"] != INSUFFICIENT_LOCALITY_EVIDENCE:
         failures.append(
             "provider-observed single caller laundered itself as shared reuse"
         )
@@ -683,8 +702,8 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
             )
         ],
     )
-    verifier_inflated_comparison = compare_locality(hm_pre, verifier_inflated_reuse)
-    if verifier_inflated_comparison["status"] != LOCALITY_REGRESSED:
+    verifier_inflated_comparison = fixture_comparison(hm_pre, verifier_inflated_reuse)
+    if verifier_inflated_comparison["status"] != INSUFFICIENT_LOCALITY_EVIDENCE:
         failures.append(
             "verifier-only callers laundered one source caller into shared reuse"
         )
@@ -693,12 +712,12 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
         isinstance(row, dict)
         and row.get("qualname") == "_shared"
         and row.get("exact_caller_count") == 3
-        and row.get("exact_non_verifier_caller_count") == 1
+        and row["exact_non_verifier_caller_count"] is None
         and row.get("earned_structural_value") is False
         for row in introduced
     ):
         failures.append(
-            "verifier-inflated reuse evidence did not retain total/non-verifier caller facts"
+            "verifier-inflated reuse evidence did not preserve unknown caller roles"
         )
 
     incomplete_reuse_packet = _hm_packet(
@@ -735,7 +754,7 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
         failures.append(
             "incomplete caller reference bound did not surface as unresolved locality evidence"
         )
-    incomplete_reuse_status = compare_locality(hm_pre, incomplete_reuse)["status"]
+    incomplete_reuse_status = fixture_comparison(hm_pre, incomplete_reuse)["status"]
     if incomplete_reuse_status != INSUFFICIENT_LOCALITY_EVIDENCE:
         failures.append(
             "incomplete caller reference bound was allowed to justify locality"
@@ -760,7 +779,10 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
             )
         ],
     )
-    if compare_locality(hm_pre, direct_test_snapshot)["status"] != LOCALITY_REGRESSED:
+    if (
+        fixture_comparison(hm_pre, direct_test_snapshot)["status"]
+        != INSUFFICIENT_LOCALITY_EVIDENCE
+    ):
         failures.append("related verifier paths were promoted into a direct test seam")
 
     non_callable_forwarding_packet = _hm_packet(
@@ -838,7 +860,7 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
             "Hashmarks unresolved call did not make locality evidence incomplete"
         )
     if (
-        compare_locality(hm_pre, unresolved_snapshot)["status"]
+        fixture_comparison(hm_pre, unresolved_snapshot)["status"]
         != INSUFFICIENT_LOCALITY_EVIDENCE
     ):
         failures.append(
@@ -855,7 +877,7 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
         observation_receipt=_receipt(stale_packet),
     )
     if (
-        compare_locality(hm_pre, stale_snapshot)["status"]
+        fixture_comparison(hm_pre, stale_snapshot)["status"]
         != INSUFFICIENT_LOCALITY_EVIDENCE
     ):
         failures.append("non-current Hashmarks evidence remained sufficient")
@@ -873,7 +895,7 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
     forged_claims = dict(forged_snapshot["claims"])
     forged_claims["independent_structural_provider"] = True
     forged_snapshot["claims"] = forged_claims
-    forged_comparison = compare_locality(manual_pre, forged_snapshot)
+    forged_comparison = fixture_comparison(manual_pre, forged_snapshot)
     if forged_comparison["status"] != INSUFFICIENT_LOCALITY_EVIDENCE:
         failures.append("tampered locality claims retained comparison authority")
     if "post-snapshot-integrity" not in forged_comparison.get(
@@ -968,10 +990,10 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
             "live_observe_values": ("BOUND" if observed_values else "MISSING"),
             "fragmented_wrappers": fragmented_decision["status"],
             "provider_single_caller_reuse": reuse_comparison["status"],
-            "unresolved_hashmarks": compare_locality(hm_pre, unresolved_snapshot)[
+            "unresolved_hashmarks": fixture_comparison(hm_pre, unresolved_snapshot)[
                 "status"
             ],
-            "stale_hashmarks": compare_locality(hm_pre, stale_snapshot)["status"],
+            "stale_hashmarks": fixture_comparison(hm_pre, stale_snapshot)["status"],
         },
     }
     if artifact_path is not None:

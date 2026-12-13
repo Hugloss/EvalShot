@@ -645,8 +645,8 @@ class PilotExecutionTests(unittest.TestCase):
             ]
 
             with mock.patch(
-                "benchmarks.adapters.hashmarks.subprocess.run",
-                side_effect=git_results,
+                "benchmarks.adapters.hashmarks._run_git",
+                side_effect=[result.stdout for result in git_results],
             ):
                 identity, error = HashmarksSubject().source_identity(context)
 
@@ -680,8 +680,8 @@ class PilotExecutionTests(unittest.TestCase):
             ]
 
             with mock.patch(
-                "benchmarks.adapters.hashmarks.subprocess.run",
-                side_effect=git_results,
+                "benchmarks.adapters.hashmarks._run_git",
+                side_effect=[result.stdout for result in git_results],
             ):
                 identity, error = HashmarksSubject().source_identity(context)
 

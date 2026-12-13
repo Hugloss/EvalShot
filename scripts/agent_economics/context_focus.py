@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-import json
-import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .bounded_process import ProcessLimits, run_bounded
+from .hashmarks_cli import hashmarks_argv, hashmarks_base, read_packet, resolve_executable
 from .workspace_state import WorkspaceStateError, changed_tracked_paths, tracked_workspace_state
 
 OBSERVATION_SCHEMA = "evalshot-hashmarks-context-observation.v1"
@@ -21,29 +20,9 @@ class ContextObservationError(ValueError):
     pass
 
 
-def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-    result: dict[str, Any] = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON key: {key}")
-        result[key] = value
-    return result
-
-
-def _reject_constant(value: str) -> None:
-    raise ValueError(f"non-finite JSON value: {value}")
-
-
-def _context_packet(raw: bytes, *, task: str, level: str) -> dict[str, Any]:
+def _context_packet(packet: dict[str, Any], *, task: str, level: str) -> dict[str, Any]:
     """Check transport shape and request binding; Hashmarks owns its semantics."""
-    packet = json.loads(
-        raw.decode("utf-8"), object_pairs_hook=_unique_object,
-        parse_constant=_reject_constant,
-    )
-    # JSON numeric literals can overflow Python floats even without NaN tokens.
-    # Validate serializability, including provider extensions, without rewriting them.
-    json.dumps(packet, allow_nan=False)
-    if not isinstance(packet, dict) or packet.get("schema") != CONTEXT_SCHEMA:
+    if packet.get("schema") != CONTEXT_SCHEMA:
         raise ValueError("unsupported Hashmarks context schema")
     if packet.get("query") != task or packet.get("disclosure") != level:
         raise ValueError("Hashmarks context does not match the requested query/disclosure")
@@ -112,27 +91,22 @@ def observe_hashmarks_context(
     for name, value in (("budget", budget), ("limit", limit)):
         if value is not None and (type(value) is not int or value < 1):
             raise ContextObservationError(f"{name} must be a positive integer when supplied")
-    if not hashmarks_executable.strip():
-        raise ContextObservationError("select a Hashmarks executable explicitly")
-    executable = shutil.which(hashmarks_executable)
-    if executable is None:
-        raise ContextObservationError(f"Hashmarks executable not found: {hashmarks_executable}")
-    executable = str(Path(executable).resolve())
-    state = (root / state_dir).resolve() if not state_dir.is_absolute() else state_dir.resolve()
-    argv = [
-        executable, "--workspace", ".", "--state-dir", str(state),
-        "context", "--level", level,
-    ]
+    try:
+        executable = resolve_executable(hashmarks_executable)
+    except ValueError as exc:
+        raise ContextObservationError(str(exc)) from exc
+    state = (root / state_dir).resolve()
+    options = ["--level", level]
     if budget is not None:
-        argv.extend(("--budget", str(budget)))
+        options.extend(("--budget", str(budget)))
     if limit is not None:
-        argv.extend(("--limit", str(limit)))
-    argv.extend(("--", task))
+        options.extend(("--limit", str(limit)))
+    argv = hashmarks_argv(hashmarks_base(executable, state), "context", *options, operand=task)
 
     before, before_error = _tracked_state(root)
     observed_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
     result = run_bounded(
-        repository_root=root, argv=tuple(argv),
+        repository_root=root, argv=argv,
         limits=ProcessLimits(
             timeout_seconds=timeout_seconds, max_stdout_bytes=max_stdout_bytes,
             max_stderr_bytes=max_stderr_bytes,
@@ -155,7 +129,7 @@ def observe_hashmarks_context(
         status, classification = "INVALID", "tracked_workspace_mutation"
     else:
         try:
-            packet = _context_packet(result.stdout, task=task, level=level)
+            packet = _context_packet(read_packet(result), task=task, level=level)
         except (ValueError, UnicodeError) as exc:
             status, classification, detail = "INVALID", "invalid_provider_packet", str(exc)
         else:
@@ -169,7 +143,7 @@ def observe_hashmarks_context(
             "repository_root": str(root), "task": task,
             "hashmarks_executable": hashmarks_executable,
             "resolved_executable": executable, "state_dir": str(state),
-            "level": level, "budget": budget, "limit": limit, "argv": argv,
+            "level": level, "budget": budget, "limit": limit, "argv": list(argv),
         },
         "packet": packet,
         "process": {
