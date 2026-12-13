@@ -27,6 +27,7 @@ from benchmarks.harness.contamination import classify_contamination
 from benchmarks.harness.events import append_event, seal_events
 from benchmarks.harness.identity import (
     EXECUTION_EVIDENCE_CONTRACT,
+    TRIAL_OUTCOME_CONTRACT,
     execution_evidence_id,
     score_projection_id,
     digest,
@@ -762,9 +763,6 @@ def run_trial(
                 diagnostic_detail = _bounded_diagnostic(traceback.format_exc())
                 emit("subject.cleanup_failed", {"reason": reason})
 
-            event_evidence = seal_events(event_path, trial_id=trial_id)
-            event_seal_path = event_path.with_name(event_path.name + ".seal.json")
-
             agent_answer = agent_observation.payload.get("final_message")
             workspace_root = str(context.workspace.resolve())
             trace_sha256 = hashlib.sha256(
@@ -802,6 +800,17 @@ def run_trial(
                     else {}
                 ),
             )
+
+            # Seal the terminal decision after contamination and cleanup. The
+            # score projection already binds the execution, raw trace and oracle.
+            emit("trial.outcome", {
+                "contract": TRIAL_OUTCOME_CONTRACT,
+                "definition_id": definition,
+                "projection_identity": score_projection,
+                "status": status.value,
+            })
+            event_evidence = seal_events(event_path, trial_id=trial_id)
+            event_seal_path = event_path.with_name(event_path.name + ".seal.json")
 
             receipt: dict[str, Any] = {
                 "definition_id": definition,
@@ -844,6 +853,7 @@ def run_trial(
                         else {}
                     ),
                     "events": event_evidence,
+                    "outcome_contract": TRIAL_OUTCOME_CONTRACT,
                     "agent_terminal": agent_observation.payload.get("terminal_event"),
                     "agent_answer": agent_answer,
                     "workspace_root": workspace_root,

@@ -1,4 +1,4 @@
-"""Derived, source-free diagnostics from verified benchmark agent traces."""
+"""Diagnostics for verified result bundles or separately supplied navigation traces."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from statistics import mean, median
 from typing import Any
 
@@ -1512,4 +1512,193 @@ def build_trace_diagnostics(results_root: Path) -> dict[str, Any]:
                 _repository_intelligence_evidence_to_action(rows)
             ),
         },
+    }
+
+
+# Historical normalized kinds describe recorded events, not native host calls.
+_NAVIGATION_KIND = {
+    "grep": "search", "hashmarks_grep": "search", "glob": "search",
+    "repository_search": "search", "hashmarks_find": "search",
+    "hashmarks_context": "search", "hashmarks_map": "map",
+    "file_read": "read", "hashmarks_source": "read",
+}
+
+
+def _navigation_input(path: Path, schema: str) -> tuple[dict[str, Any], str]:
+    def unique_fields(items: list[tuple[str, Any]]) -> dict[str, Any]:
+        fields = dict(items)
+        if len(fields) != len(items):
+            raise TraceDiagnosticError("duplicate navigation input field")
+        return fields
+
+    raw = path.read_bytes()
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_fields)
+        # Reject numeric overflow and malformed Unicode even in extension fields.
+        json.dumps(value, allow_nan=False, ensure_ascii=False).encode("utf-8")
+    except (ValueError, RecursionError) as exc:
+        raise TraceDiagnosticError(f"invalid {schema} JSON") from exc
+    if not isinstance(value, dict) or value.get("schema") != schema:
+        raise TraceDiagnosticError(f"expected {schema}")
+    return value, "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def _navigation_path(value: Any) -> str:
+    if isinstance(value, str) and value.strip() and "\0" not in value:
+        path = PurePosixPath(value.replace("\\", "/"))
+        if path.parts and ".." not in path.parts and not PureWindowsPath(path).anchor:
+            return path.as_posix()
+    raise TraceDiagnosticError("expected a repository-relative navigation path")
+
+
+def _navigation_paths(event: dict[str, Any], kind: str) -> set[str]:
+    # Searches may name a scope without returning anything from it.
+    def listed(field: str) -> set[str]:
+        values = event.get(field, [])
+        if not isinstance(values, list):
+            raise TraceDiagnosticError(f"invalid navigation {field}")
+        return {_navigation_path(value) for value in values}
+
+    result = listed("returned_paths") | listed("evidence_paths")
+    targets = listed("paths")
+    if "path" in event:
+        targets.add(_navigation_path(event["path"]))
+    return result | targets if kind == "read" else result
+
+
+def _navigation_summary(
+    events: list[Any], required: set[str],
+) -> dict[str, Any]:
+    """Summarize observations within one trace, never a pair or a campaign."""
+    seen_reads: set[str] = set()
+    seen_queries: set[str] = set()
+    missing = required.copy()
+    counts: Counter[str] = Counter()
+    costs: dict[str, int | None] = {"total": 0, "duplicate_read": 0, "duplicate_query": 0}
+    milestones: dict[str, int | None] = {}
+    for milestone in ("first", "all"):
+        for metric in ("events", "searches", "reads", "tokens"):
+            milestones[f"{metric}_before_{milestone}_required_evidence"] = None
+
+    for index, event in enumerate(events):
+        if not isinstance(event, dict) or not isinstance(event.get("kind"), str):
+            raise TraceDiagnosticError(f"malformed navigation event {index}")
+        kind = _NAVIGATION_KIND.get(event["kind"])
+        if kind is None:
+            raise TraceDiagnosticError(f"unsupported navigation kind at event {index}")
+        paths = _navigation_paths(event, kind)
+        tokens = event.get("estimated_tokens")
+        if tokens is not None and (type(tokens) is not int or tokens < 0):
+            raise TraceDiagnosticError(f"invalid estimated_tokens at event {index}")
+
+        new = paths & missing
+        for milestone, reached in (
+            ("first", bool(new) and len(missing) == len(required)),
+            ("all", bool(new) and len(new) == len(missing)),
+        ):
+            if reached:
+                suffix = f"_before_{milestone}_required_evidence"
+                milestones["events" + suffix] = index
+                milestones["searches" + suffix] = counts["search"]
+                milestones["reads" + suffix] = counts["read"]
+                milestones["tokens" + suffix] = costs["total"]
+        missing.difference_update(new)
+
+        counts[kind] += 1
+        buckets = ["total"]
+        if kind == "read":
+            repeated = paths & seen_reads
+            counts["reads_without_paths"] += int(not paths)
+            if repeated:
+                counts["duplicate_reads"] += 1
+                counts["duplicate_read_paths"] += len(repeated)
+                # A mixed read has no measured cost for its repeated subset.
+                if repeated != paths:
+                    costs["duplicate_read"] = None
+                buckets.append("duplicate_read")
+            seen_reads.update(paths)
+        elif kind == "search":
+            query = event.get("query")
+            if query is None:
+                counts["searches_without_query"] += 1
+            elif not isinstance(query, str) or not query.strip():
+                raise TraceDiagnosticError(f"invalid navigation query at event {index}")
+            elif query in seen_queries:
+                counts["duplicate_queries"] += 1
+                buckets.append("duplicate_query")
+            else:
+                seen_queries.add(query)
+        counts["events_without_estimates"] += int(tokens is None)
+        for bucket in buckets:
+            prior = costs[bucket]
+            costs[bucket] = prior + tokens if prior is not None and tokens is not None else None
+
+    return {
+        "events": len(events),
+        "searches": counts["search"],
+        "reads": counts["read"],
+        "maps": counts["map"],
+        "reads_without_paths": counts["reads_without_paths"],
+        "searches_without_query": counts["searches_without_query"],
+        "required_path_count": len(required),
+        "required_paths_discovered": len(required) - len(missing),
+        "required_evidence_complete": not missing,
+        "missing_required_paths": sorted(missing),
+        **milestones,
+        "duplicate_reads": counts["duplicate_reads"],
+        "duplicate_read_paths": counts["duplicate_read_paths"],
+        "duplicate_read_estimated_tokens": (
+            None if counts["reads_without_paths"] else costs["duplicate_read"]
+        ),
+        "duplicate_queries": counts["duplicate_queries"],
+        "duplicate_query_estimated_tokens": (
+            None if counts["searches_without_query"] else costs["duplicate_query"]
+        ),
+        "total_estimated_exploration_tokens": costs["total"] if events else None,
+        "events_without_estimates": counts["events_without_estimates"],
+    }
+
+
+def build_normalized_navigation(trace_path: Path, evidence_path: Path) -> dict[str, Any]:
+    """Observe supplied historical inputs without admitting them as trial receipts."""
+    trace, trace_hash = _navigation_input(trace_path, "hashmarks.agent-trace.v2")
+    evidence, evidence_hash = _navigation_input(
+        evidence_path, "hashmarks.agent-retrieval-evidence.v1"
+    )
+    for field in ("task_id", "task_revision", "repository_identity"):
+        value = trace.get(field)
+        if not isinstance(value, str) or not value.strip() or value != evidence.get(field):
+            raise TraceDiagnosticError(f"trace/evidence {field} mismatch")
+    authority = evidence.get("evidence_authority_identity")
+    if not isinstance(authority, str) or not authority.strip():
+        raise TraceDiagnosticError("missing evidence_authority_identity")
+    required = evidence.get("required_paths")
+    if not isinstance(required, list) or not required:
+        raise TraceDiagnosticError("expected nonempty required_paths")
+    paths = {_navigation_path(path) for path in required}
+    if len(paths) != len(required):
+        raise TraceDiagnosticError("duplicate required_paths")
+    run_id = trace.get("run_id")
+    if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
+        raise TraceDiagnosticError("invalid run_id")
+    if (
+        trace.get("mode") not in ("baseline", "hashmarks")
+        or not isinstance(trace.get("events"), list)
+    ):
+        raise TraceDiagnosticError("invalid trace mode or events")
+    return {
+        "schema": "evalshot.normalized-navigation.v1",
+        "authority": {
+            "diagnostic_only": True, "source": "caller-supplied-normalized-trace",
+            "correctness_joined": False, "host_delivery_verified": False,
+        },
+        "trace_sha256": trace_hash,
+        "evidence_sha256": evidence_hash,
+        "task_id": trace["task_id"],
+        "task_revision": trace["task_revision"],
+        "repository_identity": trace["repository_identity"],
+        "evidence_authority_identity": authority,
+        "mode": trace["mode"],
+        "run_id": run_id,
+        "summary": _navigation_summary(trace["events"], paths),
     }

@@ -237,6 +237,13 @@ def build_oracle(definition: dict[str, Any], *, timeout_seconds: int, suite_root
             raise AdapterConfigurationError(
                 "command oracle valid_exit_codes must be nonempty integers"
             )
+        trial_identity = config.get("format_trial_identity")
+        if "format_trial_identity" in config and (
+            result_format != "structured-semantic-v1"
+            or not isinstance(trial_identity, str)
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", trial_identity)
+        ):
+            raise AdapterConfigurationError("invalid format trial identity or result format")
         return CommandOracle(
             str(identity["id"]),
             str(identity["version"]),
@@ -250,5 +257,6 @@ def build_oracle(definition: dict[str, Any], *, timeout_seconds: int, suite_root
             if valid_exit_codes is not None
             else None,
             result_format=result_format,
+            format_trial_identity=trial_identity,
         )
     raise AdapterConfigurationError(f"unknown oracle adapter: {adapter}")

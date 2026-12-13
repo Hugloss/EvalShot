@@ -83,6 +83,7 @@ from benchmarks.harness.runtime_authority import required_runtime_authority
 from benchmarks.harness.report import ReportError, build_report
 from benchmarks.harness.trace_diagnostics import (
     TraceDiagnosticError,
+    build_normalized_navigation,
     build_trace_diagnostics,
 )
 from benchmarks.harness.runner import (
@@ -182,7 +183,16 @@ def _parser() -> argparse.ArgumentParser:
     diagnostic.add_argument("--include-task", action="append", default=[])
 
     trace_diagnostics = sub.add_parser("trace-diagnostics")
-    trace_diagnostics.add_argument("--results", type=Path, required=True)
+    trace_input = trace_diagnostics.add_mutually_exclusive_group(required=True)
+    trace_input.add_argument("--results", type=Path, help="Verified result bundles")
+    trace_input.add_argument(
+        "--normalized-trace", type=Path,
+        help="Historical Hashmarks v2 trace for standalone navigation diagnostics",
+    )
+    trace_diagnostics.add_argument(
+        "--retrieval-evidence", type=Path,
+        help="Required paths for --normalized-trace only (Hashmarks v1)",
+    )
     trace_diagnostics.add_argument("--output", type=Path)
 
     tool_probe = sub.add_parser("tool-probe-prepare")
@@ -938,7 +948,21 @@ def main(argv: list[str] | None = None) -> int:
     explicit_score_output = getattr(args, "output", None) is not None
     if args.command == "trace-diagnostics":
         try:
-            evidence = build_trace_diagnostics(args.results)
+            if (args.normalized_trace is None) != (args.retrieval_evidence is None):
+                raise TraceDiagnosticError(
+                    "--normalized-trace and --retrieval-evidence must be used together"
+                )
+            if args.normalized_trace is None:
+                evidence = build_trace_diagnostics(args.results)
+            else:
+                if args.output is not None and args.output.exists() and any(
+                    args.output.samefile(path)
+                    for path in (args.normalized_trace, args.retrieval_evidence)
+                ):
+                    raise TraceDiagnosticError("output must not overwrite an input")
+                evidence = build_normalized_navigation(
+                    args.normalized_trace, args.retrieval_evidence
+                )
         except (TraceDiagnosticError, OSError, ValueError) as exc:
             raise SystemExit(f"trace diagnostics unavailable: {exc}") from exc
         if args.output is None:

@@ -371,6 +371,7 @@ class CommandOracle:
     timeout_seconds: int = 60
     valid_exit_codes: tuple[int, ...] | None = None
     result_format: str = "text"
+    format_trial_identity: str | None = None
 
     def identity(self) -> ParticipantIdentity:
         return ParticipantIdentity(
@@ -381,6 +382,8 @@ class CommandOracle:
                 "health_argv": self.health_argv,
                 "grade_argv": self.grade_argv,
                 "result_format": self.result_format,
+                **({"format_trial_identity": self.format_trial_identity}
+                   if self.format_trial_identity is not None else {}),
             },
         )
 
@@ -465,7 +468,13 @@ class CommandOracle:
                     object_pairs_hook=_unique_json_object,
                     parse_constant=_reject_nonfinite_json,
                 )
-                detail = _structured_semantic_result(value, passed=passed)
+                projected = _structured_semantic_result(value, passed=passed)
+                if (
+                    self.format_trial_identity is not None
+                    and projected["rubric"].get("trial_identity") != self.format_trial_identity
+                ):
+                    raise ValueError("oracle grade does not identify this frozen format trial")
+                detail = projected
             except (ValueError, json.JSONDecodeError):
                 valid = False
                 passed = False

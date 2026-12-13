@@ -53,7 +53,7 @@ from benchmarks.harness.campaign import (
 )
 from benchmarks.harness.campaign_authority import AuthorityEpochBinding
 from benchmarks.harness.contamination import classify_contamination
-from benchmarks.harness.identity import digest
+from benchmarks.harness.identity import definition_id, digest
 from benchmarks.harness.model import (
     McpExposure,
     Observation,
@@ -63,7 +63,7 @@ from benchmarks.harness.model import (
 )
 from benchmarks.harness.mutation import apply_mutation
 from benchmarks.harness.preflight import preflight_trial
-from benchmarks.harness.receipt import is_complete_receipt
+from benchmarks.harness.receipt import is_complete_receipt, write_receipt
 from benchmarks.harness.report import ReportError, build_report
 from benchmarks.harness.runner import (
     _oracle_failure_diagnostic,
@@ -3510,6 +3510,34 @@ class PilotExecutionTests(unittest.TestCase):
             valid, reason = verify_bundle(first.result_dir)
             self.assertTrue(valid, reason)
 
+            # Re-sealing an edited summary cannot change a measured result.
+            for field in ("usage", "grade", "status", "contract", "task", "terminal", "scoring", "oracle"):
+                with self.subTest(field=field):
+                    clone = root / field / first.trial_id
+                    shutil.copytree(first.result_dir, clone)
+                    edited = copy.deepcopy(first_receipt)
+                    if field == "usage":
+                        edited["measurements"]["agent"]["input_tokens"] = 1
+                    elif field == "grade":
+                        edited["scoring"]["oracle_grade"]["passed"] = False
+                    elif field == "status":
+                        edited["status"] = "FAIL"
+                    elif field == "task":
+                        edited["task"]["version"] += 1
+                    elif field == "scoring":
+                        edited["experiment"]["scoring"]["version"] += 1
+                    elif field == "oracle":
+                        edited["task"]["oracle"]["configuration"]["format_trial_identity"] = "stale"
+                    elif field == "terminal":
+                        edited["execution"]["agent_terminal"] = {"type": "turn.failed"}
+                    else:
+                        del edited["execution"]["outcome_contract"]
+                    for name in ("result.json", "result.sha256", "completion.json"):
+                        (clone / name).unlink()
+                    write_receipt(clone, edited)
+                    self.assertTrue(is_complete_receipt(clone))
+                    self.assertFalse(verify_bundle(clone)[0])
+
             (first.result_dir / "undeclared.txt").write_text("tamper")
             valid, reason = verify_bundle(first.result_dir)
             self.assertFalse(valid)
@@ -3544,7 +3572,6 @@ class PilotExecutionTests(unittest.TestCase):
             )
             admission = SimpleNamespace(
                 trial_id="a" * 64,
-                definition_id="b" * 64,
                 admission_timings_ms={},
                 context=SimpleNamespace(workspace=workspace),
                 legacy_seed=False,
@@ -3593,6 +3620,13 @@ class PilotExecutionTests(unittest.TestCase):
                 ),
                 initial_outcome=lambda: (None, None),
                 prework_contamination=lambda: {"contaminated": False},
+            )
+            admission.definition_id = definition_id(
+                experiment=admission.suite.experiment,
+                task=admission.task,
+                condition=admission.expanded_condition,
+                trial=admission.trial_index,
+                replicate_id=admission.replicate_id,
             )
             stages = []
             with (

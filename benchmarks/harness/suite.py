@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.harness.identity import definition_id
+from benchmarks.hashmarks_format_trial import validate_format_trial
 from benchmarks.harness.schema_validation import (
     SchemaValidationError,
     validate_instance,
@@ -328,6 +329,17 @@ def load_suite(root: Path) -> SuiteDefinition:
                 raise SuiteError(
                     f"task {task['id']} mutation must freeze changed_paths"
                 )
+        oracle = task["oracle"]
+        config = oracle["configuration"]
+        format_trial = task.get("family") == "evidence-format" or "format_trial_identity" in config
+        if format_trial and (
+            "format_trial_identity" not in config
+            or oracle["adapter"] != "command"
+            or config.get("result_format") != "structured-semantic-v1"
+            or len(task.get("fixtures", [])) != 1
+            or any(effective_prompt(task, cond) != task["prompt"] for cond in experiment["conditions"])
+        ):
+            raise SuiteError("format trials require one frozen fixture, unchanged prompt and structured command oracle")
         targets: set[str] = set()
         for fixture in task.get("fixtures", []):
             artifact = (root / str(fixture["artifact"])).resolve()
@@ -337,10 +349,18 @@ def load_suite(root: Path) -> SuiteDefinition:
                 raise SuiteError(
                     f"task {task['id']} fixture escapes suite root"
                 ) from exc
-            if not artifact.is_file() or _sha256(artifact) != fixture["sha256"]:
+            raw = artifact.read_bytes() if artifact.is_file() else None
+            if raw is None or hashlib.sha256(raw).hexdigest() != fixture["sha256"]:
                 raise SuiteError(
                     f"task {task['id']} fixture missing or checksum mismatch"
                 )
+            if format_trial:
+                try:
+                    validate_format_trial(
+                        raw, prompt=task["prompt"], expected_identity=config["format_trial_identity"]
+                    )
+                except ValueError as exc:
+                    raise SuiteError(f"task {task['id']}: {exc}") from exc
             target = Path(str(fixture["target"]))
             if target.is_absolute() or ".." in target.parts or str(target) in targets:
                 raise SuiteError(
