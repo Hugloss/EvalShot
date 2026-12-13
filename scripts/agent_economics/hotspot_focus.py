@@ -25,7 +25,7 @@ from .refactor_focus_matching import (
 from .refactor_focus_paths import iso_utc_now, module_path_for_file, report_path
 
 TOOL_NAME = "hotspot-focus"
-TOOL_VERSION = "0.12.0"
+TOOL_VERSION = "0.12.1"
 DEFAULT_RANKING = ("churn_commits", "fan_in", "branch_points", "source_lines")
 
 
@@ -211,8 +211,15 @@ def hotspot_focus_audit(
 ) -> dict[str, object]:
     started = time.perf_counter()
     repository_root = repository_root.resolve()
-    source_root = source_root.resolve()
-    tests_root = tests_root.resolve() if tests_root is not None else None
+    source_root = (
+        source_root if source_root.is_absolute() else repository_root / source_root
+    ).resolve()
+    if tests_root is not None:
+        tests_root = (
+            tests_root if tests_root.is_absolute() else repository_root / tests_root
+        ).resolve()
+    if package_name is None:
+        package_name = source_root.name
     if top_n < 1 or history_max_commits < 1 or history_max_bytes < 1:
         raise HotspotFocusError("top_n/history bounds must be >= 1")
     if history_policy not in {"auto", "required", "disabled"}:

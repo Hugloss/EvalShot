@@ -34,7 +34,7 @@ copied parser is not required for this boundary.
 | Model-free Hashmarks product qualification | Hashmarks | Retain indexing, retrieval, selection and simulated-worker regression fixtures. These do not establish agent performance. |
 | Developer findings and model comparison reports | EvalShot | Derive both from the same qualified results, with different grouping and comparison controls. |
 
-### First consolidation and historical compatibility
+### Consolidated paths and historical compatibility
 
 The paired change retires Hashmarks' separate `codex_agent_economics`,
 `codex_selective_scout_economics`, `codex_economics_matrix` and
@@ -43,6 +43,17 @@ front door remains EvalShot's existing benchmark harness. Historical native
 protocols can be inspected at
 [Hashmarks `7c4778049d34c082aa0bfcdb203511910e181eeb`](https://github.com/Hugloss/Hashmarks/tree/7c4778049d34c082aa0bfcdb203511910e181eeb/scripts/agent_evaluation).
 Their retained results and schema identifiers are not rewritten.
+
+The paired change also retires Hashmarks' synthetic work-trace emitter/scorer,
+full-edit runner/batch, and internal-agent execution ledger/grader. Review found
+that the work scorer could retain a verified result after a later edit or failed
+verification, and that its emitter recorded path selection as an edit. The
+internal grader trusted a caller-declared verified flag; the full-edit runner
+performed disclosed gold-driven recovery. These are historical evaluation
+protocols, not additional current authorities. Their last callable source is
+[Hashmarks `de6f132b7f4b577ae4454608d25145bed94b4091`](https://github.com/Hugloss/Hashmarks/tree/de6f132b7f4b577ae4454608d25145bed94b4091/scripts/agent_evaluation).
+The corpus generators and strict trace/experiment/regret readers remain intact;
+old receipts are not silently regraded under a new meaning.
 
 EvalShot's Agent Economics `change-impact` command now gives migration guidance
 and refuses to run its former local Python import graph implementation. Use the
@@ -61,6 +72,22 @@ available at
 [EvalShot `7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76`](https://github.com/Hugloss/EvalShot/tree/7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76/scripts/agent_economics).
 Existing artifact readers retain their original compatibility rules.
 
+Agent Economics `context-focus` now observes the public Hashmarks context
+command. Its former local file discovery, tokenization, regex symbol hints and
+ranking implementation are removed. Provider hints no longer feed a second
+local ranker. The new path uses the existing bounded process owner and requires
+an explicitly selected executable, state directory and disclosure level. Only
+authored budget/limit options are forwarded; Hashmarks owns its defaults.
+
+The native `hashmarks.context-pack.v2` packet retains its generation, stale
+state, abstention and warnings inside the observation envelope. Source-bearing
+JSON/artifact output follows the selected disclosure; the human display is
+metadata-only. This is diagnostic observation, not a fresh-source certification
+or a model-performance result. Legacy scan, suffix, line/byte-budget and
+score-hint options have no silent translation. The old probe artifact readers
+retain their contracts, and the doctor reports that provider configuration is
+needed. See the [P6 migration guide](../agent-economics-probes.md).
+
 The new
 [edit/verifier localization suite](../../benchmarks/suites/repository-intelligence/edit-verifier-localization-v1/README.md)
 freezes the 18 legacy source scenarios as data with new, explicit localization
@@ -78,18 +105,40 @@ a full clone can retain later Git objects containing evaluator answers. The
 new option fetches only the admitted commit into a fresh Git object store;
 existing suites keep their authored history behavior. This closes the local
 Git-history route without adding a suite-specific checkout implementation.
+Commit-only mode rejects the listed inherited Git repository/object-store and
+injected command-configuration overrides before creating a cache or trial.
+Ordinary system and global Git configuration remains host-owned. Review reproduced a successful
+checkout backed entirely by ambient alternate objects, which stopped working
+when that environment was removed. The environment check and independent-store
+regression prevent that success claim; transport/authentication settings remain
+host-owned, and errors disclose override names rather than their values.
 Access to the evaluator directory, other filesystem locations or the network
 still belongs to the selected host's containment policy. Source materialization
 alone does not qualify a blinded empirical campaign.
 
+### Findings that changed the localization protocol
+
+Revision 2 of the localization experiment preserves the 18 source scenarios and
+expected relationships, but explicitly changes task/oracle/scoring identities.
+Revision 1 remains reproducible at
+[EvalShot `bd2c367a64dc5067b948f835f4bd89e0980c6c37`](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/benchmarks/suites/repository-intelligence/edit-verifier-localization-v1).
+
+| Reproduced finding | Current owner and correction |
+| --- | --- |
+| A malformed answer had null correctness in its rubric, but canonical reporting called it a stable incorrect answer. Distinct wrong answers also collapsed to a null answer distribution. | The existing command-oracle adapter now has an opt-in structured semantic contract that validates and projects gradeability, nullable correctness, status, format and normalized answers. The report preserves an explicitly unknown result. Legacy `lexigram-v1` semantics remain unchanged. |
+| An added Python test under `__pycache__` bypassed both the case inventory and generated-file contamination accounting. | The new read-only task revision permits no generated files, and its oracle checks the entire case inventory without cache exceptions. Extra source, symlinks and bytecode cannot support an unchanged closed-case negative. |
+
+These are harness and evidence-contract repairs. Their model-free regressions
+do not establish an agent failure rate or an improvement in agent performance.
+
 ### Remaining ownership work
 
-This is the first bounded consolidation, not completion of the separation.
+These are bounded consolidations; the following overlapping paths remain.
 
 | Remaining implementation | Current location | Required next step |
 | --- | --- | --- |
 | General source parsing, import resolution and test ownership used by several Agent Economics probes | `refactor_focus_analysis`, `refactor_focus_imports`, `refactor_focus_matching`, `refactor_focus_pytest`, `inherited_method_ownership` | Map each supported observation to a public Hashmarks contract before retiring its dependency closure. Replacing only the AST parser would leave a second semantic owner. |
-| `refactor-focus`, `context-focus`, `test-focus` and `hotspot-focus` workflows that still interpret repository source | EvalShot Agent Economics | Preserve their useful task/report policies while moving general repository facts to the selected provider. Missing or unsupported facts must remain unavailable; do not silently restore the old parser. |
+| `refactor-focus`, `test-focus` and `hotspot-focus` workflows that still interpret repository source | EvalShot Agent Economics | Preserve their useful task/report policies while moving general repository facts to the selected provider. Missing or unsupported facts must remain unavailable; do not silently restore the old parser. |
 | Trace normalization, experiment comparison and retrieval-regret readers | Hashmarks development tooling | Inventory consumers, source pins, denominators and historical schemas before consolidating active evaluation reporting into EvalShot. Model-free does not automatically mean Hashmarks-owned. |
 | Broader agent-decision and code-improvement reports | EvalShot | Extend existing qualified episode/report owners after the evidence boundary is established. Do not introduce another runner or scorer. |
 
@@ -97,6 +146,12 @@ Independent fixture oracles and transport/integrity validation remain necessary.
 They are not competing repository-intelligence implementations. An oracle must
 be able to reject an incorrect Hashmarks answer without consulting Hashmarks
 for the expected answer.
+
+The retained hotspot probe also received two bounded usability fixes found in
+this audit: relative source/test roots resolve against `repository_root`, and
+an omitted package name uses the source-root basename as documented. These
+repairs preserve its current observation contract while its larger source
+analysis consolidation remains in the table above.
 
 ## Developer and model views of the same evidence
 

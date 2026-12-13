@@ -78,7 +78,7 @@ A consumer-specific adapter is only needed when the repository must prove parity
 
 See `docs/agent-economics-probes.md` in the repository for the evidence-authority contract and portability rules.
 
-The JSON artifact uses the versioned `agent-economics-probe` v1 contract. Facts, derived state, interpretation, recommendations, uncertainty, required/deferred evidence, verification suggestions, and economics are separate sections. Repository and semantic configuration identities are deterministic and portable across checkout locations. Exact per-run Python analysis economics include files/bytes read, AST parses, cache reuse, elapsed time, candidate reduction, and selected evidence lines, plus separately accounted auxiliary ownership-hint reads when configured.
+The local source-analysis probes use the versioned `agent-economics-probe` v1 contract. Facts, derived state, interpretation, recommendations, uncertainty, required/deferred evidence, verification suggestions, and economics are separate sections. Repository and semantic configuration identities are deterministic and portable across checkout locations. Exact per-run Python analysis economics include files/bytes read, AST parses, cache reuse, elapsed time, candidate reduction, and selected evidence lines, plus separately accounted auxiliary ownership-hint reads when configured. The `context-focus` provider observation has its own explicit contract, described below.
 
 
 ### P5 discovery portability
@@ -88,7 +88,22 @@ The JSON artifact uses the versioned `agent-economics-probe` v1 contract. Facts,
 
 ### P6 context-focus
 
-Run `python -m scripts.agent_economics context-focus --task "..." --repository-root .`. The command is stdlib-only and accepts repository-relative roots, configurable suffixes, P5 discovery policy, independent scan/context budgets, and optional provider-neutral repository-intelligence JSON. Relative output and intelligence paths are anchored to the repository root. Existing refactor-focus invocation remains backward compatible: `python -m scripts.agent_economics ...` still routes arguments without a subcommand to refactor-focus.
+`context-focus` now observes the public Hashmarks context command. Hashmarks owns repository discovery, source interpretation, ranking, context selection, and its budget/limit defaults. EvalShot owns the bounded execution and observation record. Select the executable, state directory, and disclosure level explicitly:
+
+```bash
+python -m scripts.agent_economics context-focus \
+  --repository-root /repo --task "Trace checkout total calculation" \
+  --hashmarks-executable /path/to/hashmarks --state-dir /state/hashmarks \
+  --level outline
+```
+
+Use the named `refactor-focus` subcommand for that separate probe. Standalone use of this command is `python -m agent_economics context-focus ...` with the same arguments and the package on `PYTHONPATH`.
+
+The default human output contains status, paths, and provider qualifications; it does not print selected content or write an artifact. `--format json` or an explicit `--artifact`/`--artifact-path` includes the native `hashmarks.context-pack.v2` packet and its selected content inside `evalshot-hashmarks-context-observation.v1`. Choose `--level orient|outline|evidence|source` for the intended disclosure. Relative state and artifact paths are anchored to the repository root. Optional `--budget` and `--limit` are forwarded only when authored; unset values remain Hashmarks defaults. EvalShot's `--timeout-seconds` and `--max-output-bytes` bound observation execution.
+
+`OBSERVED` means a bounded successful process returned the expected native packet for the requested task/disclosure. Provider freshness, abstention, warnings, cache, and items are retained unchanged. Before/after Git-tracked byte identities are observation provenance where available; unavailable identities are explicit. This does not attest the provider implementation, independently prove freshness, or qualify a benchmark. `doctor` therefore reports `NEEDS_PROVIDER_CONFIG` for this command.
+
+The old `context_focus_audit` API, `ContextBudget`/`ScanBudget`, lexical scanner, and score-hint input are retired. Use `observe_hashmarks_context` with explicit provider selection. Legacy discovery, suffix, file/line/byte/scan options and `--repository-intelligence-path` fail with migration guidance; they have no automatic equivalent in the new contract. Historical probe artifacts remain readable by their existing consumers; the new observation is deliberately not accepted as an old probe by `repair_packet` or `explain`. The prior implementation remains available at [EvalShot commit bd2c367](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/scripts/agent_economics).
 
 
 ### P7 test-focus

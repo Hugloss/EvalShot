@@ -105,9 +105,11 @@ def _oracle_bool(receipt: dict[str, Any], name: str) -> bool | None:
 
 
 def _semantic_success(receipt: dict[str, Any]) -> bool | None:
-    value = _oracle_bool(receipt, "semantic_success")
-    if value is not None:
-        return value
+    grade = receipt.get("scoring", {}).get("oracle_grade", {})
+    if "semantic_success" in grade:
+        # An explicitly unknown semantic outcome must not become a wrong
+        # answer through the legacy task-contract PASS/FAIL fallback.
+        return _oracle_bool(receipt, "semantic_success")
     if receipt.get("status") in _VALID_OUTCOMES:
         return receipt.get("status") == "PASS"
     return None

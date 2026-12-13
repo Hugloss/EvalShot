@@ -15,6 +15,34 @@ class WorkspaceError(RuntimeError):
     pass
 
 
+def git_materialization_environment(history: str) -> dict[str, str] | None:
+    """Keep commit-only source selection independent of an enclosing Git session."""
+    if history not in ("full", "commit-only"):
+        raise WorkspaceError(f"unsupported repository history: {history!r}")
+    if history == "full":
+        return None
+    environment = dict(os.environ)
+    repository_overrides = {
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_OBJECT_DIRECTORY",
+        "GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE",
+        "GIT_INDEX_FILE", "GIT_SHALLOW_FILE", "GIT_GRAFT_FILE",
+        "GIT_NAMESPACE", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
+        "GIT_CONFIG", "GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT",
+    }
+    present = sorted(
+        name for name in environment
+        if name in repository_overrides
+        or name.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_"))
+    )
+    if present:
+        # Report names only: injected configuration values may contain credentials.
+        raise WorkspaceError(
+            "commit-only materialization requires an independent Git context; "
+            "unset these repository/configuration overrides: " + ", ".join(present)
+        )
+    return environment
+
+
 def _hash_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
@@ -186,8 +214,7 @@ def materialize_git(
     expected_tree: str | None = None,
     history: str = "full",
 ) -> str:
-    if history not in ("full", "commit-only"):
-        raise WorkspaceError(f"unsupported repository history: {history!r}")
+    environment = git_materialization_environment(history)
     if destination.exists():
         raise FileExistsError(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -198,6 +225,7 @@ def materialize_git(
         _run_git(
             destination.parent,
             ("git", "init", "--template=", destination.name),
+            environment=environment,
         )
         _run_git(
             destination,
@@ -206,21 +234,26 @@ def materialize_git(
                 "--no-write-fetch-head", "--no-recurse-submodules",
                 str(source.resolve()), commit,
             ),
+            environment=environment,
         )
     else:
         _run_git(
             destination.parent,
             ("git", "clone", "--no-hardlinks", str(source.resolve()), destination.name),
         )
-    _run_git(destination, ("git", "checkout", "--detach", commit))
-    actual = _run_git(destination, ("git", "rev-parse", "HEAD")).decode().strip()
+    _run_git(destination, ("git", "checkout", "--detach", commit), environment=environment)
+    actual = _run_git(
+        destination, ("git", "rev-parse", "HEAD"), environment=environment
+    ).decode().strip()
     if actual != commit:
         raise WorkspaceError(
             f"workspace authority mismatch: expected {commit}, got {actual}"
         )
     if expected_tree is not None:
         actual_tree = (
-            _run_git(destination, ("git", "rev-parse", "HEAD^{tree}")).decode().strip()
+            _run_git(
+                destination, ("git", "rev-parse", "HEAD^{tree}"), environment=environment
+            ).decode().strip()
         )
         if actual_tree != expected_tree:
             raise WorkspaceError(

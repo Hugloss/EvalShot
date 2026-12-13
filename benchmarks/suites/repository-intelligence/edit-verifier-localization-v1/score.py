@@ -44,7 +44,8 @@ def score(*, suite_root: Path, results: Path, agents: tuple[str, ...], definitio
         })
     report["localization_outcomes"] = rows
     report["localization_claim"] = {
-        "schema": "evalshot-edit-verifier-localization-report.v1",
+        "schema": "evalshot-edit-verifier-localization-report.v2",
+        "semantic_projection": "structured-semantic-v1",
         "diagnostic_only": True,
         "scope": "proposed-file-localization-only",
         "oracle_rubrics_are_copied_not_regraded": True,

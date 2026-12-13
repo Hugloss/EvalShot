@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import signal
@@ -43,8 +44,8 @@ class ProcessLimits:
     max_stderr_bytes: int = 1_000_000
 
     def __post_init__(self) -> None:
-        if self.timeout_seconds <= 0:
-            raise BoundedProcessError("timeout_seconds must be > 0")
+        if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
+            raise BoundedProcessError("timeout_seconds must be finite and > 0")
         if self.max_stdout_bytes < 1 or self.max_stderr_bytes < 1:
             raise BoundedProcessError("stdout/stderr byte bounds must be >= 1")
 

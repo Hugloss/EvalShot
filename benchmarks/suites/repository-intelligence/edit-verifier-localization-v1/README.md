@@ -1,4 +1,4 @@
-# Proposed edit and verification localization v1
+# Proposed edit and verification localization — protocol revision 2
 
 This diagnostic suite preserves the 18 source scenarios from Hashmarks' retired
 native Codex economics runner as **new localization tasks in EvalShot**. It uses
@@ -9,6 +9,13 @@ usage parser, repository index, or subprocess implementation.
 The outcome is a proposed edit-file location and a related test-file location.
 It does not measure an actual first edit, executed tests, behavioral correctness,
 test adequacy, or a calibrated probability that an agent is confused.
+
+The directory and experiment ID retain their original family name. The task,
+oracle, experiment, and scoring version fields are now **2**; the result display
+uses `evalshot-edit-verifier-localization-report.v2`. Revision 1 remains available
+at [EvalShot commit bd2c367](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/benchmarks/suites/repository-intelligence/edit-verifier-localization-v1).
+Its definitions and historical receipts are not rewritten or silently rescored.
+`provenance.json` records the revision boundary and reasons.
 
 ## Frozen population and independent truth
 
@@ -51,10 +58,12 @@ configuration do not establish this relationship.
 Ten tasks therefore expect `verification_target: null`. This is a statement about
 the complete frozen case, not an absence claim from a bounded search. The oracle
 checks every case-file digest and rejects missing, modified, or additional case
-files before admitting a result. Declared `__pycache__` outputs are excluded from
-that case-source inventory. A new `.pytest_cache` directory inside a case is not
-excluded: the task's optional pytest-cache allowance applies only at the trial
-repository root, outside the case.
+files before admitting a result. Every file and symlink is included, including
+paths under `__pycache__` and `.pytest_cache`. These tasks only ask the agent to
+read source and propose locations. They do not execute the fixture code, and
+their contamination policy allows **no generated files** anywhere in the trial
+workspace. New source, symlinks, bytecode, and cache files invalidate the closed
+case instead of extending its contents invisibly.
 
 `cases.json` records per-task source assertions, explicit reference chains, and
 negative-evidence explanations. A separate parent agent inspected all 21 source
@@ -100,19 +109,50 @@ fields, unsafe paths, multiple objects, and malformed JSON are ungradeable;
 their location-correctness fields remain null rather than becoming observed
 wrong locations.
 
+Tasks explicitly select the shared command adapter's `structured-semantic-v1`
+result format. The command emits `evalshot-structured-semantic-oracle.v1` with
+semantic gradeability, success, status, normalized answers, answer shape, and
+format compliance. The existing adapter validates those authored observations
+and places them directly in canonical `oracle_grade`; it does not interpret the
+agent's answer again. Gradeable outcomes require boolean success and a normalized
+object. Ungradeable outcomes require null success and normalization. Process exit
+status, declared success, semantic status, and any duplicated rubric fields must
+agree. Malformed or contradictory oracle envelopes are invalid oracle results.
+
+Canonical reports keep explicit unknown success as null. They exclude ungradeable
+answers from semantic-success denominators and wrong-location counts while
+retaining them in gradeability and format observations. Distinct normalized wrong
+answers remain distinct in stability distributions. A correct JSON fence can
+therefore be semantically correct and format-noncompliant without becoming an
+incorrect-location observation. Existing `lexigram-v1` task definitions retain
+their previous rubric-only projection and PASS/FAIL fallback.
+
 The ordinary harness retains `PASS`, `FAIL`, `INCOMPLETE`, `INVALID`, and
 `CONTAMINATED` outcomes, runtime identity, adoption, traces, and available cost
 measurements. The suite's small `score.py` delegates to that canonical report and
 adds a display of the already-produced oracle rubrics. It does not regrade
 answers or add a ranking engine. Missing and infrastructure outcomes carry no
-localization rubric. Generic task-contract outcomes must not be interpreted as
-wrong-location counts without inspecting semantic gradeability.
+localization rubric. Task-contract `FAIL` remains separate from an observed
+semantically incorrect location.
 
 No historical Hashmarks receipts are rescored or merged into this new experiment.
 The legacy scorer used a hardcoded test path for every task in each repository,
 counted unfinished answers among wrong edits, and summed missing token observations
 as zero. Those meanings are not retained. These diagnostics have no release gate,
 overall model ranking, or demonstrated assistance-benefit claim.
+
+## Findings carried into this revision
+
+Model-free reproductions exposed two interpretation errors during the migration:
+
+| Reproduction in revision 1 | Revision 2 contract |
+| --- | --- |
+| The oracle marked malformed JSON ungradeable, but a real sealed receipt reached the canonical report as one semantic failure with `stable-incorrect` state and a `null` answer key. | Explicit semantic observations cross the shared command adapter boundary. Sealed-receipt regressions cover unknown answers, distinct wrong answers, and fenced correct answers. |
+| Adding `tests/__pycache__/test_validation.py` passed case health and contamination checks, although it added a direct test of an owner with a frozen null verifier. | Case inventory excludes no cache paths, and read-only tasks allow no generated files. Added source, symlink, bytecode, and pytest-cache controls fail admission. |
+
+These are harness and oracle contract checks using deterministic synthetic agent
+traces. They establish the reporting and inventory behavior, not an observed
+model failure rate or a benefit from Hashmarks assistance.
 
 ## Model-free checks
 
@@ -121,7 +161,7 @@ From the EvalShot root:
 ```sh
 ./benchmark validate-suite --suite benchmarks/suites/repository-intelligence/edit-verifier-localization-v1
 ./benchmark plan --suite benchmarks/suites/repository-intelligence/edit-verifier-localization-v1
-python -m unittest benchmarks.tests.test_edit_verifier_localization -v
+python -m unittest benchmarks.tests.test_command_semantic_oracle benchmarks.tests.test_edit_verifier_localization benchmarks.tests.test_edit_verifier_localization_report -v
 ```
 
 For a future explicitly selected campaign, copy the existing root `.env.example`

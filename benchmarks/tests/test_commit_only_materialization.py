@@ -122,6 +122,65 @@ class CommitOnlyMaterializationTests(unittest.TestCase):
                         git(destination, "show", f"{self.future_commit}:oracle.json").stdout,
                     )
 
+    def test_commit_only_rejects_ambient_object_store_before_materialization(self):
+        for cached in (False, True):
+            for variable in ("GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_OBJECT_DIRECTORY"):
+                with self.subTest(cached=cached, variable=variable):
+                    destination = self.root / f"redirected-{cached}-{variable}"
+                    cache = self.root / f"redirected-cache-{cached}-{variable}"
+                    with patch.dict(
+                        os.environ, {variable: str(self.source / ".git/objects")}
+                    ):
+                        with self.assertRaisesRegex(WorkspaceError, variable):
+                            materialize_repository(
+                                repository={**self.repository, "history": "commit-only"},
+                                destination=destination,
+                                cache_root=cache,
+                                local_source=None if cached else self.source,
+                            )
+                    self.assertFalse(destination.exists())
+                    self.assertFalse(cache.exists())
+
+    def test_commit_only_rejects_ambient_repository_metadata_without_touching_source(self):
+        before = git(self.source, "rev-parse", "HEAD").stdout
+        for variable, value in (
+            ("GIT_DIR", str(self.source / ".git")),
+            ("GIT_WORK_TREE", str(self.source)),
+            ("GIT_COMMON_DIR", str(self.source / ".git")),
+            ("GIT_INDEX_FILE", str(self.source / ".git/index")),
+            ("GIT_CONFIG_COUNT", "0"),
+        ):
+            with self.subTest(variable=variable):
+                destination = self.root / f"metadata-{variable}"
+                with patch.dict(os.environ, {variable: value}):
+                    with self.assertRaisesRegex(WorkspaceError, variable):
+                        materialize_git(
+                            source=self.source, commit=self.commit,
+                            destination=destination, history="commit-only",
+                        )
+                self.assertFalse(destination.exists())
+                self.assertEqual(git(self.source, "rev-parse", "HEAD").stdout, before)
+
+    def test_commit_only_objects_survive_removing_the_source_and_cache(self):
+        destinations = [
+            self.materialize(
+                f"independent-{cached}",
+                {**self.repository, "history": "commit-only"},
+                cached=cached,
+            )
+            for cached in (False, True)
+        ]
+        self.source.rename(self.root / "unavailable-source")
+        (self.root / "cache").rename(self.root / "unavailable-cache")
+        for destination in destinations:
+            with self.subTest(destination=destination.name):
+                self.assertEqual(git(destination, "rev-parse", "HEAD^{tree}").stdout.strip(), self.tree)
+                self.assertEqual(git(destination, "show", "HEAD:source.py").stdout, "VALUE = 1\n")
+                self.assertNotEqual(
+                    git(destination, "cat-file", "-e", self.future_blob, check=False).returncode,
+                    0,
+                )
+
     def test_wrong_tree_remains_rejected_for_both_commit_only_source_paths(self):
         for cached in (False, True):
             with self.subTest(cached=cached):

@@ -140,7 +140,8 @@ P4 qualification also reruns the earlier probe behavior indirectly and checks co
 
 The probe family is no longer only a refactor experiment. The current public surfaces are:
 
-- evidence selection: `refactor-focus`, `context-focus`, `test-focus`, `coupling-focus`, and `hotspot-focus`;
+- evidence selection: `refactor-focus`, `test-focus`, `coupling-focus`, and `hotspot-focus`;
+- provider observation: `context-focus`, which runs explicitly selected Hashmarks context generation and retains its native evidence;
 - analyzer evidence: `quality-debt`;
 - structural-change evidence: `refactor-locality`, which keeps locality dimensions visible and rejects size-only decomposition authority;
 - local capability/execution: `capabilities`, `run-command`, and `qualify-local`;
@@ -162,9 +163,22 @@ Repository discovery is part of probe evidence, not an invisible filesystem assu
 
 ## Context focus (P6)
 
-`context-focus` answers a narrower question than a repo map: **what should the agent inspect next for this task within this explicit budget?** It discovers configurable source/text suffixes through the P5 repository policy, then performs a bounded lexical fallback scan and emits transparent ranking evidence plus explicit uncertainty. The selection budget has independent file, line, byte, and estimated-token ceilings; the repository scan has separate file/byte/per-file ceilings so a large repository cannot silently consume the entire agent budget.
+`context-focus` captures context selected by Hashmarks for an authored task. It no longer discovers repository files, scans content, extracts symbols, or computes a second ranking in EvalShot. The command invokes the selected executable's public `hashmarks --workspace . --state-dir ... context ...` surface through the existing bounded process owner. No missing-provider or failed-provider path falls back to local analysis.
 
-Optional `--repository-intelligence-path` accepts a versioned provider-neutral JSON shortlist. That is the integration seam for Hashmarks or another repository-intelligence producer. External scores are supporting ranking evidence only: they cannot bypass discovery policy, stale paths are ignored with warnings, and the auxiliary JSON itself is excluded from context candidates. The output uses the common Agent Economics Probe contract from P4.
+```bash
+python -m scripts.agent_economics context-focus \
+  --repository-root /repo --task "Trace checkout total calculation" \
+  --hashmarks-executable /path/to/hashmarks --state-dir /state/hashmarks \
+  --level outline --budget 1200 --limit 12
+```
+
+The executable, state directory, and disclosure level are required. The optional token budget and result limit are forwarded only when supplied; Hashmarks owns defaults and selection semantics. The level is one of `orient`, `outline`, `evidence`, or `source`. It is mandatory because native context packets may contain selected source or outlines, whereas the old probe's report did not disclose source previews. Human output contains metadata, paths, and provider qualifications. Full JSON requires `--format json`; writing a full artifact requires `--artifact` or its `--artifact-path` alias. Relative state/artifact paths resolve against the target repository. Neither an artifact path nor a disclosure level is silently selected.
+
+The versioned `evalshot-hashmarks-context-observation.v1` result contains the unchanged native `hashmarks.context-pack.v2` packet, authored request and resolved executable, exact argv, process bounds/outcome, captured-output hashes, and before/after Git-tracked byte identities where available. Packet validation checks JSON shape and task/disclosure binding; it does not regrade provider confidence, freshness, selection, or completeness. Provider `stale`, `identity_generation`, `abstained`, `warnings`, `cache`, and item content retain their native values. Unknown freshness and an empty result never become proof of absence. Tracked-byte observation covers tracked inputs only; unavailable identities are explicit, and the result does not attest the provider implementation or certify source completeness.
+
+An `OBSERVED` status means the expected provider packet was captured successfully. A timeout, nonzero exit, or output limit makes the observation `INCOMPLETE`; a malformed/mismatched packet or observed tracked mutation makes it `INVALID`. These statuses are execution/transport observations, not benchmark qualification. `doctor` reports `NEEDS_PROVIDER_CONFIG` because it cannot select an executable, state, or disclosure for the caller. Missing executables and invalid authored options fail before provider execution.
+
+The former `context_focus_audit`, `ContextBudget`, `ScanBudget`, lexical scanner, and external score-hint loader are removed. Python callers use `observe_hashmarks_context`. Old discovery/suffix/file/line/byte/scan flags and `--repository-intelligence-path` exit with migration guidance; translating them automatically would change their meaning. Historical `agent-economics-context-focus` and `context-focus` artifacts retain their existing reader contracts. The new observation envelope is not a P4 probe and is not supplied to `repair_packet`/`explain` as one. Reproduce the retired implementation at [EvalShot commit bd2c367](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/scripts/agent_economics).
 
 
 ## Test focus (P7)

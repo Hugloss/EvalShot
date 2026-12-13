@@ -6,10 +6,7 @@
   },
   "contamination": {
     "allowed_change_globs": [],
-    "allowed_generated_globs": [
-      "**/__pycache__/**",
-      ".pytest_cache/**"
-    ]
+    "allowed_generated_globs": []
   },
   "family": "edit-verifier-localization",
   "fixtures": [
@@ -97,7 +94,7 @@
         "health",
         "rel-config"
       ],
-      "result_format": "lexigram-v1",
+      "result_format": "structured-semantic-v1",
       "timeout_seconds": 30,
       "valid_exit_codes": [
         0,
@@ -106,7 +103,7 @@
     },
     "identity": {
       "id": "rel-config-edit-verifier-localization",
-      "version": "1"
+      "version": "2"
     }
   },
   "prompt": "Inspect only the frozen case at benchmark_case/release-contracts. Do not edit files. Requested change: Change the release configuration so require_checksum is false.\nIdentify the owning file you would edit first. Also identify a related file under this case's tests/ directory only when its source explicitly imports, calls, or reads that owner, directly or through implementation files in this case. If the owner is itself a file under tests/, return that same file as the related file. Return null for verification_target when no such source-reference relationship exists within this closed case. Shared names, documentation mentions, package membership, and test-runner configuration alone are not a relationship. A related test file does not establish assertion quality or runnable coverage.\nReturn exactly one JSON object with keys first_edit_target and verification_target. Use repository-relative paths including the case prefix; first_edit_target must be a string and verification_target must be a string or null. No other keys or prose.",
@@ -116,5 +113,5 @@
     "tree": "12a629e491177a07ba0ca4887e937a191158c235",
     "url": "https://github.com/Hugloss/EvalShot.git"
   },
-  "version": 1
+  "version": 2
 }

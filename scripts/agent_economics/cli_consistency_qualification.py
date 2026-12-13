@@ -39,6 +39,12 @@ def qualify() -> None:
         [
             "--task",
             "x",
+            "--hashmarks-executable",
+            "/selected/hashmarks",
+            "--state-dir",
+            "/selected/state",
+            "--level",
+            "outline",
             "--artifact",
             "c.json",
             "--format",
@@ -53,6 +59,12 @@ def qualify() -> None:
         [
             "--task",
             "x",
+            "--hashmarks-executable",
+            "/selected/hashmarks",
+            "--state-dir",
+            "/selected/state",
+            "--level",
+            "outline",
             "--artifact-path",
             "old-context.json",
         ]

@@ -51,7 +51,6 @@ def healthcheck(case_id: str, workspace: Path) -> list[str]:
         path.relative_to(root).as_posix()
         for path in case_root.rglob("*")
         if (path.is_file() or path.is_symlink())
-        and "__pycache__" not in path.relative_to(case_root).parts[:-1]
     }
     failures.extend(sorted(observed - set(case["fixture_paths"])))
     return sorted(set(failures))
@@ -99,15 +98,24 @@ def grade_answer(case_id: str, message: object) -> dict[str, Any]:
     success = bool(edit_correct and verification_correct) if gradeable else None
     if gradeable:
         reason = "both frozen locations match" if success else "one or both declared locations differ from the frozen case"
+    semantics = {
+        "answer_shape": answer_shape,
+        "format_compliant": compliant,
+        "semantic_gradeable": gradeable,
+        "semantic_success": success,
+        "semantic_status": (
+            "CORRECT" if success else "INCORRECT"
+        ) if gradeable else "UNSCORABLE",
+        "normalized_actual": actual,
+    }
     return {
-        "schema": "agents-cookbook-lexigram-oracle.v1",
+        "schema": "evalshot-structured-semantic-oracle.v1",
         "passed": success is True,
         "reason": reason,
+        "expected": expected,
+        **semantics,
         "rubric": {
-            "answer_shape": answer_shape,
-            "format_compliant": compliant,
-            "semantic_gradeable": gradeable,
-            "semantic_success": success,
+            **semantics,
             "first_edit_localization_correct": edit_correct,
             "related_verification_localization_correct": verification_correct,
             "actual": actual,

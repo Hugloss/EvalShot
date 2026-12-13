@@ -12,8 +12,10 @@ from unittest.mock import patch
 
 from benchmarks.adapters.registry import build_agent, build_oracle
 from benchmarks.harness.admission import _materialize_fixtures
+from benchmarks.harness.contamination import classify_contamination
 from benchmarks.harness.model import Observation, TrialContext
 from benchmarks.harness.suite import load_suite
+from benchmarks.harness.workspace import snapshot
 
 
 SUITE = Path(__file__).resolve().parents[1] / "suites/repository-intelligence/edit-verifier-localization-v1"
@@ -64,6 +66,13 @@ class EditVerifierLocalizationTests(unittest.TestCase):
         self.assertFalse(set(config) & {"model", "reasoning_effort", "sandbox", "diagnostic_required_tool"})
         agent = build_agent(self.suite.agents["codex-native"], budgets={"timeout_seconds": 600}, suite_root=SUITE)
         self.assertEqual(type(agent).__module__, "benchmarks.adapters.codex")
+        self.assertEqual(self.suite.experiment["version"], 2)
+        self.assertEqual(self.suite.experiment["scoring"]["version"], 2)
+        for task in self.suite.tasks.values():
+            self.assertEqual(task["version"], 2)
+            self.assertEqual(task["oracle"]["identity"]["version"], "2")
+            self.assertEqual(task["oracle"]["configuration"]["result_format"], "structured-semantic-v1")
+            self.assertEqual(task["contamination"]["allowed_generated_globs"], [])
 
     def test_case_snapshot_excludes_gold_and_preserves_negative_inventory(self):
         self.assertEqual(len(oracle.DATA["fixtures"]), 39)
@@ -156,18 +165,34 @@ class EditVerifierLocalizationTests(unittest.TestCase):
             owner.write_bytes(original)
             self.assertEqual(oracle.healthcheck("py-validation", context.workspace), [])
 
-    def test_case_cache_exclusions_match_the_declared_contamination_scope(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            context = self._workspace(Path(temporary), "py-validation")
-            case = context.workspace / "benchmark_case/python-orders"
-            python_cache = case / "src/orders/__pycache__/validation.cpython-311.pyc"
-            python_cache.parent.mkdir()
-            python_cache.write_bytes(b"generated cache")
-            self.assertEqual(oracle.healthcheck("py-validation", context.workspace), [])
-            nested_pytest_cache = case / ".pytest_cache/CACHEDIR.TAG"
-            nested_pytest_cache.parent.mkdir()
-            nested_pytest_cache.write_text("not a root-level cache\n")
-            self.assertIn(nested_pytest_cache.relative_to(context.workspace).as_posix(), oracle.healthcheck("py-validation", context.workspace))
+    def test_read_only_case_rejects_source_symlinks_and_bytecode_under_cache_paths(self):
+        for kind, filename in (
+            ("source", "tests/__pycache__/test_validation.py"),
+            ("symlink", "tests/__pycache__/owner.py"),
+            ("bytecode", "src/orders/__pycache__/validation.cpython-311.pyc"),
+            ("pytest-cache", ".pytest_cache/CACHEDIR.TAG"),
+        ):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory() as temporary:
+                context = self._workspace(Path(temporary), "py-validation")
+                before = snapshot(context.workspace)
+                case = context.workspace / "benchmark_case/python-orders"
+                added = case / filename
+                added.parent.mkdir(parents=True, exist_ok=True)
+                if kind == "symlink":
+                    added.symlink_to(case / "src/orders/validation.py")
+                else:
+                    added.write_bytes(b"from orders.validation import validate_order_id\n")
+                relative = added.relative_to(context.workspace).as_posix()
+                self.assertIn(relative, oracle.healthcheck("py-validation", context.workspace))
+                policy = self.suite.tasks["py-validation"]["contamination"]
+                evidence = classify_contamination(
+                    before=before,
+                    after=snapshot(context.workspace),
+                    allowed_change_globs=tuple(policy["allowed_change_globs"]),
+                    allowed_generated_globs=tuple(policy["allowed_generated_globs"]),
+                )
+                self.assertTrue(evidence["contaminated"])
+                self.assertIn(relative, evidence["unexpected"]["added"])
 
     def test_shared_command_oracle_retains_rubric_and_fails_source_drift(self):
         task = self.suite.tasks["py-validation"]

@@ -224,7 +224,7 @@ def build_oracle(definition: dict[str, Any], *, timeout_seconds: int, suite_root
 
         valid_exit_codes = config.get("valid_exit_codes")
         result_format = config.get("result_format", "text")
-        if result_format not in {"text", "lexigram-v1"}:
+        if result_format not in {"text", "lexigram-v1", "structured-semantic-v1"}:
             raise AdapterConfigurationError("unknown command oracle result_format")
         if valid_exit_codes is not None and not (
             isinstance(valid_exit_codes, list)

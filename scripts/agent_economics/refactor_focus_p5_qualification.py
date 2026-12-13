@@ -12,6 +12,7 @@ from .refactor_focus_discovery import (
     DiscoveryConfig,
     DiscoveryError,
     discover_python_roots,
+    discover_repository_roots,
     is_excluded_repo_path,
     normalize_exclude_patterns,
 )
@@ -319,6 +320,25 @@ def qualify(artifact_path: Path | None = None) -> dict[str, object]:
             failures.append("filesystem fallback was not made explicit")
         if _relative(fallback.files_for("source"), nongit) != {"src/pkg/a.py"}:
             failures.append("filesystem fallback exclusion semantics are incorrect")
+
+        # Generic multi-language discovery belongs to P5, independent of any
+        # context selection implementation or external provider.
+        _write(root / "web/checkout.ts", "export function checkout() {}\n")
+        _write(root / "docs/reliability.md", "Retry policy evidence.\n")
+        _write(root / "src/samplepkg/opaque.rs", "pub fn opaque() {}\n")
+        generic = discover_repository_roots(
+            roots={"repo": root},
+            repository_root=root,
+            config=DiscoveryConfig(mode="git"),
+            suffixes=(".py", ".ts", ".md", ".rs"),
+        )
+        generic_paths = _relative(generic.files_for("repo"), root)
+        for expected in (
+            "src/samplepkg/tracked.py", "web/checkout.ts",
+            "docs/reliability.md", "src/samplepkg/opaque.rs",
+        ):
+            if expected not in generic_paths:
+                failures.append(f"generic discovery missed {expected}")
 
         contract_include = _run_audit(
             root=root,

@@ -84,6 +84,27 @@ def main() -> None:
         assert "risk_score" not in facts
         assert "score" not in facts
 
+        # A caller outside the target repository must get the same observations
+        # with the documented package default and repository-relative roots.
+        for source_root, tests_root in (
+            (root / "src/app", root / "tests"),
+            (Path("src/app"), Path("tests")),
+        ):
+            normalized = hotspot_focus_audit(
+                repository_root=root,
+                source_root=source_root,
+                tests_root=tests_root,
+                top_n=3,
+                history_policy="required",
+                discovery_mode="git",
+            )
+            assert validate_probe_contract(normalized) == []
+            assert normalized["configuration"]["values"]["package_name"] == "app"
+            assert normalized["configuration"]["values"]["source_root"] == "src/app"
+            assert normalized["configuration"]["values"]["tests_root"] == "tests"
+            assert normalized["repository"]["identity"] == payload["repository"]["identity"]
+            assert normalized["candidates"] == payload["candidates"]
+
         static_only = hotspot_focus_audit(
             repository_root=root,
             source_root=root / "src/app",
@@ -132,6 +153,8 @@ def main() -> None:
                         "static-only-unknown-not-zero",
                         "hard-history-byte-bound",
                         "common-contract",
+                        "package-name-default",
+                        "repository-relative-source-and-test-roots",
                     ],
                 },
                 sort_keys=True,

@@ -23,7 +23,11 @@ from benchmarks.harness.workspace import (
     materialize_git,
     snapshot,
 )
-from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
+from scripts.agent_economics.bounded_process import (
+    BoundedProcessError,
+    ProcessLimits,
+    run_bounded,
+)
 
 
 def _context(root: Path) -> TrialContext:
@@ -54,6 +58,12 @@ def _spec() -> TrialSpec:
 
 
 class ExecutionFoundationTests(unittest.TestCase):
+    def test_bounded_process_rejects_nonfinite_and_nonpositive_timeout(self) -> None:
+        for timeout in (float("nan"), float("inf"), float("-inf"), 0.0, -1.0):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(BoundedProcessError):
+                    ProcessLimits(timeout_seconds=timeout)
+
     def test_snapshot_detects_ignored_path_side_effect(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

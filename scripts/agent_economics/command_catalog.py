@@ -20,7 +20,7 @@ COMMANDS = (
     ),
     CommandSpec(
         "context-focus",
-        "Select bounded repository context for a task.",
+        "Observe context from explicitly configured Hashmarks.",
         "repository evidence",
         "context_focus_cli",
     ),

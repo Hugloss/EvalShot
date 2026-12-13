@@ -5,18 +5,31 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import os
+from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from benchmarks.harness.workspace import WorkspaceError, materialize_git
+from benchmarks.harness.workspace import (
+    WorkspaceError,
+    git_materialization_environment,
+    materialize_git,
+)
 from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
 
 
-def _run_git(root: Path, argv: tuple[str, ...], *, timeout: float = 180.0) -> bytes:
+def _run_git(
+    root: Path,
+    argv: tuple[str, ...],
+    *,
+    timeout: float = 180.0,
+    environment: Mapping[str, str] | None = None,
+) -> bytes:
     result = run_bounded(
         repository_root=root,
         argv=argv,
+        environment=environment,
+        inherit_environment=environment is None,
         limits=ProcessLimits(
             timeout_seconds=timeout,
             max_stdout_bytes=5_000_000,
@@ -68,13 +81,16 @@ def materialize_repository(
 ) -> str:
     commit = str(repository["commit"])
     tree = str(repository["tree"])
+    history = repository.get("history", "full")
+    # Validate before a cache directory, mirror or trial can be modified.
+    environment = git_materialization_environment(history)
     if local_source is not None:
         return materialize_git(
             source=local_source,
             commit=commit,
             expected_tree=tree,
             destination=destination,
-            history=repository.get("history", "full"),
+            history=history,
         )
 
     url = str(repository["url"])
@@ -83,13 +99,20 @@ def materialize_repository(
         if not mirror.exists():
             _run_git(
                 cache_root,
-                ("git", "clone", "--mirror", url, mirror.name),
+                (
+                    "git", "clone", "--mirror",
+                    *(("--template=",) if history == "commit-only" else ()),
+                    url, mirror.name,
+                ),
                 timeout=600.0,
+                environment=environment,
             )
         else:
             present = run_bounded(
                 repository_root=mirror,
                 argv=("git", "cat-file", "-e", f"{commit}^{{commit}}"),
+                environment=environment,
+                inherit_environment=environment is None,
                 limits=ProcessLimits(timeout_seconds=30.0),
             )
             if (
@@ -101,11 +124,13 @@ def materialize_repository(
                     mirror,
                     ("git", "fetch", "--prune", "origin"),
                     timeout=600.0,
+                    environment=environment,
                 )
 
         actual_commit = _run_git(
             mirror,
             ("git", "rev-parse", commit),
+            environment=environment,
         ).decode().strip()
         if actual_commit != commit:
             raise WorkspaceError(
@@ -114,6 +139,7 @@ def materialize_repository(
         actual_tree = _run_git(
             mirror,
             ("git", "rev-parse", f"{commit}^{{tree}}"),
+            environment=environment,
         ).decode().strip()
         if actual_tree != tree:
             raise WorkspaceError(
@@ -124,5 +150,5 @@ def materialize_repository(
             commit=commit,
             expected_tree=tree,
             destination=destination,
-            history=repository.get("history", "full"),
+            history=history,
         )
