@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import tempfile
 import unittest
 from collections import Counter
@@ -15,7 +16,7 @@ from benchmarks.harness.admission import _materialize_fixtures
 from benchmarks.harness.contamination import classify_contamination
 from benchmarks.harness.model import Observation, TrialContext
 from benchmarks.harness.suite import load_suite
-from benchmarks.harness.workspace import snapshot
+from benchmarks.harness.workspace import WorkspaceError, snapshot
 
 
 SUITE = Path(__file__).resolve().parents[1] / "suites/repository-intelligence/edit-verifier-localization-v1"
@@ -66,11 +67,11 @@ class EditVerifierLocalizationTests(unittest.TestCase):
         self.assertFalse(set(config) & {"model", "reasoning_effort", "sandbox", "diagnostic_required_tool"})
         agent = build_agent(self.suite.agents["codex-native"], budgets={"timeout_seconds": 600}, suite_root=SUITE)
         self.assertEqual(type(agent).__module__, "benchmarks.adapters.codex")
-        self.assertEqual(self.suite.experiment["version"], 2)
-        self.assertEqual(self.suite.experiment["scoring"]["version"], 2)
+        self.assertEqual(self.suite.experiment["version"], 3)
+        self.assertEqual(self.suite.experiment["scoring"]["version"], 3)
         for task in self.suite.tasks.values():
-            self.assertEqual(task["version"], 2)
-            self.assertEqual(task["oracle"]["identity"]["version"], "2")
+            self.assertEqual(task["version"], 3)
+            self.assertEqual(task["oracle"]["identity"]["version"], "3")
             self.assertEqual(task["oracle"]["configuration"]["result_format"], "structured-semantic-v1")
             self.assertEqual(task["contamination"]["allowed_generated_globs"], [])
 
@@ -210,6 +211,51 @@ class EditVerifierLocalizationTests(unittest.TestCase):
             result = adapter.grade(context, Observation({"final_message": answer}, ""))
             self.assertFalse(result.payload["valid"])
             self.assertFalse(result.payload["passed"])
+
+    def test_incomplete_inventory_cannot_support_a_null_verifier(self):
+        task = self.suite.tasks["py-validation"]
+        adapter = build_oracle(task["oracle"], timeout_seconds=5, suite_root=SUITE)
+        expected = oracle.CASES["py-validation"]["expected"]
+        self.assertIsNone(expected["verification_target"])
+        observation = Observation({"final_message": json.dumps(expected)}, "")
+        with tempfile.TemporaryDirectory() as temporary:
+            context = self._workspace(Path(temporary), "py-validation")
+            workspace = context.workspace
+            before = snapshot(workspace)
+            nested = workspace / "benchmark_case/python-orders/tests/nested"
+            nested.mkdir()
+            extra = nested / "test_validation.py"
+            extra.write_text("from orders import validation\n")
+            self.assertFalse(adapter.grade(context, observation).payload["valid"])
+            evidence = classify_contamination(
+                before=before, after=snapshot(workspace),
+                allowed_change_globs=(), allowed_generated_globs=(),
+            )
+            self.assertIn(extra.relative_to(workspace).as_posix(), evidence["unexpected"]["added"])
+
+            # Privileged test hosts can still read a mode-000 directory.
+            scandir = os.scandir
+
+            def denied(path):
+                if Path(path) == nested:
+                    raise PermissionError("test directory is unreadable")
+                return scandir(path)
+
+            with patch("os.scandir", side_effect=denied):
+                with self.subTest(check="case inventory"):
+                    self.assertTrue(oracle.healthcheck("py-validation", workspace))
+                with self.subTest(check="workspace inventory"):
+                    with self.assertRaises(WorkspaceError):
+                        snapshot(workspace)
+            original_mode = nested.stat().st_mode
+            try:
+                nested.chmod(0)
+                self.assertFalse(adapter.healthcheck(context).payload["healthy"])
+                grade = adapter.grade(context, observation)
+                self.assertFalse(grade.payload["valid"])
+                self.assertFalse(grade.payload["passed"])
+            finally:
+                nested.chmod(original_mode)
 
     def test_display_reuses_report_and_does_not_promote_incomplete_rubrics(self):
         definitions = self.suite.trial_definitions()[:2]

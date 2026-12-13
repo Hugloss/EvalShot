@@ -19,29 +19,37 @@ from benchmarks.harness.identity import (
     execution_evidence_id,
     score_projection_id,
 )
+from benchmarks.harness.live_console import LiveTaskMatrix
 from benchmarks.harness.model import Observation
 from benchmarks.harness.receipt import write_receipt
 import benchmarks.tests.test_edit_verifier_localization as fixture
 
 
 class EditVerifierPublishedReportTests(unittest.TestCase):
-    def report(self, answers: list[str]) -> dict:
+    def report(
+        self, answers: list[str], assisted: list[str] | None = None,
+        *, assisted_status: str | None = None,
+    ) -> dict:
         cases = fixture.EditVerifierLocalizationTests()
         cases.setUp()
         suite = cases.suite
+        by_condition = {"none-codex-native": answers}
+        if assisted is not None:
+            by_condition["hashmarks-codex-native"] = assisted
         rows = [
             row for row in suite.trial_definitions()
             if row["task_id"] == "py-service"
-            and row["condition_id"] == "none-codex-native"
+            and row["condition_id"] in by_condition
         ]
-        self.assertEqual(len(rows), len(answers))
+        matrix = LiveTaskMatrix(suite, rows)
+        self.assertEqual(len(rows), sum(map(len, by_condition.values())))
         task = suite.tasks["py-service"]
         adapter = build_oracle(task["oracle"], timeout_seconds=5, suite_root=fixture.SUITE)
         declared_oracle = dataclasses.asdict(adapter.identity())
-        condition = suite.expanded_condition(next(
-            item for item in suite.experiment["conditions"]
-            if item["id"] == "none-codex-native"
-        ))
+        conditions = {
+            item["id"]: suite.expanded_condition(item)
+            for item in suite.experiment["conditions"]
+        }
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             context = cases._workspace(root, "py-service")
@@ -55,9 +63,26 @@ class EditVerifierPublishedReportTests(unittest.TestCase):
             campaign_id = digest(campaign)
             campaign["campaign_id"] = campaign_id
             (claims.parent / "authority.json").write_bytes(canonical_json(campaign))
-            for index, (row, answer) in enumerate(zip(rows, answers)):
+            for index, row in enumerate(rows):
+                condition = conditions[row["condition_id"]]
+                is_assisted = condition["subject"] == "hashmarks"
+                answer = by_condition[row["condition_id"]][row["trial"]]
+                if is_assisted and assisted_status == "CONTAMINATED":
+                    before = fixture.snapshot(context.workspace)
+                    notes = context.workspace / "notes.txt"
+                    notes.write_text("outside the frozen case")
                 grade = adapter.grade(context, Observation({"final_message": answer}, ""))
                 self.assertTrue(grade.payload["valid"])
+                status = "PASS" if grade.payload["passed"] else "FAIL"
+                if is_assisted and assisted_status:
+                    if assisted_status == "CONTAMINATED":
+                        evidence = fixture.classify_contamination(
+                            before=before, after=fixture.snapshot(context.workspace),
+                            allowed_change_globs=(), allowed_generated_globs=(),
+                        )
+                        self.assertTrue(evidence["contaminated"])
+                        notes.unlink()
+                    status = assisted_status
                 trial_id = f"{index + 1:064x}"
                 (claims / f"{row['definition_id']}.json").write_bytes(canonical_json({
                     "campaign_id": campaign_id,
@@ -81,7 +106,7 @@ class EditVerifierPublishedReportTests(unittest.TestCase):
                     (bundle / filename).write_bytes(content)
                     artifacts[name] = {"path": filename, "sha256": hashlib.sha256(content).hexdigest(), "bytes": len(content)}
                 authority = {
-                    "subject": {"available": False},
+                    "subject": {"available": is_assisted},
                     "agent": {},
                     "harness": {"model_free_fixture": True},
                     "environment": {},
@@ -112,7 +137,7 @@ class EditVerifierPublishedReportTests(unittest.TestCase):
                     "experiment": suite.experiment,
                     "task": task,
                     "condition": condition,
-                    "status": "PASS" if grade.payload["passed"] else "FAIL",
+                    "status": status,
                     "authority": authority,
                     "execution": {
                         "trial_index": row["trial"],
@@ -135,10 +160,19 @@ class EditVerifierPublishedReportTests(unittest.TestCase):
                         ),
                         "oracle_grade": grade.payload,
                     },
-                    "measurements": {"agent": {}},
+                    "measurements": {"agent": {
+                        "subject_tool_configured": is_assisted,
+                        "subject_tool_invoked": is_assisted,
+                        "subject_tool_names": ["task_evidence"] if is_assisted else [],
+                        "subject_tool_result_evidence": [{
+                            "operation": "task_evidence",
+                            "outcome": "successful-result-observed",
+                        }] if is_assisted else [],
+                    }},
                     "reason": grade.payload["reason"],
                 })
                 self.assertEqual(verify_bundle(bundle), (True, None))
+                self.live = matrix.record(row, json.loads((bundle / "result.json").read_text()))
             # Use canonical bundle/claim verification; no projected-receipt or
             # mocked report bypass. The agent traces remain synthetic fixtures.
             return fixture.scorer.score(
@@ -147,6 +181,95 @@ class EditVerifierPublishedReportTests(unittest.TestCase):
                 agents=("codex-native",),
                 definition_ids=tuple(row["definition_id"] for row in rows),
             )
+
+    def test_baseline_errors_survive_ungradeable_assistance(self):
+        expected = fixture.oracle.CASES["py-service"]["expected"]
+        wrong = json.dumps({**expected, "first_edit_target": "wrong.py"})
+        report = self.report([wrong] * 3, ["{}"] * 3)
+        self.assertEqual(
+            report["localization_claim"]["schema"],
+            "evalshot-edit-verifier-localization-report.v3",
+        )
+        task = report["task_assistance_evidence"][0]
+        self.assertEqual(task["bare_semantic"], {"failures": 3, "successes": 0})
+        self.assertEqual(task["assisted_semantic"], {"failures": 0, "successes": 0})
+        self.assertEqual(task["comparable_pairs"], 3)
+        self.assertEqual(task["gradeable_pairs"], 0)
+        self.assertEqual(sum(task["transitions"].values()), 0)
+        self.assertIn("bare-headroom-observed", task["evidence_signals"])
+        self.assertNotIn("invoked-no-gain-observed", task["evidence_signals"])
+        self.assertNotIn("contracted-treatment-no-gain-observed", task["evidence_signals"])
+        for key in ("paired_assistance_usage_summary", "paired_assistance_treatment_summary"):
+            self.assertEqual(report[key][0]["total_pairs"], 3)
+            self.assertEqual(report[key][0]["gradeable_pairs"], 0)
+        headroom = report["decision_summary"]["headroom"]
+        self.assertEqual(headroom["headroom_task_ids"], ["py-service"])
+        self.assertIsNone(headroom["generic_subject_use"]["gain_task_fraction"])
+        self.assertIsNone(headroom["contracted_treatment"]["gain_task_fraction"])
+
+    def test_no_gradeable_baseline_leaves_headroom_unobserved(self):
+        report = self.report(["{}"] * 3, ["{}"] * 3)
+        task = report["task_assistance_evidence"][0]
+        headroom = report["decision_summary"]["headroom"]
+        self.assertEqual(headroom["unobserved_headroom_task_ids"], ["py-service"])
+        self.assertEqual(headroom["headroom_observable_tasks"], 0)
+        self.assertNotIn("bare-no-headroom-observed", task["evidence_signals"])
+        self.assertEqual(task["gradeable_pairs"], 0)
+
+    def test_only_jointly_gradeable_pairs_contribute_transitions(self):
+        expected = fixture.oracle.CASES["py-service"]["expected"]
+        correct = json.dumps(expected)
+        wrong = json.dumps({**expected, "first_edit_target": "wrong.py"})
+        report = self.report([wrong, "{}", correct], [correct, wrong, "{}"])
+        task = report["task_assistance_evidence"][0]
+        self.assertEqual(task["bare_semantic"], {"failures": 1, "successes": 1})
+        self.assertEqual(task["assisted_semantic"], {"failures": 1, "successes": 1})
+        self.assertEqual(task["gradeable_pairs"], 1)
+        self.assertEqual(task["transitions"]["gain"], 1)
+        self.assertEqual(sum(task["transitions"].values()), 1)
+        self.assertEqual(report["paired_assistance_summary"][0]["total_pairs"], 1)
+        headroom = report["decision_summary"]["headroom"]
+        for key in ("generic_subject_use", "contracted_treatment"):
+            self.assertEqual(headroom[key]["gradeable_tasks"], 1)
+            self.assertEqual(headroom[key]["gain_task_fraction"], 1.0)
+
+    def test_terminal_status_overrides_provisional_grades(self):
+        expected = fixture.oracle.CASES["py-service"]["expected"]
+        correct = json.dumps(expected)
+        wrong = json.dumps({**expected, "first_edit_target": "wrong.py"})
+        for status in ("CONTAMINATED", "INCOMPLETE"):
+            with self.subTest(status=status):
+                report = self.report(
+                    [wrong] * 3, [correct, wrong, "{}"], assisted_status=status
+                )
+                self.assertEqual(self.live.count(status), 3)
+                self.assertNotIn("PASS", self.live)
+                self.assertNotIn("UNGRADABLE", self.live)
+                adoption = report["subject_adoption"][0]
+                self.assertEqual(adoption["invoked_trials"], 3)
+                self.assertEqual(adoption["status_counts"], {status: 3})
+                self.assertEqual(adoption["semantic_incorrect_trials"], 0)
+                self.assertEqual(adoption["format_noncompliant_trials"], 0)
+                self.assertEqual(adoption["output_contract_failures"], 0)
+                task = report["task_assistance_evidence"][0]
+                self.assertEqual(task["gradeable_pairs"], 0)
+                self.assertEqual(task["assisted_semantic"], {"failures": 0, "successes": 0})
+                self.assertEqual(task["bare_semantic"]["failures"], 3)
+                for row in report["localization_outcomes"]:
+                    if row["condition_id"] == "hashmarks-codex-native":
+                        self.assertIsNone(row["oracle_rubric"])
+
+    def test_gradeable_pairs_can_establish_no_gain(self):
+        correct = json.dumps(fixture.oracle.CASES["py-service"]["expected"])
+        report = self.report([correct] * 3, [correct] * 3)
+        task = report["task_assistance_evidence"][0]
+        self.assertEqual(task["gradeable_pairs"], 3)
+        self.assertEqual(task["transitions"]["preserved"], 3)
+        self.assertIn("invoked-no-gain-observed", task["evidence_signals"])
+        self.assertIn("contracted-treatment-no-gain-observed", task["evidence_signals"])
+        headroom = report["decision_summary"]["headroom"]
+        self.assertEqual(headroom["no_headroom_task_ids"], ["py-service"])
+        self.assertEqual(headroom["contracted_treatment"]["gain_task_fraction"], 0)
 
     def test_ungradeable_outputs_do_not_become_stable_wrong_locations(self):
         report = self.report(["this is not JSON", "{}", "[]"])
@@ -172,6 +295,10 @@ class EditVerifierPublishedReportTests(unittest.TestCase):
         row = report["stability"][0]
         self.assertEqual(row["gradeable_outcomes"], 3)
         self.assertEqual(row["semantic_incorrect"], 3)
+        self.assertEqual(
+            report["decision_summary"]["headroom"]["headroom_task_ids"],
+            ["py-service"],
+        )
         self.assertEqual(row["state"], "unstable")
         self.assertEqual(len(row["answer_distribution"]), 2)
         self.assertNotIn("null", row["answer_distribution"])

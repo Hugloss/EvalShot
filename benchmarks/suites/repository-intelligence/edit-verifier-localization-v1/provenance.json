@@ -6,7 +6,7 @@
   "historical_lanes_transferred": false,
   "historical_note_fixtures": 18,
   "negative_verification_cases": 10,
-  "protocol_revision": 2,
+  "protocol_revision": 3,
   "replicate_ids_are_model_rng_seeds": false,
   "repository_materialization": {
     "historical_suite_behavior_changed": false,
@@ -15,7 +15,7 @@
     "owner": "benchmarks.harness.source / benchmarks.harness.workspace",
     "reason": "An old worktree checkout alone retains newer evaluator answers in cloned Git objects; this new suite explicitly restricts the trial Git object store to the pinned snapshot commit and tree."
   },
-  "schema": "evalshot-edit-verifier-migration.v2",
+  "schema": "evalshot-edit-verifier-migration.v3",
   "source_files": {
     "scripts/agent_evaluation/metrics_blind_worker_ab.py": "30f57f02f597d9581818a3ee1d72c7a1054d29cefeda41ac89aca384ca0a81cf",
     "scripts/agent_evaluation/metrics_fresh_multi_repo.py": "0bafd4bbf7edb402a108500a060ae0a90b6eb71207a3f3387323884b534e7d07"
@@ -33,12 +33,14 @@
     "supported_related_or_self_test_labels": 8
   },
   "supersedes": {
-    "commit": "bd2c367a64dc5067b948f835f4bd89e0980c6c37",
+    "commit": "8153f4e3390913c34d039af6b235b1fdcba06cdc",
     "historical_receipts_rewritten": false,
-    "protocol_revision": 1,
+    "protocol_revision": 2,
     "reasons": [
-      "Preserve semantic gradeability and normalized answers through the canonical command-oracle report boundary.",
-      "Reject all generated files in read-only tasks so cache paths cannot hide additional case source."
+      "Require successful enumeration of the complete frozen case and the trial workspace.",
+      "Separate gradeable outcomes in each condition from jointly gradeable pairs.",
+      "Preserve disqualifying terminal statuses in live results and grade summaries.",
+      "Reject conflicts between any shared canonical and rubric fields."
     ]
   },
   "task_count": 18,

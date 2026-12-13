@@ -124,6 +124,26 @@ class CommandSemanticOracleTests(unittest.TestCase):
                 self.assertFalse(result["valid"])
                 self.assertFalse(result["passed"])
 
+    def test_rubric_cannot_publish_a_second_verdict_or_expected_answer(self):
+        value = semantic_result(success=True)
+        value["expected"] = {"path": "src/owner.py"}
+        copied = {k: v for k, v in value.items() if k != "rubric"}
+        self.assertTrue(self.grade({**value, "rubric": copied}, exit_code=0)["valid"])
+        for field, conflicting in (
+            ("passed", False),
+            ("passed", 1),
+            ("expected", {"path": "src/decoy.py"}),
+            ("schema", "foreign"),
+            ("reason", "wrong location"),
+        ):
+            with self.subTest(field=field, conflicting=conflicting):
+                result = self.grade(
+                    {**value, "rubric": {**copied, field: conflicting}}, exit_code=0
+                )
+                self.assertFalse(result["valid"])
+                self.assertFalse(result["passed"])
+                self.assertNotIn("rubric", result)
+
     def test_legacy_lexigram_projection_is_unchanged(self):
         value = {
             "schema": "agents-cookbook-lexigram-oracle.v1",

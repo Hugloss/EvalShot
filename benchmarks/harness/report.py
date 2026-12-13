@@ -42,7 +42,7 @@ class ReportError(ValueError):
     pass
 
 
-_VALID_OUTCOMES = {"PASS", "FAIL", "NO_QUALIFYING_DEFECT"}
+VALID_OUTCOMES = frozenset({"PASS", "FAIL", "NO_QUALIFYING_DEFECT"})
 _NUMERIC_AGENT_METRICS = (
     "duration_ms",
     "command_calls",
@@ -104,22 +104,21 @@ def _oracle_bool(receipt: dict[str, Any], name: str) -> bool | None:
     return value if isinstance(value, bool) else None
 
 
-def _semantic_success(receipt: dict[str, Any]) -> bool | None:
+def _semantic_success(receipt: dict[str, Any] | None) -> bool | None:
+    if receipt is None or receipt.get("status") not in VALID_OUTCOMES:
+        return None
     grade = receipt.get("scoring", {}).get("oracle_grade", {})
+    if "semantic_gradeable" in grade and grade["semantic_gradeable"] is not True:
+        return None
     if "semantic_success" in grade:
         # An explicitly unknown semantic outcome must not become a wrong
         # answer through the legacy task-contract PASS/FAIL fallback.
         return _oracle_bool(receipt, "semantic_success")
-    if receipt.get("status") in _VALID_OUTCOMES:
-        return receipt.get("status") == "PASS"
-    return None
+    return receipt.get("status") == "PASS"
 
 
 def _semantic_gradeable(receipt: dict[str, Any]) -> bool:
-    value = _oracle_bool(receipt, "semantic_gradeable")
-    if value is not None:
-        return value
-    return receipt.get("status") in _VALID_OUTCOMES
+    return _semantic_success(receipt) is not None
 
 
 def _replicate_id(receipt: dict[str, Any]) -> int:
@@ -361,7 +360,7 @@ def _format_contract_summary(receipts: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _aggregate_condition(receipts: list[dict[str, Any]]) -> dict[str, Any]:
     statuses = Counter(str(row.get("status")) for row in receipts)
-    valid = [row for row in receipts if row.get("status") in _VALID_OUTCOMES]
+    valid = [row for row in receipts if row.get("status") in VALID_OUTCOMES]
     passed = [row for row in valid if row.get("status") == "PASS"]
     tool_available = [
         row
@@ -397,7 +396,8 @@ def _aggregate_condition(receipts: list[dict[str, Any]]) -> dict[str, Any]:
     semantic_rows = [
         value
         for row in valid
-        if (value := _oracle_bool(row, "semantic_success")) is not None
+        if _semantic_gradeable(row)
+        and (value := _oracle_bool(row, "semantic_success")) is not None
     ]
     gradeable_rows = [
         value
@@ -528,28 +528,23 @@ def _subject_adoption_summary(
                 if isinstance(name, str) and name
             }
         )
+        # A grade may have been recorded before contamination or cleanup
+        # disqualified the trial. Invocation telemetry above remains useful.
+        valid = [row for row in group if row.get("status") in VALID_OUTCOMES]
         output_contract_failures = sum(
-            row.get("scoring", {})
-            .get("oracle_grade", {})
-            .get("format_compliant")
-            is False
-            and row.get("scoring", {})
-            .get("oracle_grade", {})
-            .get("semantic_gradeable")
-            is False
-            for row in group
+            _oracle_bool(row, "format_compliant") is False
+            and _oracle_bool(row, "semantic_gradeable") is False
+            for row in valid
         )
         format_noncompliant = sum(
-            row.get("scoring", {}).get("oracle_grade", {}).get("format_compliant")
-            is False
-            for row in group
+            _oracle_bool(row, "format_compliant") is False for row in valid
         )
         semantic_incorrect = sum(
             row.get("scoring", {})
             .get("oracle_grade", {})
             .get("semantic_status")
             == "INCORRECT"
-            for row in group
+            for row in valid
         )
         if not available:
             state = "subject-unavailable"
@@ -675,7 +670,7 @@ def _task_agent_authority(receipts: list[dict[str, Any]]) -> list[dict[str, Any]
 
 def _check_localization_grades(receipts: list[dict[str, Any]]) -> None:
     for receipt in receipts:
-        if receipt.get("status") not in _VALID_OUTCOMES:
+        if receipt.get("status") not in VALID_OUTCOMES:
             continue
         task = receipt.get("task", {})
         if task.get("oracle", {}).get("adapter") != "repository-location-json":
@@ -902,7 +897,7 @@ def repository_location_outcome_topology(
     receipt: dict[str, Any],
 ) -> str | None:
     """Classify repository-location outcomes without changing oracle truth."""
-    if receipt.get("status") not in _VALID_OUTCOMES:
+    if receipt.get("status") not in VALID_OUTCOMES:
         return None
 
     task = receipt.get("task", {})
@@ -948,8 +943,6 @@ def _assistance_transition(
     baseline: dict[str, Any],
     assisted: dict[str, Any],
 ) -> str | None:
-    if not _semantic_gradeable(baseline) or not _semantic_gradeable(assisted):
-        return None
     left = _semantic_success(baseline)
     right = _semantic_success(assisted)
     if left is None or right is None:
@@ -984,8 +977,8 @@ def classify_assistance_pair(
 ) -> str | None:
     """Use the report's evidence contract for both live and final pair summaries."""
     if (
-        baseline.get("status") not in _VALID_OUTCOMES
-        or assisted.get("status") not in _VALID_OUTCOMES
+        baseline.get("status") not in VALID_OUTCOMES
+        or assisted.get("status") not in VALID_OUTCOMES
     ):
         return None
     if _pair_input_id(baseline) != _pair_input_id(assisted):
@@ -999,7 +992,7 @@ def _paired_assistance(receipts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ] = {}
     assisted: list[dict[str, Any]] = []
     for receipt in receipts:
-        if receipt.get("status") not in _VALID_OUTCOMES:
+        if receipt.get("status") not in VALID_OUTCOMES:
             continue
         adapter = (
             receipt.get("condition", {}).get("subject_definition", {}).get("adapter")
@@ -1035,6 +1028,8 @@ def _paired_assistance(receipts: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "pair_input_id": pair_input,
             "bare_status": baseline["status"],
             "assisted_status": receipt["status"],
+            "bare_semantic_success": _semantic_success(baseline),
+            "assisted_semantic_success": _semantic_success(receipt),
             "task_success_delta": (
                 int(receipt["status"] == "PASS") - int(baseline["status"] == "PASS")
             ),
@@ -1181,6 +1176,7 @@ def _paired_assistance_usage_summary(
                 "subject_id": subject_id,
                 "invocation_state": state,
                 "total_pairs": len(group),
+                "gradeable_pairs": transitions.total(),
                 "subject_mcp_calls": sum(
                     int(value)
                     for row in group
@@ -1259,6 +1255,7 @@ def _paired_assistance_treatment_summary(
                 "contracted_exposure_state": state,
                 "contracted_treatment_observed": treatment_observed,
                 "total_pairs": len(group),
+                "gradeable_pairs": transitions.total(),
                 "transitions": {
                     name: transitions.get(name, 0)
                     for name in ("gain", "preserved", "unresolved", "regression")
@@ -1417,27 +1414,20 @@ def _task_assistance_evidence(
             },
         )
 
-        bare_semantic_failures = (
-            transitions.get("gain", 0) + transitions.get("unresolved", 0)
-        )
-        bare_semantic_successes = (
-            transitions.get("preserved", 0) + transitions.get("regression", 0)
-        )
-        assisted_semantic_failures = (
-            transitions.get("unresolved", 0) + transitions.get("regression", 0)
-        )
-        assisted_semantic_successes = (
-            transitions.get("gain", 0) + transitions.get("preserved", 0)
-        )
+        # An absent, disqualified or ungradeable peer prevents a transition.
+        # It cannot erase a qualified answer from the other arm.
+        outcomes = pairs + excluded
+        bare = Counter(row["bare_semantic_success"] for row in outcomes)
+        assisted = Counter(row["assisted_semantic_success"] for row in outcomes)
         invoked_transitions = transition_by_invocation["invoked"]
         not_invoked_transitions = transition_by_invocation["not-invoked"]
 
         signals: list[str] = []
         if excluded:
             signals.append("runtime-or-comparability-exclusions")
-        if pairs and bare_semantic_failures:
+        if bare[False]:
             signals.append("bare-headroom-observed")
-        elif pairs and not bare_semantic_failures:
+        elif bare[True]:
             signals.append("bare-no-headroom-observed")
         if by_invocation["invoked"]:
             signals.append("subject-invocation-observed")
@@ -1445,12 +1435,12 @@ def _task_assistance_evidence(
                 signals.append("invoked-gain-observed")
             if invoked_transitions["regression"]:
                 signals.append("invoked-regression-observed")
-            if not invoked_transitions["gain"]:
+            if any(invoked_transitions.values()) and not invoked_transitions["gain"]:
                 signals.append("invoked-no-gain-observed")
         elif pairs and not by_invocation["unknown"]:
             signals.append("subject-not-invoked")
-        if bare_semantic_failures and not by_invocation["invoked"]:
-            signals.append("bare-headroom-without-subject-invocation")
+            if any(row["bare_semantic_success"] is False for row in pairs):
+                signals.append("bare-headroom-without-subject-invocation")
         if not_invoked_transitions["regression"]:
             signals.append("regression-without-subject-invocation")
         if contracted_rows:
@@ -1459,13 +1449,17 @@ def _task_assistance_evidence(
                 signals.append("contracted-treatment-gain-observed")
             if contracted_transitions["regression"]:
                 signals.append("contracted-treatment-regression-observed")
-            if not contracted_transitions["gain"]:
+            if any(contracted_transitions.values()) and not contracted_transitions["gain"]:
                 signals.append("contracted-treatment-no-gain-observed")
         if definite_non_treatment_rows:
             signals.append("subject-use-without-contracted-treatment")
         if unproven_treatment_rows:
             signals.append("contracted-treatment-unproven")
-        if bare_semantic_failures and not contracted_rows:
+        if (
+            not contracted_rows
+            and not unproven_treatment_rows
+            and any(row["bare_semantic_success"] is False for row in pairs)
+        ):
             signals.append("bare-headroom-without-contracted-treatment")
         if any(
             row.get("assistance_transition") == "regression"
@@ -1489,6 +1483,7 @@ def _task_assistance_evidence(
                 "subject_id": subject_id,
                 "expected_pairs": len(pairs) + len(excluded),
                 "comparable_pairs": len(pairs),
+                "gradeable_pairs": transitions.total(),
                 "excluded_pairs": len(excluded),
                 "excluded_statuses": {
                     "bare": dict(
@@ -1503,12 +1498,12 @@ def _task_assistance_evidence(
                     ),
                 },
                 "bare_semantic": {
-                    "successes": bare_semantic_successes,
-                    "failures": bare_semantic_failures,
+                    "successes": bare[True],
+                    "failures": bare[False],
                 },
                 "assisted_semantic": {
-                    "successes": assisted_semantic_successes,
-                    "failures": assisted_semantic_failures,
+                    "successes": assisted[True],
+                    "failures": assisted[False],
                 },
                 "transitions": {
                     name: transitions.get(name, 0)
@@ -1633,7 +1628,7 @@ def _stability(
         key=lambda item: tuple("" if value is None else str(value) for value in item[0]),
     ):
         group = grouped.get(key, [])
-        valid = [row for row in group if row.get("status") in _VALID_OUTCOMES]
+        valid = [row for row in group if row.get("status") in VALID_OUTCOMES]
         gradeable = [row for row in valid if _semantic_gradeable(row)]
         correct = sum(_semantic_success(row) is True for row in gradeable)
         normalized_answers = [
@@ -1733,12 +1728,10 @@ def _stability(
 def _context_semantic_transition(
     baseline: dict[str, Any], variant: dict[str, Any]
 ) -> str | None:
-    if not all(row.get("status") in _VALID_OUTCOMES for row in (baseline, variant)):
-        return None
-    if not _semantic_gradeable(baseline) or not _semantic_gradeable(variant):
-        return None
     left = _semantic_success(baseline)
     right = _semantic_success(variant)
+    if left is None or right is None:
+        return None
     if left is True and right is True:
         return "preserved-correct"
     if left is True and right is False:
@@ -1974,7 +1967,10 @@ def _bounded_report_reason(value: Any, *, limit: int = 1_000) -> str | None:
 
 def _diagnostic(receipt: dict[str, Any]) -> dict[str, Any]:
     status = receipt.get("status")
-    grade = receipt.get("scoring", {}).get("oracle_grade", {})
+    grade = (
+        receipt.get("scoring", {}).get("oracle_grade", {})
+        if status in VALID_OUTCOMES else {}
+    )
     process = receipt.get("execution", {}).get("agent_terminal") or {}
     source = receipt.get("diagnostic")
     if not isinstance(source, dict):
@@ -2079,7 +2075,7 @@ def _pair_exclusions(
             if (
                 left
                 and right
-                and all(row.get("status") in _VALID_OUTCOMES for row in (left, right))
+                and all(row.get("status") in VALID_OUTCOMES for row in (left, right))
                 and comparison_block_reason is None
             ):
                 continue
@@ -2099,6 +2095,12 @@ def _pair_exclusions(
                     "subject_id": arm["subject_id"],
                     "bare_definition_id": bare["definition_id"] if bare else None,
                     "assisted_definition_id": arm["definition_id"],
+                    "bare_semantic_success": (
+                        _semantic_success(left) if comparison_block_reason is None else None
+                    ),
+                    "assisted_semantic_success": (
+                        _semantic_success(right) if comparison_block_reason is None else None
+                    ),
                     "bare_status": left.get("status")
                     if left
                     else (
@@ -2126,7 +2128,7 @@ def _cross_agent_observations(
         dict[str, dict[str, Any]],
     ] = defaultdict(dict)
     for receipt in receipts:
-        if receipt.get("status") not in _VALID_OUTCOMES:
+        if receipt.get("status") not in VALID_OUTCOMES:
             continue
         execution = receipt["execution"]
         context_group, context_variant = _receipt_context_key(receipt)
@@ -2190,6 +2192,7 @@ def _decision_summary(
     invalid_outcomes: int,
     campaign_qualified: bool,
     task_assistance: list[dict[str, Any]],
+    stability: list[dict[str, Any]],
     subject_adoption: list[dict[str, Any]],
     usage_summary: list[dict[str, Any]],
     treatment_summary: list[dict[str, Any]],
@@ -2207,88 +2210,38 @@ def _decision_summary(
             if isinstance(row.get("task_id"), str)
         }
     )
-    evidence_by_task: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for row in task_assistance:
-        task_id = row.get("task_id")
-        if isinstance(task_id, str):
-            evidence_by_task[task_id].append(row)
+    # Baseline evidence is independent of whether assistance was measured.
+    # Stability already excludes disqualified and ungradeable observations.
+    bare = [
+        row for row in stability
+        if row["subject_id"] == "none" and row["gradeable_outcomes"] > 0
+    ]
+    observed = {row["task_id"] for row in bare}
+    headroom_task_ids = sorted(
+        {row["task_id"] for row in bare if row["semantic_incorrect"] > 0}
+    )
+    no_headroom_task_ids = sorted(observed.difference(headroom_task_ids))
+    unobserved_headroom_task_ids = sorted(set(selected_task_ids) - observed)
 
-    headroom_task_ids: list[str] = []
-    no_headroom_task_ids: list[str] = []
-    unobserved_headroom_task_ids: list[str] = []
-    for task_id in selected_task_ids:
-        comparable = [
-            row
-            for row in evidence_by_task.get(task_id, [])
-            if int(row.get("comparable_pairs", 0) or 0) > 0
-        ]
-        if not comparable:
-            unobserved_headroom_task_ids.append(task_id)
-            continue
-        if any(
-            int(row.get("bare_semantic", {}).get("failures", 0) or 0) > 0
-            for row in comparable
-        ):
-            headroom_task_ids.append(task_id)
-        else:
-            no_headroom_task_ids.append(task_id)
-
-    generic_invoked_gain_task_ids = sorted(
-        {
-            str(row["task_id"])
-            for row in task_assistance
-            if isinstance(row.get("task_id"), str)
-            and int(
-                row.get("transitions_by_invocation", {})
-                .get("invoked", {})
-                .get("gain", 0)
-                or 0
-            )
-            > 0
+    def gain_summary(
+        rows: list[dict[str, Any]], by: str, state: str
+    ) -> dict[str, Any]:
+        # Only a joint semantic transition supplies an observation here.
+        # Count each task once even when several replicates were gradeable.
+        counts: dict[str, Counter[str]] = defaultdict(Counter)
+        for row in rows:
+            transitions = row[by].get(state, {})
+            if any(transitions.values()):
+                counts[row["task_id"]].update(transitions)
+        gains = sorted(task for task, values in counts.items() if values["gain"])
+        return {
+            "gain_task_ids": gains,
+            "regression_task_ids": sorted(
+                task for task, values in counts.items() if values["regression"]
+            ),
+            "gradeable_tasks": len(counts),
+            "gain_task_fraction": len(gains) / len(counts) if counts else None,
         }
-    )
-    generic_invoked_regression_task_ids = sorted(
-        {
-            str(row["task_id"])
-            for row in task_assistance
-            if isinstance(row.get("task_id"), str)
-            and int(
-                row.get("transitions_by_invocation", {})
-                .get("invoked", {})
-                .get("regression", 0)
-                or 0
-            )
-            > 0
-        }
-    )
-    contracted_gain_task_ids = sorted(
-        {
-            str(row["task_id"])
-            for row in task_assistance
-            if isinstance(row.get("task_id"), str)
-            and int(
-                row.get("transitions_by_contracted_treatment", {})
-                .get(CONTRACTED_SUCCESSFUL_RESULT, {})
-                .get("gain", 0)
-                or 0
-            )
-            > 0
-        }
-    )
-    contracted_regression_task_ids = sorted(
-        {
-            str(row["task_id"])
-            for row in task_assistance
-            if isinstance(row.get("task_id"), str)
-            and int(
-                row.get("transitions_by_contracted_treatment", {})
-                .get(CONTRACTED_SUCCESSFUL_RESULT, {})
-                .get("regression", 0)
-                or 0
-            )
-            > 0
-        }
-    )
 
     usage_index = {
         (
@@ -2327,6 +2280,7 @@ def _decision_summary(
             if isinstance(state, str):
                 state_rows[state] = {
                     "pairs": row_pairs,
+                    "gradeable_pairs": row["gradeable_pairs"],
                     "transitions": row.get("transitions", {}),
                     "delta_metrics": row.get("delta_metrics", {}),
                 }
@@ -2336,6 +2290,7 @@ def _decision_summary(
                     transitions[name] += int(row_transitions.get(name, 0) or 0)
         return {
             "pairs": pairs,
+            "gradeable_pairs": transitions.total(),
             "states": dict(sorted(state_rows.items())),
             "transitions": {
                 name: transitions[name]
@@ -2350,69 +2305,13 @@ def _decision_summary(
         subject_id = str(adoption.get("subject_id"))
         invoked = usage_index.get((agent_id, subject_id, "invoked"), {})
         not_invoked = usage_index.get((agent_id, subject_id, "not-invoked"), {})
-        generic_gain_tasks = sorted(
-            {
-                str(row["task_id"])
-                for row in task_assistance
-                if row.get("agent_id") == agent_id
-                and row.get("subject_id") == subject_id
-                and isinstance(row.get("task_id"), str)
-                and int(
-                    row.get("transitions_by_invocation", {})
-                    .get("invoked", {})
-                    .get("gain", 0)
-                    or 0
-                )
-                > 0
-            }
-        )
-        generic_regression_tasks = sorted(
-            {
-                str(row["task_id"])
-                for row in task_assistance
-                if row.get("agent_id") == agent_id
-                and row.get("subject_id") == subject_id
-                and isinstance(row.get("task_id"), str)
-                and int(
-                    row.get("transitions_by_invocation", {})
-                    .get("invoked", {})
-                    .get("regression", 0)
-                    or 0
-                )
-                > 0
-            }
-        )
-        contracted_gain_tasks = sorted(
-            {
-                str(row["task_id"])
-                for row in task_assistance
-                if row.get("agent_id") == agent_id
-                and row.get("subject_id") == subject_id
-                and isinstance(row.get("task_id"), str)
-                and int(
-                    row.get("transitions_by_contracted_treatment", {})
-                    .get(CONTRACTED_SUCCESSFUL_RESULT, {})
-                    .get("gain", 0)
-                    or 0
-                )
-                > 0
-            }
-        )
-        contracted_regression_tasks = sorted(
-            {
-                str(row["task_id"])
-                for row in task_assistance
-                if row.get("agent_id") == agent_id
-                and row.get("subject_id") == subject_id
-                and isinstance(row.get("task_id"), str)
-                and int(
-                    row.get("transitions_by_contracted_treatment", {})
-                    .get(CONTRACTED_SUCCESSFUL_RESULT, {})
-                    .get("regression", 0)
-                    or 0
-                )
-                > 0
-            }
+        subject_tasks = [
+            row for row in task_assistance
+            if row["agent_id"] == agent_id and row["subject_id"] == subject_id
+        ]
+        generic = gain_summary(subject_tasks, "transitions_by_invocation", "invoked")
+        contracted = gain_summary(
+            subject_tasks, "transitions_by_contracted_treatment", CONTRACTED_SUCCESSFUL_RESULT
         )
         observed_treatment = aggregate_treatment(
             treatment_rows(agent_id, subject_id, True)
@@ -2446,6 +2345,7 @@ def _decision_summary(
                 "generic_subject_use": {
                     "paired_when_invoked": {
                         "pairs": int(invoked.get("total_pairs", 0) or 0),
+                        "gradeable_pairs": invoked.get("gradeable_pairs", 0),
                         "transitions": invoked.get(
                             "transitions",
                             {
@@ -2459,6 +2359,7 @@ def _decision_summary(
                     },
                     "paired_when_not_invoked": {
                         "pairs": int(not_invoked.get("total_pairs", 0) or 0),
+                        "gradeable_pairs": not_invoked.get("gradeable_pairs", 0),
                         "transitions": not_invoked.get(
                             "transitions",
                             {
@@ -2470,16 +2371,16 @@ def _decision_summary(
                         ),
                         "delta_metrics": not_invoked.get("delta_metrics", {}),
                     },
-                    "gain_task_ids_when_invoked": generic_gain_tasks,
-                    "regression_task_ids_when_invoked": generic_regression_tasks,
+                    "gain_task_ids_when_invoked": generic["gain_task_ids"],
+                    "regression_task_ids_when_invoked": generic["regression_task_ids"],
                     "claim_scope": "routing-and-adoption-descriptive-only",
                 },
                 "contracted_treatment": {
                     "observed": observed_treatment,
                     "definite_non_treatment": definite_non_treatment,
                     "unproven": unproven_treatment,
-                    "gain_task_ids": contracted_gain_tasks,
-                    "regression_task_ids": contracted_regression_tasks,
+                    "gain_task_ids": contracted["gain_task_ids"],
+                    "regression_task_ids": contracted["regression_task_ids"],
                     "attribution_scope": (
                         "exact-required-operation-with-successful-nonempty-result"
                     ),
@@ -2579,22 +2480,14 @@ def _decision_summary(
             "no_headroom_task_ids": no_headroom_task_ids,
             "unobserved_headroom_task_ids": unobserved_headroom_task_ids,
             "generic_subject_use": {
-                "gain_task_ids": generic_invoked_gain_task_ids,
-                "regression_task_ids": generic_invoked_regression_task_ids,
-                "gain_task_fraction": (
-                    len(generic_invoked_gain_task_ids) / selected_task_count
-                    if selected_task_count
-                    else None
-                ),
+                **gain_summary(task_assistance, "transitions_by_invocation", "invoked"),
                 "claim_scope": "routing-and-adoption-descriptive-only",
             },
             "contracted_treatment": {
-                "gain_task_ids": contracted_gain_task_ids,
-                "regression_task_ids": contracted_regression_task_ids,
-                "gain_task_fraction": (
-                    len(contracted_gain_task_ids) / selected_task_count
-                    if selected_task_count
-                    else None
+                **gain_summary(
+                    task_assistance,
+                    "transitions_by_contracted_treatment",
+                    CONTRACTED_SUCCESSFUL_RESULT,
                 ),
                 "attribution_scope": (
                     "exact-required-operation-with-successful-nonempty-result"
@@ -2746,7 +2639,7 @@ def build_report(
     invalid_outcomes = sum(
         count
         for status, count in statuses.items()
-        if status not in _VALID_OUTCOMES
+        if status not in VALID_OUTCOMES
     )
     campaign_complete = not missing
     exposure_qualification = subject_exposure_qualification(
@@ -2819,6 +2712,7 @@ def build_report(
         invalid_outcomes=invalid_outcomes,
         campaign_qualified=campaign_qualified,
         task_assistance=task_assistance_evidence,
+        stability=stability,
         subject_adoption=subject_adoption,
         usage_summary=paired_assistance_usage_summary,
         treatment_summary=paired_assistance_treatment_summary,
@@ -2830,7 +2724,7 @@ def build_report(
     return {
         "schema": {
             "name": "agents-cookbook-benchmark-report",
-            "version": 21,
+            "version": 22,
         },
         "suite": suite.experiment["suite"],
         "experiment": {

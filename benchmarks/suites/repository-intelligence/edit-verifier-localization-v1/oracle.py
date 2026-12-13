@@ -37,6 +37,11 @@ def healthcheck(case_id: str, workspace: Path) -> list[str]:
     case = CASES[case_id]
     root = workspace.resolve()
     case_root = root / case["case_root"]
+    try:
+        if case_root.resolve(strict=True) != case_root:
+            return [case["case_root"]]
+    except (OSError, RuntimeError):
+        return [case["case_root"]]
     failures: list[str] = []
     for relative in case["fixture_paths"]:
         path = root / relative
@@ -47,12 +52,22 @@ def healthcheck(case_id: str, workspace: Path) -> list[str]:
                 failures.append(relative)
         except (OSError, RuntimeError):
             failures.append(relative)
-    observed = {
-        path.relative_to(root).as_posix()
-        for path in case_root.rglob("*")
-        if (path.is_file() or path.is_symlink())
-    }
-    failures.extend(sorted(observed - set(case["fixture_paths"])))
+    # A null verifier needs a complete inventory. Path.rglob can silently
+    # skip unreadable directories, and directory symlinks are extra entries.
+    expected = set(case["fixture_paths"])
+    pending = [case_root]
+    while pending:
+        directory = pending.pop()
+        try:
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    path = directory / entry.name
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(path)
+                    elif (relative := path.relative_to(root).as_posix()) not in expected:
+                        failures.append(relative)
+        except OSError:
+            failures.append(directory.relative_to(root).as_posix())
     return sorted(set(failures))
 
 

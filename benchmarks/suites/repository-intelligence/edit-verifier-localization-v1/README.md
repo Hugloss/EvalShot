@@ -1,4 +1,4 @@
-# Proposed edit and verification localization — protocol revision 2
+# Proposed edit and verification localization — protocol revision 3
 
 This diagnostic suite preserves the 18 source scenarios from Hashmarks' retired
 native Codex economics runner as **new localization tasks in EvalShot**. It uses
@@ -10,12 +10,14 @@ The outcome is a proposed edit-file location and a related test-file location.
 It does not measure an actual first edit, executed tests, behavioral correctness,
 test adequacy, or a calibrated probability that an agent is confused.
 
-The directory and experiment ID retain their original family name. The task,
-oracle, experiment, and scoring version fields are now **2**; the result display
-uses `evalshot-edit-verifier-localization-report.v2`. Revision 1 remains available
-at [EvalShot commit bd2c367](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/benchmarks/suites/repository-intelligence/edit-verifier-localization-v1).
-Its definitions and historical receipts are not rewritten or silently rescored.
-`provenance.json` records the revision boundary and reasons.
+The directory and experiment ID retain their original family name. Task,
+oracle, experiment and scoring versions are **3**. The report uses
+`evalshot-edit-verifier-localization-report.v3`. Reproduce earlier experiments
+with their pinned harness and suite at [revision 2](https://github.com/Hugloss/EvalShot/tree/8153f4e3390913c34d039af6b235b1fdcba06cdc/benchmarks/suites/repository-intelligence/edit-verifier-localization-v1)
+or [revision 1](https://github.com/Hugloss/EvalShot/tree/bd2c367a64dc5067b948f835f4bd89e0980c6c37/benchmarks/suites/repository-intelligence/edit-verifier-localization-v1).
+The new definitions keep the same prompts, fixtures and expected answers.
+They leave old receipts and verdicts unchanged. `provenance.json` records the
+revision boundary and reasons.
 
 ## Frozen population and independent truth
 
@@ -64,6 +66,11 @@ read source and propose locations. They do not execute the fixture code, and
 their contamination policy allows **no generated files** anywhere in the trial
 workspace. New source, symlinks, bytecode, and cache files invalidate the closed
 case instead of extending its contents invisibly.
+
+The oracle must also be able to enumerate the entire case. An unreadable
+subtree invalidates case health and grading. Independently, the harness must
+be able to enumerate the workspace. A failed final snapshot leaves the trial
+incomplete even when the oracle already produced a grade.
 
 `cases.json` records per-task source assertions, explicit reference chains, and
 negative-evidence explanations. A separate parent agent inspected all 21 source
@@ -116,8 +123,9 @@ format compliance. The existing adapter validates those authored observations
 and places them directly in canonical `oracle_grade`; it does not interpret the
 agent's answer again. Gradeable outcomes require boolean success and a normalized
 object. Ungradeable outcomes require null success and normalization. Process exit
-status, declared success, semantic status, and any duplicated rubric fields must
-agree. Malformed or contradictory oracle envelopes are invalid oracle results.
+status, declared success and semantic status must agree. Any field copied from
+the envelope to the rubric must match, including the verdict and expected
+answer. The adapter rejects malformed or contradictory results.
 
 Canonical reports keep explicit unknown success as null. They exclude ungradeable
 answers from semantic-success denominators and wrong-location counts while
@@ -135,13 +143,39 @@ answers or add a ranking engine. Missing and infrastructure outcomes carry no
 localization rubric. Task-contract `FAIL` remains separate from an observed
 semantically incorrect location.
 
+Revision 3 uses version 22 of the canonical harness report. Version 21
+reconstructed per-arm results from joint transitions and divided gain counts
+by all selected tasks. Preserve its original interpretation for old reports.
+
+Read `task_assistance_evidence` at two levels. Each arm's `successes` and
+`failures` count its own gradeable outcomes, even if the other arm could not be
+graded. `comparable_pairs` counts execution pairs. Only `gradeable_pairs` with
+two qualified answers contribute gains, regressions or other transitions.
+The decision summary counts baseline errors independently. When no baseline
+answer was gradeable, headroom remains unobserved. For each type of subject
+use, `gradeable_tasks` counts tasks with at least one such transition.
+`gain_task_fraction` uses that denominator and stays null when it is zero.
+
+The live matrix displays the terminal trial status when a later workspace
+check or cleanup disqualifies a grade. The adoption summary retains invocation
+telemetry while excluding those grades from semantic and format counts.
+
 No historical Hashmarks receipts are rescored or merged into this new experiment.
 The legacy scorer used a hardcoded test path for every task in each repository,
 counted unfinished answers among wrong edits, and summed missing token observations
 as zero. Those meanings are not retained. These diagnostics have no release gate,
 overall model ranking, or demonstrated assistance-benefit claim.
 
-## Findings carried into this revision
+## Findings carried into revision 3
+
+| Model-free observation on revision 2 | Revision 3 result |
+| --- | --- |
+| An unreadable test directory escaped both inventories and let a null verifier pass. | Both inventories report enumeration failures. |
+| Three wrong baseline answers paired with malformed assisted answers yielded zero baseline errors. | Three baseline errors remain visible, with zero gradeable pairs. Six malformed answers leave headroom unobserved. |
+| A provisional correct grade appeared as a pass after contamination. | The matrix preserves the terminal status and the adoption summary excludes the grade. |
+| A contradictory rubric could publish another verdict or expected answer. | The command adapter checks every shared field before accepting the result. |
+
+## Findings carried into revision 2
 
 Model-free reproductions exposed two interpretation errors during the migration:
 

@@ -73,7 +73,12 @@ def snapshot(
     out: dict[str, dict[str, object]] = {}
     total = 0
 
-    for current, directories, files in os.walk(root, followlinks=False):
+    def scan_failure(error: OSError) -> None:
+        raise WorkspaceError(f"workspace enumeration failed: {error}") from error
+
+    for current, directories, files in os.walk(
+        root, onerror=scan_failure, followlinks=False
+    ):
         current_path = Path(current)
         if current_path == root:
             directories[:] = [name for name in directories if name != ".git"]

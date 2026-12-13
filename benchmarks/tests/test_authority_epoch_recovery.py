@@ -367,7 +367,7 @@ class AuthorityEpochRecoveryTests(unittest.TestCase):
             self.assertFalse(
                 decision_summary.call_args.kwargs["campaign_qualified"]
             )
-            self.assertEqual(report["schema"]["version"], 21)
+            self.assertEqual(report["schema"]["version"], 22)
             self.assertEqual(
                 report["campaign_qualification"]["status"],
                 "NOT_QUALIFIED",

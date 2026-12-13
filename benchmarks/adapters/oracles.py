@@ -549,11 +549,8 @@ def _structured_semantic_result(
         raise ValueError("inconsistent structured semantic oracle result")
     # Rubrics may retain the same observations for a suite-specific display,
     # but must not contradict the canonical semantic projection.
-    for field in fields:
-        if (
-            field in value["rubric"]
-            and canonical_json(value["rubric"][field]) != canonical_json(value[field])
-        ):
+    for field in value.keys() & value["rubric"].keys():
+        if canonical_json(value["rubric"][field]) != canonical_json(value[field]):
             raise ValueError("rubric contradicts structured semantic result")
     result = {key: value[key] for key in fields | {"reason", "rubric"}}
     if "expected" in value:

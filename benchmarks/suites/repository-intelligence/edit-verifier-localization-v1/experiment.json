@@ -574,7 +574,7 @@
       "semantic_gradeability",
       "format_compliance"
     ],
-    "version": 2
+    "version": 3
   },
   "suite": "repository-intelligence",
   "tasks": [
@@ -597,5 +597,5 @@
     "rel-make",
     "rel-config"
   ],
-  "version": 2
+  "version": 3
 }
