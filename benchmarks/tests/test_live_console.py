@@ -13,6 +13,7 @@ from benchmarks.harness.live_console import (
     render_trial_failure,
 )
 from benchmarks.harness.runner import TrialRunResult
+from benchmarks.harness.selection import select_definitions
 from benchmarks.harness.suite import SuiteDefinition, load_suite
 
 
@@ -695,6 +696,53 @@ class LiveTaskMatrixTests(unittest.TestCase):
         assert rendered is not None
         self.assertIn("Recovery: prior interrupted attempt preserved", rendered)
         self.assertIn("execution retried as a numbered attempt", rendered)
+
+    def test_all_contexts_pair_only_with_the_matching_baseline(self):
+        suite = load_suite(SUITE.parent / "context-invariance-v1")
+        for agent in ("codex-native", "opencode-native"):
+            with self.subTest(agent=agent):
+                rows = select_definitions(
+                    suite, tasks=("locate-prefix-path-enumerator",),
+                    agents=(agent,), subjects=("none", "hashmarks"),
+                )
+                self.assertEqual(len(rows), 24)
+                matrix = LiveTaskMatrix(suite, rows)
+                for row in rows:
+                    status = "FAIL" if row["condition_id"] == f"none-{agent}-placebo" else "PASS"
+                    rendered = matrix.record(row, self._receipt(suite, row, status))
+                table = rendered.split("Subject-configured condition vs Bare (all pairs)")[1]
+                table = table.split("Paired outcome by subject use")[0]
+                results = [
+                    [cell.strip() for cell in line.split("|")]
+                    for line in table.splitlines() if line.startswith("Hashmarks (")
+                ]
+                self.assertEqual(len(results), 4)
+                for name, *counts in results:
+                    gains = 3 if name.endswith("-placebo)") else 0
+                    self.assertEqual(list(map(int, counts)), [gains, 3 - gains, 0, 0, 0])
+
+    def test_taint_suppresses_pairs_but_keeps_live_diagnostics(self):
+        suite, rows = self._prefix_opencode_rows()
+        for source in ("during-run", "saved"):
+            with self.subTest(source=source):
+                if source == "saved":
+                    matrix = LiveTaskMatrix(suite, rows, evidence_tainted=True)
+                else:
+                    matrix = LiveTaskMatrix(suite, rows)
+                for row in rows:
+                    receipt = self._receipt(suite, row, "PASS", invoked=True)
+                    if row["condition_id"] == "hashmarks-opencode-native":
+                        receipt["authority"]["agent"]["observed"] = {"model": "changed"}
+                        if source == "during-run":
+                            receipt["execution"]["authority_epoch"] = {
+                                "epoch": 2, "transitioned": row["trial"] == 0,
+                            }
+                    rendered = matrix.record(row, receipt)
+                self.assertIn("TAINTED", rendered)
+                self.assertIn("PASS", rendered)
+                self.assertIn("Subject tool use", rendered)
+                self.assertNotIn("vs Bare", rendered)
+                self.assertNotIn("Paired outcome", rendered)
 
     def test_does_not_render_until_selected_task_agent_group_is_complete(self) -> None:
         suite, rows = self._prefix_opencode_rows()

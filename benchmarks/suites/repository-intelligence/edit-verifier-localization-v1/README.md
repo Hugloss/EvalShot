@@ -143,7 +143,8 @@ answers or add a ranking engine. Missing and infrastructure outcomes carry no
 localization rubric. Task-contract `FAIL` remains separate from an observed
 semantically incorrect location.
 
-Revision 3 uses version 22 of the canonical harness report. Version 21
+Revision 3 introduced its paired outcome rules in canonical report version 22.
+Version 23 preserves them and checks saved attempt history. Version 21
 reconstructed per-arm results from joint transitions and divided gain counts
 by all selected tasks. Preserve its original interpretation for old reports.
 

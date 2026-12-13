@@ -65,32 +65,38 @@ def _git_history(
             "--first-parent",
             "--format=@@AE@@%ae",
             "--numstat",
+            "-z",
             "--no-renames",
+            "--relative",
+            "--",
+            ".",
         ],
         timeout_seconds=timeout_seconds,
         max_stdout_bytes=max_bytes,
     )
-    text = raw.decode("utf-8", errors="replace")
+    # Git emits exact, unquoted names with -z. The pathspec scopes history
+    # before the commit cap and --relative matches the navigation workspace.
     by_path: dict[str, dict[str, object]] = {}
     current_author = ""
     commits_seen = 0
     touched_this_commit: set[str] = set()
-    for line in text.splitlines():
-        if line.startswith("@@AE@@"):
+    for entry in raw.split(b"\0"):
+        if not entry:
+            continue
+        if entry.startswith(b"@@AE@@"):
             commits_seen += 1
-            touched_this_commit = set()
-            current_author = hashlib.sha256(line[6:].encode("utf-8")).hexdigest()[:16]
+            touched_this_commit.clear()
+            current_author = hashlib.sha256(entry[6:]).hexdigest()[:16]
             continue
-        parts = line.split("\t", 2)
-        if len(parts) != 3:
-            continue
-        added_raw, deleted_raw, path = parts
-        path = path.replace("\\", "/")
         try:
-            added = int(added_raw) if added_raw != "-" else 0
-            deleted = int(deleted_raw) if deleted_raw != "-" else 0
-        except ValueError:
-            continue
+            # The first numstat record follows a header newline. Split only
+            # the two count fields, never tabs or newlines inside a filename.
+            added_raw, deleted_raw, name = entry.removeprefix(b"\n").split(b"\t", 2)
+            path = name.decode("utf-8", errors="surrogateescape")
+            added = int(added_raw) if added_raw != b"-" else 0
+            deleted = int(deleted_raw) if deleted_raw != b"-" else 0
+        except ValueError as exc:
+            raise HotspotFocusError("Invalid Git numstat record") from exc
         record = by_path.setdefault(
             path,
             {"commits": 0, "additions": 0, "deletions": 0, "authors": Counter()},
@@ -210,6 +216,7 @@ def hotspot_focus_audit(
     return report(
         observation,
         tool="hotspot-focus",
+        tool_version="1.1.0",
         evidence={"history": meta},
         configuration={
             "source_root": scope,
@@ -227,6 +234,6 @@ def hotspot_focus_audit(
         interpretation={
             "investigation_only": True,
             "unknown_values_sort_last": True,
-            "history_scope": "first-parent commits, exact paths, no rename following",
+            "history_scope": "workspace-scoped first-parent commits, exact paths, no rename following",
         },
     )

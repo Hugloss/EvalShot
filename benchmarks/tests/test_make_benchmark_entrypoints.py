@@ -659,6 +659,7 @@ class BenchmarkMakeEntrypointTests(unittest.TestCase):
 
             status_payload = {
                 "rows": [],
+                "health": {"integrity": "PASS"},
                 "complete_trials": 108,
                 "pending_trials": 0,
                 "interrupted_trials": 0,
@@ -917,6 +918,7 @@ class BenchmarkMakeEntrypointTests(unittest.TestCase):
             saved = SavedRun("000001", run_root)
             status_payload = {
                 "rows": [],
+                "health": {"integrity": "PASS"},
                 "complete_trials": 0,
                 "pending_trials": 1,
                 "interrupted_trials": 0,
@@ -1013,6 +1015,7 @@ class BenchmarkMakeEntrypointTests(unittest.TestCase):
                 {"definition_id": row["definition_id"], "state": "PENDING"}
                 for row in rows
             ],
+            "health": {"integrity": "PASS"},
             "complete_trials": 0,
             "pending_trials": len(rows),
             "interrupted_trials": 0,
@@ -1106,6 +1109,7 @@ class BenchmarkMakeEntrypointTests(unittest.TestCase):
                 {"definition_id": row["definition_id"], "state": "PENDING"}
                 for row in rows
             ],
+            "health": {"integrity": "PASS"},
             "complete_trials": 0,
             "pending_trials": len(rows),
             "interrupted_trials": 0,
@@ -1221,6 +1225,7 @@ class BenchmarkMakeEntrypointTests(unittest.TestCase):
         )
         status = {
             "rows": [{"definition_id": row["definition_id"], "state": "PENDING"} for row in rows],
+            "health": {"integrity": "PASS"},
             "complete_trials": 0,
             "pending_trials": len(rows),
             "interrupted_trials": 0,

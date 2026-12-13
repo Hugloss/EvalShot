@@ -26,6 +26,7 @@ from benchmarks.harness.identity import canonical_json
 from benchmarks.harness.report import ReportError
 from benchmarks.harness.suite import SuiteDefinition
 from benchmarks.adapters.codex import _metrics, parse_codex_jsonl
+from benchmarks.adapters.oracles import observe_repository_location, score_repository_location
 
 
 FIXTURES = Path(__file__).with_name("fixtures")
@@ -566,7 +567,9 @@ class AvailabilityStudyTests(unittest.TestCase):
         self.assertIs(observed["successful_return_observed"], True)
         self.assertEqual(observed["trace_state"], "UNKNOWN")
 
-    def report(self, *, missing=False, invoked=False, catalog_known=True, mismatch=False, tainted=False, incomplete=False, baseline_started=False):
+    def report(self, *, missing=False, invoked=False, catalog_known=True, mismatch=False,
+               tainted=False, incomplete=False, baseline_started=False, baseline_answer=None,
+               baseline_grade=None):
         frozen = suite()
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -589,6 +592,18 @@ class AvailabilityStudyTests(unittest.TestCase):
                     "scoring": {"oracle_grade": {"valid": True, "passed": True}},
                     "measurements": {"agent": {"subject_tool_configured": has_subject}},
                 })
+                if not has_subject and baseline_answer is not None:
+                    observed = observe_repository_location(baseline_answer, workspace=root)
+                    grade = score_repository_location(observed, expected=json.loads(ANSWER))
+                    receipts[-1]["scoring"]["oracle_grade"] = grade
+                    receipts[-1]["status"] = "PASS" if grade["passed"] else "FAIL"
+                    receipts[-1]["execution"]["agent_answer"] = baseline_answer
+                    (directory / "trace.jsonl").write_text(
+                        native().replace(json.dumps(ANSWER), json.dumps(baseline_answer)),
+                        encoding="utf-8",
+                    )
+                if not has_subject and baseline_grade is not None:
+                    receipts[-1]["scoring"]["oracle_grade"] = baseline_grade
                 if incomplete and i == 2:
                     receipts[-1]["status"] = "INCOMPLETE"
                     receipts[-1]["execution"]["agent_terminal"] = None
@@ -640,6 +655,42 @@ class AvailabilityStudyTests(unittest.TestCase):
             },
         )
         self.assertEqual(report["primary_availability_intention_to_treat"]["expected_pairs"], 2)
+
+    def test_ungradeable_baseline_cannot_establish_a_measured_gain(self):
+        study = self.report(baseline_answer="{}")
+        self.assertEqual(study["schema"], "evalshot.native-availability-study.v2")
+        primary = study["primary_availability_intention_to_treat"]
+        bare = primary["conditions"]["bare"]
+        self.assertEqual(bare["assigned_trials"], 2)
+        self.assertEqual(bare["failures"], 0)
+        self.assertEqual(bare["unknown_outcomes"], 2)
+        self.assertIsNone(bare["success_rate"])
+        self.assertEqual(bare["success_rate_bounds"], [0.0, 1.0])
+        self.assertEqual(primary["known_pair_deltas"], 0)
+        self.assertIsNone(primary["mean_paired_delta"])
+        self.assertFalse(study["study_measurement_qualified"])
+        self.assertEqual(
+            [row["issues"] for row in study["trials"] if row["condition_id"] == "bare"],
+            [["oracle-outcome-unknown"]] * 2,
+        )
+
+    def test_gradeable_wrong_location_still_counts_as_a_failure(self):
+        study = self.report(baseline_answer='{"path":"other.py","symbol":"resolve"}')
+        primary = study["primary_availability_intention_to_treat"]
+        self.assertTrue(study["study_measurement_qualified"])
+        self.assertEqual(primary["conditions"]["bare"]["failures"], 2)
+        self.assertEqual(primary["known_pair_deltas"], 2)
+        self.assertEqual(primary["mean_paired_delta"], 1.0)
+
+    def test_native_study_requires_a_known_valid_verdict_even_for_terminal_pass(self):
+        for grade in ({}, {"valid": False, "passed": True},
+                      {"valid": True, "passed": True, "semantic_success": None}):
+            with self.subTest(grade=grade):
+                study = self.report(baseline_grade=grade)
+                primary = study["primary_availability_intention_to_treat"]
+                self.assertEqual(primary["conditions"]["bare"]["unknown_outcomes"], 2)
+                self.assertFalse(study["study_measurement_qualified"])
+                self.assertIsNone(primary["mean_paired_delta"])
 
     def test_completed_tool_order_summary_preserves_assigned_arms_and_unknowns(self):
         normal = self.report(invoked=True)

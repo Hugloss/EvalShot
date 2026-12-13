@@ -26,7 +26,7 @@ from benchmarks.harness.bundle import verify_bundle
 from benchmarks.harness.campaign_authority import (
     CampaignAuthorityError,
     authority_epoch_projection,
-    read_launch_claims,
+    read_launch_lineage,
     read_campaign,
 )
 from benchmarks.harness.subject_exposure import subject_exposure_qualification
@@ -56,14 +56,16 @@ _NUMERIC_AGENT_METRICS = (
 )
 
 
-def _receipts(results_root: Path) -> list[dict[str, Any]]:
+def _receipts(
+    results_root: Path, *, launch_claims: dict[str, dict] | None = None,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     if not results_root.exists():
         return rows
     for directory in sorted(path for path in results_root.iterdir() if path.is_dir()):
         if directory.name.startswith("."):
             continue
-        valid, reason = verify_bundle(directory)
+        valid, reason = verify_bundle(directory, launch_claims=launch_claims)
         if not valid:
             raise ReportError(f"invalid published result bundle {directory}: {reason}")
         try:
@@ -104,16 +106,25 @@ def _oracle_bool(receipt: dict[str, Any], name: str) -> bool | None:
     return value if isinstance(value, bool) else None
 
 
-def _semantic_success(receipt: dict[str, Any] | None) -> bool | None:
+def _semantic_success(
+    receipt: dict[str, Any] | None, *, require_oracle_outcome: bool = False
+) -> bool | None:
+    """Resolve a grade once, preserving the legacy status fallback for reports."""
     if receipt is None or receipt.get("status") not in VALID_OUTCOMES:
         return None
     grade = receipt.get("scoring", {}).get("oracle_grade", {})
+    if "valid" in grade and grade["valid"] is not True:
+        return None
     if "semantic_gradeable" in grade and grade["semantic_gradeable"] is not True:
         return None
     if "semantic_success" in grade:
         # An explicitly unknown semantic outcome must not become a wrong
         # answer through the legacy task-contract PASS/FAIL fallback.
         return _oracle_bool(receipt, "semantic_success")
+    if require_oracle_outcome:
+        # Native studies require an explicit verdict, including for command
+        # oracles that only publish a boolean `passed`.
+        return _oracle_bool(receipt, "passed")
     return receipt.get("status") == "PASS"
 
 
@@ -1811,7 +1822,9 @@ def _counterfactual_context(
             left_grade = baseline.get("scoring", {}).get("oracle_grade", {})
             right_grade = variant.get("scoring", {}).get("oracle_grade", {})
             normalized_observed = (
-                "normalized_actual" in left_grade and "normalized_actual" in right_grade
+                transition is not None
+                and left_grade.get("normalized_actual") is not None
+                and right_grade.get("normalized_actual") is not None
             )
             left_route = _route_observation(baseline)
             right_route = _route_observation(variant)
@@ -1914,34 +1927,53 @@ def _counterfactual_context_summary(
 def _analysis_evidence(
     *,
     suite: SuiteDefinition,
+    expected: dict[str, dict[str, Any]],
     comparisons: list[dict[str, Any]],
 ) -> dict[str, Any] | None:
     contract = suite.experiment.get("analysis_contract")
     if not isinstance(contract, dict):
         return None
-    comparable = [row for row in comparisons if row["comparison_state"] == "comparable"]
-    arms: dict[tuple[str, str, str, str, str], set[int]] = defaultdict(set)
-    for row in comparable:
-        arms[
-            (
-                str(row["context_group"]),
-                str(row["task_id"]),
-                str(row["agent_id"]),
-                str(row["subject_id"]),
-                str(row["variant"]),
-            )
-        ].add(int(row["replicate_id"]))
+    # Select the denominator before looking at outcomes. A variant with no
+    # usable neutral comparison still contributes zero observed replicates.
+    conditions = {c["id"]: c for c in suite.experiment["conditions"]}
+    arms: dict[tuple[str, str, str, str, str], set[int]] = {}
+    pairs_by_agent: Counter[str] = Counter()
+    for definition in expected.values():
+        condition = conditions[definition["condition_id"]]
+        agent = condition["agent"]
+        pairs_by_agent.setdefault(agent, 0)
+        context = condition.get("context")
+        if context is None or context["kind"] == "neutral":
+            continue
+        key = (
+            context["group"], definition["task_id"], agent,
+            condition["subject"], context["variant"],
+        )
+        arms.setdefault(key, set())
+    for row in comparisons:
+        if row["comparison_state"] != "comparable":
+            continue
+        key = (
+            row["context_group"], row["task_id"], row["agent_id"],
+            row["subject_id"], row["variant"],
+        )
+        if key not in arms:
+            raise ReportError("context comparison outside the selected variant arms")
+        arms[key].add(row["replicate_id"])
+    for (_, _, agent, _, _), replicates in arms.items():
+        pairs_by_agent[agent] += len(replicates)
     minimum_observed_replicates = min(
         (len(values) for values in arms.values()),
         default=0,
     )
-    pairs_met = len(comparable) >= int(contract["minimum_pairs"])
+    pairs_met = min(pairs_by_agent.values(), default=0) >= int(contract["minimum_pairs"])
     replicates_met = (
         minimum_observed_replicates >= int(contract["minimum_replicates"])
     )
     return {
         "contract": dict(contract),
-        "observed_comparable_pairs": len(comparable),
+        "observed_comparable_pairs": pairs_by_agent.total(),
+        "observed_comparable_pairs_by_agent": dict(sorted(pairs_by_agent.items())),
         "minimum_observed_replicates_per_variant_arm": minimum_observed_replicates,
         "minimum_pairs_met": pairs_met,
         "minimum_replicates_met": replicates_met,
@@ -2532,9 +2564,6 @@ def build_report(
     selection: dict[str, Any] | None = None,
     projected_receipts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    receipts = (
-        _receipts(results_root) if projected_receipts is None else projected_receipts
-    )
     all_expected = {str(row["definition_id"]): row for row in suite.trial_definitions()}
     expected = (
         all_expected
@@ -2547,13 +2576,39 @@ def build_report(
         raise ReportError("report selection contains definitions outside frozen suite")
     new_contract = any("replicate_id" in row for row in expected.values())
     interrupted: set[str] = set()
-    launch_claims: dict[str, str] = {}
+    launch_claims = None
     campaign_id = None
     epoch_projection: dict[str, Any] = {
         "evidence_tainted": False,
         "authority_epoch_transitions": 0,
         "authority_epochs": [],
     }
+    if new_contract:
+        try:
+            manifest = read_campaign(results_root)
+            campaign_id = manifest["campaign_id"]
+            if projected_receipts is None and not set(expected).issubset(
+                set(manifest["selected_definitions"])
+            ):
+                raise CampaignAuthorityError("report selection exceeds frozen campaign")
+            launch_claims, _ = read_launch_lineage(results_root, manifest)
+            selected_pairs = {
+                (str(row["task_id"]), str(row["condition_id"]))
+                for row in expected.values()
+            }
+            epoch_projection = authority_epoch_projection(
+                results_root=results_root,
+                campaign_id=campaign_id,
+                selected_pairs=selected_pairs,
+            )
+            interrupted = set(launch_claims)
+        except CampaignAuthorityError as exc:
+            raise ReportError(str(exc)) from exc
+
+    receipts = (
+        _receipts(results_root, launch_claims=launch_claims)
+        if projected_receipts is None else projected_receipts
+    )
     by_definition: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for receipt in receipts:
         definition = receipt.get("definition_id")
@@ -2580,40 +2635,12 @@ def build_report(
         )
 
     if new_contract:
-        try:
-            manifest = read_campaign(results_root)
-            campaign_id = manifest["campaign_id"]
-            if projected_receipts is None and not set(expected).issubset(
-                set(manifest["selected_definitions"])
-            ):
-                raise CampaignAuthorityError("report selection exceeds frozen campaign")
-            launch_claims = read_launch_claims(results_root, campaign_id)
-            selected_pairs = {
-                (str(row["task_id"]), str(row["condition_id"]))
-                for row in expected.values()
-            }
-            epoch_projection = authority_epoch_projection(
-                results_root=results_root,
-                campaign_id=campaign_id,
-                selected_pairs=selected_pairs,
-            )
-            if not set(launch_claims).issubset(set(manifest["selected_definitions"])):
-                raise CampaignAuthorityError(
-                    "launch claim exceeds frozen campaign selection"
-                )
-            interrupted = set(launch_claims)
-        except CampaignAuthorityError as exc:
-            raise ReportError(str(exc)) from exc
         for receipt in receipts:
             if (
                 receipt.get("definition_id") in expected
                 and receipt.get("execution", {}).get("campaign_id") != campaign_id
             ):
                 raise ReportError("receipt belongs to a different campaign authority")
-            if projected_receipts is None and launch_claims.get(
-                receipt["definition_id"]
-            ) != receipt.get("trial_id"):
-                raise ReportError("receipt has no matching launch claim")
 
     missing = sorted(set(expected) - set(by_definition))
     if require_complete and missing:
@@ -2676,6 +2703,7 @@ def build_report(
     context_invariance_summary = _counterfactual_context_summary(context_invariance)
     analysis_evidence = _analysis_evidence(
         suite=suite,
+        expected=expected,
         comparisons=context_invariance,
     )
     pair_exclusions = _pair_exclusions(
@@ -2724,7 +2752,7 @@ def build_report(
     return {
         "schema": {
             "name": "agents-cookbook-benchmark-report",
-            "version": 22,
+            "version": 23,
         },
         "suite": suite.experiment["suite"],
         "experiment": {

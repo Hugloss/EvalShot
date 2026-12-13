@@ -544,6 +544,20 @@ The same selectors should be used across preflight, run, status, and report. Bar
 
 A published `INCOMPLETE`, `INVALID`, or `CONTAMINATED` receipt is evidence and is never deleted or silently overwritten. A process interruption before any complete receipt exists is different: it is preserved as immutable numbered attempt evidence and the unfinished definition may resume with a new explicit attempt.
 
+Status, reporting, regrading and reuse check the saved claim against the
+ordered interruption records. With one recorded interruption, the current
+attempt must be 2. The claim must match the sealed native start event or
+the Harbor launch attempt. A completed directory with a missing or conflicting
+claim is corrupt. Resume stops before launching any trial when saved campaign
+integrity fails. Keep those records intact for investigation. An incomplete
+campaign with valid history can still resume. Earlier seed receipts retain
+their original contract.
+
+The live results matrix pairs bare and assisted receipts by task, agent,
+trial, replicate, context group and variant. If a participant changes, the
+matrix retains statuses and invocation counts but withholds paired comparisons
+for the rest of the run. Resume carries forward verified authority changes.
+
 Long unattended campaigns treat **participant authority drift as evidence, not as a campaign-wide crash**. If the native agent/runtime or selected subject authority changes after the campaign was admitted, the harness:
 
 1. preserves the affected attempt/result exactly as observed;

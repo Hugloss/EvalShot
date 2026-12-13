@@ -13,8 +13,7 @@ from .campaign_authority import (
     CampaignAuthorityError,
     authority_epoch_projection,
     read_campaign,
-    read_interrupted_attempts,
-    read_launch_details,
+    read_launch_lineage,
 )
 from .identity import definition_id, execution_id
 from .receipt import is_complete_receipt
@@ -143,7 +142,6 @@ def campaign_status(
     backend = "native"
     campaign_error = None
     claims: set[str] = set()
-    launch_claims: dict[str, str] = {}
     launch_details: dict[str, dict[str, Any]] = {}
     interrupted_attempts: dict[str, list[dict[str, Any]]] = {}
     authority_epoch_rows: list[dict[str, Any]] = []
@@ -155,15 +153,7 @@ def campaign_status(
                 raise CampaignAuthorityError(
                     "status selection exceeds campaign selection"
                 )
-            launch_details = read_launch_details(results_root, manifest["campaign_id"])
-            launch_claims = {
-                definition: claim["trial_id"]
-                for definition, claim in launch_details.items()
-            }
-            interrupted_attempts = read_interrupted_attempts(
-                results_root,
-                manifest["campaign_id"],
-            )
+            launch_details, interrupted_attempts = read_launch_lineage(results_root, manifest)
             selected_pairs = {
                 (str(row["task_id"]), str(row["condition_id"]))
                 for row in definitions.values()
@@ -174,16 +164,7 @@ def campaign_status(
                 selected_pairs=selected_pairs,
             )
             authority_epoch_rows = list(epoch_projection["authority_epochs"])
-            claims = set(launch_claims)
-            if not claims.issubset(set(manifest["selected_definitions"])):
-                raise CampaignAuthorityError("launch claim exceeds campaign selection")
-            if not set(interrupted_attempts).issubset(set(manifest["selected_definitions"])):
-                raise CampaignAuthorityError("interruption attempt exceeds campaign selection")
-            for definition, claim in launch_details.items():
-                if claim["attempt"] != len(interrupted_attempts.get(definition, [])) + 1:
-                    raise CampaignAuthorityError(
-                        f"launch attempt lineage is invalid: {definition}"
-                    )
+            claims = set(launch_details)
         except CampaignAuthorityError as exc:
             campaign_error = str(exc)
 
@@ -196,7 +177,10 @@ def campaign_status(
         ):
             if directory.name.startswith("."):
                 continue
-            valid, reason = verify_bundle(directory)
+            valid, reason = verify_bundle(
+                directory,
+                launch_claims=launch_details if new_contract and not campaign_error else None,
+            )
             if not valid:
                 corrupt.append({"directory": str(directory), "reason": str(reason)})
                 continue
@@ -229,31 +213,6 @@ def campaign_status(
                             }
                         )
                         continue
-                if (
-                    new_contract
-                    and campaign_error is None
-                    and value.get("execution", {}).get("campaign_id")
-                    != manifest["campaign_id"]
-                ):
-                    corrupt.append(
-                        {
-                            "directory": str(directory),
-                            "reason": "receipt campaign authority mismatch",
-                        }
-                    )
-                    continue
-                if (
-                    new_contract
-                    and campaign_error is None
-                    and launch_claims.get(definition) != value.get("trial_id")
-                ):
-                    corrupt.append(
-                        {
-                            "directory": str(directory),
-                            "reason": "receipt has no matching launch claim",
-                        }
-                    )
-                    continue
                 receipts[definition].append(value)
             elif definition not in all_definitions:
                 foreign.append(

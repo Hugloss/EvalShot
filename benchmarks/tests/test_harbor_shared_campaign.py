@@ -12,6 +12,7 @@ from unittest import mock
 
 from benchmarks.__main__ import main
 from benchmarks.harbor_matrix import HarborSettings
+from benchmarks.harness.identity import canonical_json
 from benchmarks.matrix_profiles import harbor_suite, load_profile
 
 
@@ -268,6 +269,47 @@ class HarborSharedCampaignTests(unittest.TestCase):
             self.assertTrue((root / "runs/000001/reports/report.json").is_file())
             self.assertTrue((root / "runs/000001/reports/mechanism.json").is_file())
             self.assertFalse((root / "runs/000001/reports/ablation.json").exists())
+
+    def test_bad_launch_claim_blocks_status_and_resume_without_relaunch(self):
+        for issue in ("missing", "foreign", "gap", "different-attempt"):
+            with self.subTest(issue=issue), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                env, patches = self._environment(root)
+                args = ["--matrix", "harbor-smoke", "--env-file", str(env),
+                        "--root", str(root), "--no-json-results"]
+                with patches[0], patches[1], patches[2], mock.patch(
+                    "benchmarks.harness.harbor_backend.execute_trial",
+                    side_effect=self._reward_trial,
+                ) as execute:
+                    self.assertEqual(self._call("run", "--new", *args)[0], 0)
+                    self.assertEqual(execute.call_count, 6)
+                    directory = root / "runs/000001/results/.campaign"
+                    path = next((directory / "claims").glob("*.json"))
+                    claim = json.loads(path.read_bytes())
+                    if issue == "missing":
+                        path.unlink()
+                    else:
+                        if issue == "foreign":
+                            claim["trial_id"] = "0" * 64
+                        else:
+                            if issue == "different-attempt":
+                                prior = directory / "attempts" / claim["definition_id"]
+                                prior.mkdir(parents=True, exist_ok=True)
+                                (prior / "000001.json").write_bytes(
+                                    canonical_json({**claim, "status": "INTERRUPTED"})
+                                )
+                            claim["attempt"] = 2
+                        path.write_bytes(canonical_json(claim))
+                    evidence = {f: f.read_bytes() for f in directory.rglob("*.json")}
+                    code, status = self._call(
+                        "status", "--matrix", "harbor-smoke", "--root", str(root)
+                    )
+                    self.assertEqual(code, 2)
+                    self.assertEqual(status["health"]["integrity"], "FAIL")
+                    with self.assertRaisesRegex(SystemExit, "integrity"):
+                        self._call("run", "--resume", "--run-id", "000001", *args)
+                    self.assertEqual(execute.call_count, 6)
+                    self.assertEqual(evidence, {f: f.read_bytes() for f in directory.rglob("*.json")})
 
     def test_ablation_run_persists_and_reports_matched_quartets(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

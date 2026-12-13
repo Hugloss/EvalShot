@@ -13,7 +13,11 @@ from unittest.mock import patch
 
 from .__main__ import main
 from .hotspot_focus import HotspotFocusError, hotspot_focus_audit
-from .probe_contract_qualification import navigation_provider
+from .probe_contract_qualification import (
+    navigation_packet,
+    navigation_provider,
+    provider,
+)
 
 
 class HotspotFocusTests(unittest.TestCase):
@@ -69,6 +73,70 @@ class HotspotFocusTests(unittest.TestCase):
         self.assertEqual(first["target"], "pkg/b.py")
         self.assertEqual(first["facts"]["churn_commits"], 1)
         self.assertNotIn("fixture@example.invalid", json.dumps(result))
+
+    def git(self, *args):
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                *args,
+            ],
+            cwd=self.root,
+            check=True,
+            timeout=10,
+        )
+
+    def test_nested_workspace_history_uses_the_same_path_origin_as_the_sample(self):
+        self.git("init", "-q")
+        (self.root / "sub/pkg").mkdir(parents=True)
+        (self.root / "pkg").mkdir()
+        (self.root / "sub/pkg/a.py").write_text("inner = 1\n")
+        for value in (1, 2):
+            (self.root / "pkg/a.py").write_text(f"outer = {value}\n")
+            self.git("add", "pkg", "sub")
+            self.git("commit", "-qm", "change")
+        result = hotspot_focus_audit(
+            repository_root=self.root / "sub",
+            source_root=Path("pkg"),
+            hashmarks_executable=str(self.provider),
+            state_dir=Path("state"),
+            history_policy="required",
+            history_max_commits=1,
+        )
+        self.assertEqual(result["evidence"]["history"]["commits_returned"], 1)
+        first = result["candidates"][0]
+        self.assertEqual(first["target"], "pkg/a.py")
+        self.assertEqual(first["facts"]["churn_additions"], 1)
+        self.assertEqual(first["facts"]["churn_deletions"], 0)
+
+    def test_git_quoting_and_literal_path_characters_do_not_change_ranking(self):
+        self.git("init", "-q")
+        (self.root / "pkg").mkdir()
+        packet = navigation_packet()
+        names = ["pkg/åäö.py", 'pkg/a"b\twith\nnewline.py']
+        for target, name in zip(packet["targets"], names, strict=True):
+            target["target"] = f"{name}::f"
+            (self.root / name).write_text("x = 1\n")
+        self.git("add", "pkg")
+        self.git("commit", "-qm", "both")
+        (self.root / names[1]).write_text("x = 2\n")
+        self.git("add", "pkg")
+        self.git("commit", "-qm", "second")
+        self.provider = provider(self.root, packet)
+        for setting in ("true", "false"):
+            self.git("config", "core.quotePath", setting)
+            with self.subTest(setting=setting):
+                report = self.audit(history_policy="required")
+                self.assertEqual(
+                    [
+                        (row["target"], row["facts"]["churn_commits"])
+                        for row in report["candidates"]
+                    ],
+                    [(names[1], 2), (names[0], 1)],
+                )
 
     def test_no_fallback_or_unavailable_dimensions_as_rankers(self):
         with self.assertRaises(HotspotFocusError):

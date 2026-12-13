@@ -16,7 +16,7 @@ uv run --no-project python -m benchmarks.harness.availability_study \
   --available-condition codex-hashmarks
 ```
 
-The schema is `evalshot.native-availability-study.v1`. The command reuses bundle,
+The schema is `evalshot.native-availability-study.v2`. The command reuses bundle,
 campaign, scoring and runtime-comparability checks. It requires matching tasks,
 replicate identities, native agent and declared context in the two selected
 conditions. Every selected arm must contain each task/replicate key **exactly
@@ -35,6 +35,19 @@ and explicit best/worst outcome bounds over the assigned denominator. Paired
 mean differences require complete study measurements. Authority epoch taint
 suppresses paired differences. This report is descriptive and performs no
 significance test, model ranking or causal attribution.
+
+Version 2 uses the canonical report's semantic outcome rule and requires an
+explicit oracle verdict. A repository-location oracle may record both
+`semantic_gradeable=false` and `semantic_success=false` on a malformed answer.
+That assignment has unknown correctness. It contributes to the assigned
+denominator and the bounds, with no known paired difference. A gradeable
+wrong answer still counts as a failure. The instructed arm in the native
+evidence pilot uses the same rule.
+
+Reproduce the [version 1 projection](https://github.com/Hugloss/EvalShot/blob/eed6c48919a530f0390fca21e4ed5269bdbbe346/benchmarks/harness/availability_study.py)
+with its pinned source. It could count an ungradeable location as a failure.
+Version 2 changes the derived report only. Existing receipts, assignment IDs,
+oracle verdicts and historical reports keep their original interpretation.
 
 The report reads Codex JSONL and OpenCode session exports through the existing
 adapter parsers. A complete supported trace can establish zero observed MCP

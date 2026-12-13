@@ -25,12 +25,12 @@ from benchmarks.harness.campaign_authority import (
     verify_campaign_suite_authority,
 )
 from benchmarks.harness.identity import digest
-from benchmarks.harness.report import ReportError, _receipts, build_report
+from benchmarks.harness.report import ReportError, _receipts, _semantic_success, build_report
 from benchmarks.harness.suite import SuiteDefinition, load_suite
 from benchmarks.tool_routing import classify_tool, is_subject_tool
 
 
-SCHEMA = "evalshot.native-availability-study.v1"
+SCHEMA = "evalshot.native-availability-study.v2"
 
 
 
@@ -525,10 +525,7 @@ def build_availability_study(
                 issues.append("native-mcp-telemetry-incomplete")
             if observation["final_answer"] != execution.get("agent_answer") or observation["final_answer"] is None:
                 issues.append("native-answer-receipt-join-unproven")
-            grade = receipt.get("scoring", {}).get("oracle_grade", {})
-            if receipt.get("status") in {"PASS", "FAIL", "NO_QUALIFYING_DEFECT"} and grade.get("valid") is not False:
-                success = grade.get("semantic_success", grade.get("passed"))
-                success = success if type(success) is bool else None
+            success = _semantic_success(receipt, require_oracle_outcome=True)
             if definition["condition_id"] == available_condition:
                 if not catalog:
                     issues.append("admitted-server-catalog-unproven")

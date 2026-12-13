@@ -164,12 +164,16 @@ def run_harbor_command(args, profile: MatrixProfile) -> int:
                 file=sys.stderr,
                 flush=True,
             )
+            _, initial = _inspect(saved.root, saved.run_id, suite, selected)
+            if initial["health"]["integrity"] != "PASS":
+                raise HarborBackendError(
+                    "saved campaign integrity failed: " + ", ".join(initial["health"]["issues"])
+                )
             credentials = credential_file(saved.root, settings=settings, host=config.host)
             mcp = mcp_configs(
                 saved.root,
                 preflight_receipt=campaign["preflight"],
             )
-            _, initial = _inspect(saved.root, saved.run_id, suite, selected)
             initial_rows = {row["definition_id"]: row for row in initial["rows"]}
             results = []
 
@@ -276,9 +280,7 @@ def run_harbor_command(args, profile: MatrixProfile) -> int:
                 (saved.root / "reports/factorial.json").unlink(missing_ok=True)
         print(json.dumps(status, indent=2, sort_keys=True))
         return 2 if (
-            status["conflicting_trials"]
-            or status["corrupt_bundles"]
-            or status["foreign_bundles"]
+            status["health"]["integrity"] != "PASS"
             or (getattr(args, "require_qualified", False) and not status["qualified"])
         ) else 0
     report = harbor_report(

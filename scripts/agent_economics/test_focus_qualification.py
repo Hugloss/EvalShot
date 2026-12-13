@@ -58,6 +58,19 @@ def qualify_live(hashmarks_executable: str) -> None:
         root = Path(raw) / "fixture"
         root.mkdir()
         sources(root)
+        (root / "pkg/a.py").write_text("def low(): return 17\n")
+        (root / "pkg/b.py").write_text(
+            "from pkg.a import low\ndef high(): return low()+1\n"
+        )
+        (root / "pkg/c.py").write_text(
+            "from pkg.a import low\ndef other(): return low()+2\n"
+        )
+        (root / "tests/test_b.py").write_text(
+            "from pkg.b import high\ndef test_high(): assert high()==18\n"
+        )
+        (root / "tests/test_a.py").write_text(
+            "from pkg.c import other\ndef test_other(): assert other()==19\n"
+        )
         for args in (("init", "-q"), ("add", "pkg", "tests")):
             subprocess.run(["git", *args], cwd=root, check=True, timeout=10)
         report = test_focus_audit(
@@ -71,6 +84,25 @@ def qualify_live(hashmarks_executable: str) -> None:
         assert GENUINE in paths and SHADOW not in paths, paths
         print(
             "PASS  Hashmarks selected the imported test and excluded the shadowed call."
+        )
+
+        for changed in (["pkg/a.py", "pkg/b.py"], ["pkg/b.py", "pkg/a.py"]):
+            observed = test_focus_audit(
+                repository_root=root,
+                changed_paths=changed,
+                hashmarks_executable=hashmarks_executable,
+                state_dir=Path(raw) / "state",
+                max_tests_per_stage=1,
+            )
+            assert observed["evidence"]["status"] == "OBSERVED", observed["uncertainty"]
+            assert [
+                (item["path"], item["stage"])
+                for item in observed["verification_suggestions"]
+            ] == [("tests/test_b.py", "direct"), ("tests/test_a.py", "affected")], (
+                observed["evidence"]["packet"]
+            )
+        print(
+            "PASS  Multi-file impact preserved the direct suggestion under the stage limit."
         )
 
 
@@ -171,6 +203,85 @@ class TestFocusTests(unittest.TestCase):
         self.assertEqual(
             self.audit(impact(), impact_limit=1)["evidence"]["status"], "INVALID"
         )
+
+    def test_task_owner_and_reverse_depths_survive_staging(self):
+        for owner_depth, reverse_depth, stage in [
+            (2, 1, "direct"),
+            (1, 2, "affected"),
+            (1, None, "affected"),
+        ]:
+            packet = impact()
+            route = packet["surfaces"]["verification"][0]
+            route.update(via="task-owner-path", relation="imports", depth=owner_depth)
+            if reverse_depth is not None:
+                route["reverse_depth"] = reverse_depth
+            with self.subTest(route=route):
+                report = self.audit(packet)
+                self.assertEqual(report["evidence"]["packet"], packet)
+                (item,) = report["verification_suggestions"]
+                self.assertEqual(item["stage"], stage)
+                self.assertEqual(item["impact_depth"], owner_depth)
+                self.assertEqual(item.get("reverse_depth"), reverse_depth)
+                self.assertEqual(item["reason"], "task-owner-path")
+
+    def test_invalid_coexisting_routes_are_not_direct_evidence(self):
+        for via, depth in (
+            ("task-owner-path", -1),
+            ("task-owner-path", 0),
+            ("task-owner-path", True),
+            ("task-owner-path", None),
+            ("reverse-impact", 2),
+            ("task-selected-verification", 1),
+        ):
+            packet = impact()
+            packet["surfaces"]["verification"][0].update(via=via, reverse_depth=depth)
+            with self.subTest(via=via, reverse_depth=depth):
+                report = self.audit(packet)
+                self.assertEqual(report["evidence"]["status"], "INVALID")
+                self.assertEqual(report["verification_suggestions"], [])
+
+    def test_literal_change_file_matches_repeatable_options(self):
+        paths = [
+            "#case/tests/test_extra.py",
+            " source.py ",
+            "pkg/åäö.py",
+            "pkg/has\u2028separator.py",
+        ]
+        (self.root / "changes.txt").write_bytes(
+            ("\r\n".join(paths) + "\r\n\r\n").encode()
+        )
+        packet = impact()
+        packet["changed"] = [
+            {"path": item, "state": "indexed", "roles": ["verification"]}
+            for item in paths
+        ]
+        packet["changed_evidence"].update(reported=len(paths), accounted_for=len(paths))
+        packet["surfaces"] = {}
+        args = [
+            "test-focus",
+            "--repository-root",
+            str(self.root),
+            "--hashmarks-executable",
+            str(provider(self.root, packet)),
+            "--state-dir",
+            "state",
+            "--artifact",
+            "result.json",
+            "--quiet",
+        ]
+        for options in (
+            ["--changed-paths-file", "changes.txt"],
+            [f"--changed-path={path}" for path in paths],
+        ):
+            with self.subTest(options=options):
+                main([*args, *options])
+                report = json.loads((self.root / "result.json").read_text())
+                self.assertEqual(
+                    report["configuration"]["values"]["changed_paths"], sorted(paths)
+                )
+                self.assertEqual(
+                    [row["path"] for row in report["verification_suggestions"]], paths
+                )
 
     def test_cli_and_migration(self):
         (self.root / "changes.txt").write_text(SOURCE + "\n")

@@ -15,13 +15,13 @@ from benchmarks.harness.availability_study import (
     inspect_native_trace,
 )
 from benchmarks.harness.campaign_authority import CampaignAuthorityError
-from benchmarks.harness.report import _receipts, build_report
+from benchmarks.harness.report import _receipts, _semantic_success, build_report
 from benchmarks.harness.selection import parse_agent_arguments
 from benchmarks.harness.suite import load_suite
 from benchmarks.harness.treatment_attribution import contracted_treatment_evidence
 
 
-SCHEMA = "evalshot.native-evidence-discovery-pilot.v1"
+SCHEMA = "evalshot.native-evidence-discovery-pilot.v2"
 BASELINE = "none-codex-native"
 AVAILABLE = "hashmarks-codex-native"
 REQUIRED = "hashmarks-codex-required"
@@ -76,10 +76,7 @@ def score(
                     adapter="codex", subject="hashmarks",
                     terminal_complete=isinstance(terminal, dict) and terminal.get("type") == "turn.completed",
                 )
-            grade = receipt.get("scoring", {}).get("oracle_grade", {})
-            if receipt.get("status") in {"PASS", "FAIL"} and grade.get("valid") is not False:
-                success = grade.get("semantic_success", grade.get("passed"))
-                success = success if type(success) is bool else None
+            success = _semantic_success(receipt, require_oracle_outcome=True)
             if observation["trace_state"] != "COMPLETE_MCP_TELEMETRY":
                 issues.append("native-mcp-telemetry-incomplete")
             if observation["final_answer"] is None or observation["final_answer"] != execution.get("agent_answer"):

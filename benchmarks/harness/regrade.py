@@ -17,7 +17,7 @@ from benchmarks.adapters.registry import build_oracle
 from benchmarks.harness.bundle import verify_bundle
 from benchmarks.harness.campaign_authority import (
     CampaignAuthorityError,
-    read_launch_claims,
+    read_launch_lineage,
     read_campaign,
 )
 from benchmarks.harness.identity import (
@@ -36,8 +36,10 @@ class RegradeError(ValueError):
     pass
 
 
-def _verified_receipt(directory: Path) -> tuple[dict[str, Any], str]:
-    valid, reason = verify_bundle(directory)
+def _verified_receipt(
+    directory: Path, *, launch_claims: dict[str, dict] | None = None,
+) -> tuple[dict[str, Any], str]:
+    valid, reason = verify_bundle(directory, launch_claims=launch_claims)
     if not valid:
         raise RegradeError(f"invalid source bundle {directory}: {reason}")
     payload = (directory / "result.json").read_bytes()
@@ -137,40 +139,23 @@ def project_campaign_receipts(
     lineage: list[dict[str, str]] = []
     found: set[tuple[str, str, int, int]] = set()
     source_campaign = None
-    source_claims: dict[str, str] = {}
+    source_claims = None
+    if (source_results / ".campaign").exists():
+        try:
+            source_campaign = read_campaign(source_results)
+            source_claims, _ = read_launch_lineage(source_results, source_campaign)
+        except CampaignAuthorityError as exc:
+            raise RegradeError(str(exc)) from exc
     for bundle in sorted(source_results.iterdir()):
         if not bundle.is_dir() or bundle.name.startswith("."):
             continue
-        source, source_sha = _verified_receipt(bundle)
+        source, source_sha = _verified_receipt(bundle, launch_claims=source_claims)
         if (
             source.get("execution", {}).get("evidence_contract")
             == REPLICATE_EVIDENCE_CONTRACT
+            and source_campaign is None
         ):
-            if source_campaign is None:
-                try:
-                    source_campaign = read_campaign(source_results)
-                    source_claims = read_launch_claims(
-                        source_results, source_campaign["campaign_id"]
-                    )
-                    if not set(source_claims).issubset(
-                        set(source_campaign["selected_definitions"])
-                    ):
-                        raise RegradeError(
-                            "source launch claim exceeds campaign selection"
-                        )
-                except CampaignAuthorityError as exc:
-                    raise RegradeError(str(exc)) from exc
-            if (
-                source.get("execution", {}).get("campaign_id")
-                != source_campaign["campaign_id"]
-                or source.get("definition_id")
-                not in source_campaign["selected_definitions"]
-            ):
-                raise RegradeError(
-                    "source receipt is outside frozen campaign authority"
-                )
-            if source_claims.get(source.get("definition_id")) != source.get("trial_id"):
-                raise RegradeError("source receipt has no matching launch claim")
+            raise RegradeError("source receipt lacks frozen campaign authority")
         task = source.get("task", {})
         condition = source.get("condition", {})
         execution = source.get("execution", {})

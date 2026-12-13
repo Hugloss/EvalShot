@@ -93,6 +93,7 @@ from benchmarks.harness.runner import (
 from benchmarks.harness.campaign_execution import run_campaign_rows
 from benchmarks.harness.run_store import (
     RunStoreError,
+    SavedRun,
     active_definition,
     exclusive_store,
     list_saved_runs,
@@ -1628,12 +1629,15 @@ def main(argv: list[str] | None = None) -> int:
                     flush=True,
                 )
         print(json.dumps(status, indent=2, sort_keys=True))
+        # An empty, explicitly supplied results directory is an inspection
+        # of an unstarted run. It cannot satisfy --require-qualified.
+        empty_inspection = (
+            paths.root is None and paths.results.is_dir() and not any(paths.results.iterdir())
+        )
         return (
             2
             if (
-                status["conflicting_trials"]
-                or status["corrupt_bundles"]
-                or status["foreign_bundles"]
+                (status["health"]["integrity"] != "PASS" and not empty_inspection)
                 or (
                     isinstance(status.get("derived_report_set"), dict)
                     and status["derived_report_set"].get("status") == "INVALID"
@@ -1979,7 +1983,6 @@ def _execute_run(args, suite, rows, paths, campaign, runtime_source, config) -> 
     results = []
     blocking_failures: list[dict[str, object]] = []
     assert paths.results is not None
-    live_matrix = LiveTaskMatrix(suite, rows)
     run_started = time.monotonic()
     conditions = {
         str(condition["id"]): condition
@@ -1990,6 +1993,15 @@ def _execute_run(args, suite, rows, paths, campaign, runtime_source, config) -> 
         suite=suite,
         results_root=paths.results,
         selected_definitions=selected_definitions,
+    )
+    if initial_status["health"]["integrity"] != "PASS":
+        print(
+            "Saved campaign integrity failed: " + ", ".join(initial_status["health"]["issues"]),
+            file=sys.stderr,
+        )
+        return 2
+    live_matrix = LiveTaskMatrix(
+        suite, rows, evidence_tainted=initial_status.get("evidence_tainted") is True
     )
     live_progress = LiveCampaignProgress(suite, rows, initial_status)
     initial_rows = {

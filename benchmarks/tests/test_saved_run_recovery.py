@@ -177,6 +177,7 @@ class SavedRunRecoveryTests(unittest.TestCase):
                 }
             )
             status = {
+                "health": {"integrity": "PASS"},
                 "complete_trials": 1,
                 "pending_trials": 0,
                 "interrupted_trials": 0,
@@ -308,6 +309,7 @@ class SavedRunRecoveryTests(unittest.TestCase):
                 }
             )
             status = {
+                "health": {"integrity": "PASS"},
                 "complete_trials": 1,
                 "pending_trials": 0,
                 "interrupted_trials": 0,
@@ -458,6 +460,7 @@ class SavedRunRecoveryTests(unittest.TestCase):
             )
             final_status = {
                 "complete": True,
+                "health": {"integrity": "PASS"},
                 "complete_trials": 1,
                 "expected_trials": 1,
                 "pending_trials": 0,
@@ -717,6 +720,7 @@ class SavedRunRecoveryTests(unittest.TestCase):
             }
             config = SimpleNamespace(runtime_environment=lambda: {})
             status = {
+                "health": {"integrity": "PASS"},
                 "conflicting_trials": 0,
                 "corrupt_bundles": [],
                 "foreign_bundles": [],
