@@ -32,8 +32,8 @@ COMMANDS = (
     ),
     CommandSpec(
         "change-impact",
-        "Inspect bounded reverse source impact.",
-        "repository evidence",
+        "Retired source analyzer; show Hashmarks migration guidance.",
+        "retired commands",
         "change_impact_cli",
     ),
     CommandSpec(

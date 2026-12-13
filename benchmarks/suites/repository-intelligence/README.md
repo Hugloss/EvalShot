@@ -65,6 +65,14 @@ Do not publish an overall winner score.
 
 ## Current native suites
 
+`edit-verifier-localization-v1/` moves 18 historical Hashmarks source scenarios
+into a new EvalShot diagnostic suite using the existing native Codex runner and
+bare/Hashmarks subject adapters. It measures proposed edit-file and related
+test-file localization, including ten closed-case null-verifier answers. It does
+not execute edits/tests, claim test adequacy, reproduce old bridge interventions,
+or compare navigation profiles. See its README for frozen provenance and the
+model-free validation commands.
+
 `multidomain-v2/` is an explicit draft benchmark with 60 frozen evidence cases
 and 36 agent tasks covering logs, Splunk CSV, dependencies, semantics, identities,
 and code ownership across four pinned repositories. Its new questions and oracles

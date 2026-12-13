@@ -74,6 +74,7 @@ def materialize_repository(
             commit=commit,
             expected_tree=tree,
             destination=destination,
+            history=repository.get("history", "full"),
         )
 
     url = str(repository["url"])
@@ -123,4 +124,5 @@ def materialize_repository(
             commit=commit,
             expected_tree=tree,
             destination=destination,
+            history=repository.get("history", "full"),
         )

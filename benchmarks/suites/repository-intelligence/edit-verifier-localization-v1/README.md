@@ -1,0 +1,158 @@
+# Proposed edit and verification localization v1
+
+This diagnostic suite preserves the 18 source scenarios from Hashmarks' retired
+native Codex economics runner as **new localization tasks in EvalShot**. It uses
+the existing native Codex adapter, subject adapters, task admission, bounded
+execution, command oracle, receipts, and reporting. It adds no model runner,
+usage parser, repository index, or subprocess implementation.
+
+The outcome is a proposed edit-file location and a related test-file location.
+It does not measure an actual first edit, executed tests, behavioral correctness,
+test adequacy, or a calibrated probability that an agent is confused.
+
+## Frozen population and independent truth
+
+The suite has three small cases, each with six tasks:
+
+| Case | Source files | Related or self-test answers | Closed-case null answers |
+| --- | ---: | ---: | ---: |
+| Python orders | 7 | 3 | 3 |
+| TypeScript dashboard | 7 | 3 | 3 |
+| Release contracts | 7 | 2 | 4 |
+
+The original 21 source-file bodies and 18 historical-search-note distractors are
+frozen under `fixtures/`. The `.txt` artifact suffix prevents those samples from
+being collected as EvalShot tests. Ordinary digest-bound task fixtures materialize
+their original filenames under `benchmark_case/<case>/` in each trial.
+
+The base repository is EvalShot commit
+`7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76`, which predates this suite. Every task
+explicitly selects `repository.history: "commit-only"` in the canonical source
+materializer. Checking out an old commit after a full clone would still expose
+newer evaluator answers through Git refs and objects. The selected mode instead
+limits the trial Git object store to the pinned snapshot commit and its tree.
+Existing suites that omit this field keep their original history semantics.
+
+Only case fixtures are added to that snapshot. `cases.json`, this guide,
+provenance, and the command oracle remain in the harness checkout. The harness
+passes only the task prompt to the agent; it does not place expected answers in
+that prompt. Restricting local Git objects is not filesystem isolation: the
+selected native host owns access outside the trial directory and network access.
+A host that exposes or permits fetching evaluator files cannot establish a
+blinded campaign merely from this layout.
+
+Each new prompt names one concrete requested change and asks for its owning file.
+The related test-file rule is deliberately explicit: a file under the case's
+`tests/` must import, call, or read the owner directly or through implementation
+files in that same case. If the owner is the selected test file itself, return
+that file. Shared names, documentation, package membership, and test-runner
+configuration do not establish this relationship.
+
+Ten tasks therefore expect `verification_target: null`. This is a statement about
+the complete frozen case, not an absence claim from a bounded search. The oracle
+checks every case-file digest and rejects missing, modified, or additional case
+files before admitting a result. Declared `__pycache__` outputs are excluded from
+that case-source inventory. A new `.pytest_cache` directory inside a case is not
+excluded: the task's optional pytest-cache allowance applies only at the trial
+repository root, outside the case.
+
+`cases.json` records per-task source assertions, explicit reference chains, and
+negative-evidence explanations. A separate parent agent inspected all 21 source
+bodies and all 18 prompt/gold rows during this change. That source review is
+recorded in `provenance.json`; it is not human approval, identity attestation, a
+completed agent campaign, or a claim that the tests establish behavior.
+
+The TypeScript `testMetricsPanel` helper merely returns the component result. It
+has no assertion or test-framework registration. The three positive TypeScript
+labels establish a source reference or test-file self-location only. The Python
+checksum fixture similarly tests only one matching-checksum example.
+
+## Conditions and limits
+
+The frozen population is 18 tasks × bare/Hashmarks conditions × three replicate
+IDs: **108 planned executions**. Arm order is deterministically counterbalanced.
+Replicate IDs are pairing identifiers, not model RNG seeds. No execution is
+started by validating or planning the suite.
+
+Both conditions use the same existing native Codex adapter and the operator's
+host-selected model configuration. The bare condition uses the existing `none`
+subject. The assisted condition uses the existing isolated Hashmarks MCP adapter
+and observes natural invocation; no task tells the agent to invoke Hashmarks.
+The native adapter's `controlled_subject` setting separates ambient Hashmarks
+plugin exposure from the selected treatment.
+
+This suite currently uses the adapter's default MCP exposure. It does **not**
+select or compare a navigation profile. That comparison requires a separately
+declared subject configuration and a new experiment identity when supported by
+the shared adapter.
+
+The historical `native`, forced bridge, selective, and scout interventions are
+not copied. The native host owns approval and sandbox policy; this suite does not
+reproduce the old runner's `--sandbox read-only` setting. Read-only task intent
+and the existing contamination checks are not a filesystem sandbox.
+
+## Outcomes and reporting
+
+The independent command oracle records separate booleans for proposed edit-file
+and related test-file localization. A complete single JSON fence is semantically
+gradeable but separately records format noncompliance. Duplicate keys, extra
+fields, unsafe paths, multiple objects, and malformed JSON are ungradeable;
+their location-correctness fields remain null rather than becoming observed
+wrong locations.
+
+The ordinary harness retains `PASS`, `FAIL`, `INCOMPLETE`, `INVALID`, and
+`CONTAMINATED` outcomes, runtime identity, adoption, traces, and available cost
+measurements. The suite's small `score.py` delegates to that canonical report and
+adds a display of the already-produced oracle rubrics. It does not regrade
+answers or add a ranking engine. Missing and infrastructure outcomes carry no
+localization rubric. Generic task-contract outcomes must not be interpreted as
+wrong-location counts without inspecting semantic gradeability.
+
+No historical Hashmarks receipts are rescored or merged into this new experiment.
+The legacy scorer used a hardcoded test path for every task in each repository,
+counted unfinished answers among wrong edits, and summed missing token observations
+as zero. Those meanings are not retained. These diagnostics have no release gate,
+overall model ranking, or demonstrated assistance-benefit claim.
+
+## Model-free checks
+
+From the EvalShot root:
+
+```sh
+./benchmark validate-suite --suite benchmarks/suites/repository-intelligence/edit-verifier-localization-v1
+./benchmark plan --suite benchmarks/suites/repository-intelligence/edit-verifier-localization-v1
+python -m unittest benchmarks.tests.test_edit_verifier_localization -v
+```
+
+For a future explicitly selected campaign, copy the existing root `.env.example`
+to a private configuration. Select the clean Hashmarks source and native host as
+usual, then set the existing configuration fields:
+
+```dotenv
+BENCHMARK_AGENT=codex-native
+BENCHMARK_SUITE_PATH=benchmarks/suites/repository-intelligence/edit-verifier-localization-v1
+BENCHMARK_CAMPAIGN_ROOT=.benchmark-runs/edit-verifier-localization-v1
+BENCHMARK_SCORE_SCRIPT_PATH=benchmarks/suites/repository-intelligence/edit-verifier-localization-v1/score.py
+BENCHMARK_SCORE_OUTPUT_PATH=localization-score.json
+```
+
+The existing `check`, `prepare`, `run`, `report`, and `score` commands remain the
+only workflow. `check` is model-free. `run --new` performs real inference and
+requires deliberate runtime and cost selection. A selected six-execution smoke
+can include both subjects and one task; it is not the full 108-execution result.
+
+## Source provenance and license
+
+Frozen fixture data comes from Hashmarks commit
+`7c4778049d34c082aa0bfcdb203511910e181eeb`, specifically
+`scripts/agent_evaluation/metrics_fresh_multi_repo.py` and the historical-note
+construction in `metrics_blind_worker_ab.py`. The generators remain in Hashmarks
+for its model-free product diagnostics; EvalShot does not import them at runtime
+or maintain a second generator. The snapshot is intentional frozen evaluation
+data. `provenance.json` retains source digests and each original task query.
+
+The copied fixture data retains Hashmarks' Apache-2.0 license in
+`LICENSE-Hashmarks.txt`. New task wording and oracle/report code belong to
+EvalShot under its repository license. Fixture source bodies are unchanged;
+the new prompts, per-task verification truth, host policy, scope, and experiment
+identity differ from the historical runner.

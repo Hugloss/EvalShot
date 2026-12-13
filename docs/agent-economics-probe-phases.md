@@ -105,13 +105,31 @@ P7 qualification requires direct-vs-affected separation, naming-only false-autho
 
 ## Phase 8 — `change-impact` and `coupling-focus`
 
-Status: **complete** on the Agent Economics Probes branch.
+Status: **`change-impact` retired from the current package; `coupling-focus`
+retained.**
 
-P8 adds two deliberately separate probes. `change-impact` computes bounded reverse reachability over the current Python import graph for changed paths under a parameterized source root. Direct and transitive source dependents retain their explicit depth and module chain. Deleted/renamed Python paths may seed impact lexically while publishing that the current source bytes are unavailable; unsupported-only changes short-circuit without scanning/parsing the Python tree. Source-depth and source-count bounds preserve omitted dependents as deferred evidence.
+P8 originally added two separate probes. Its local Python reverse-import
+`change-impact` analyzer and lazy package API have been removed to give
+Hashmarks ownership of current repository impact evidence. The retained
+`change-impact` CLI is a migration message: help exits 0, while old invocations
+exit 2 without source reads, execution, or artifact writes. The message shows
+the public `hashmarks ... change-impact` command. Hashmarks emits native
+evidence, not a translation of the old probe contract.
+
+The original implementation and qualification remain available at
+[EvalShot commit 7e5cfe8](https://github.com/Hugloss/EvalShot/tree/7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76/scripts/agent_economics).
+Historical artifact readers are unchanged. Current validation runs
+`change_impact_retirement_qualification` to exercise failed legacy invocations,
+successful help, removed source/API access, capability reporting, and retained
+artifact reading. Other source-analysis probes require separate consolidation.
 
 `coupling-focus` mines bounded Git history for repeated co-change correlation. It exposes raw shared/target/candidate commit counts separately from derived target coverage, candidate coverage, and Jaccard. First-parent history is the default and is parameterized; mega-commits are suppressed by an explicit file-count ceiling; total history output has a hard byte bound; candidate suffixes, exclusions, history length, shared-commit threshold, top-N, commit samples, and Git timeout are all parameters. Co-change always carries `dependency_authority=false` and requires structural/domain inspection before use.
 
-P8 qualification requires reverse-impact depth/budget correctness, deleted-module recovery, zero Python scans for unsupported-only changes, repository identity stability/invalidation, history correlation counts, mega-commit suppression, bounded-history uncertainty, hard history-byte failure, suffix/exclusion policy, fail-closed paths/Git absence, common P4 contract validity, and continued P1–P7 qualification.
+The retained coupling qualification checks history correlation counts,
+mega-commit suppression, bounded-history uncertainty, hard history-byte
+failure, suffix/exclusion policy, fail-closed paths/Git absence, and common
+P4 contract validity. The former reverse-impact qualification belongs to the
+pinned historical implementation above.
 
 ## Phase 9 — `hotspot-focus`
 

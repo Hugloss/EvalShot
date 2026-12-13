@@ -1,0 +1,23 @@
+{
+  "adapter": "hashmarks",
+  "capabilities": [
+    "search",
+    "references",
+    "impact",
+    "verification",
+    "freshness"
+  ],
+  "configuration": {
+    "require_source": true,
+    "timeout_seconds": 180
+  },
+  "exposure_probe": {
+    "required_tool": "hashmarks_task_evidence"
+  },
+  "id": "hashmarks",
+  "identity": {
+    "id": "hashmarks",
+    "version": "runtime-observed-v1"
+  },
+  "kind": "repository_intelligence"
+}

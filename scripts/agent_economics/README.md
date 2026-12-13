@@ -96,9 +96,32 @@ Run `python -m scripts.agent_economics context-focus --task "..." --repository-r
 Run `python -m scripts.agent_economics test-focus --source-root src/pkg --changed-path src/pkg/foo.py --gate 'package=pytest -q'`. Changed paths, source/test roots, package names, ownership hints, discovery policy, reverse-impact depth/source limits, per-stage test limits, changed-input identity byte bounds, and broader gates are all parameters. `test-focus` only suggests verification order; it does not execute tests or waive broader repository validation. Exact first-party static façade re-exports are followed back to one unambiguous top-level defining symbol for direct ownership; ambiguous, cyclic, dynamic, or non-defining re-export chains remain unclaimed.
 
 
-### P8 change-impact
+### P8 change-impact (retired)
 
-Run `python -m scripts.agent_economics change-impact --source-root src/pkg --changed-path src/pkg/foo.py`. Source/package roots, changed paths, reverse-depth/source bounds, P5 discovery policy, exclusions, symlink policy, and Git timeout are parameters. Unsupported-only changes deliberately avoid a repository-wide Python scan.
+The local Python impact analyzer and `change_impact_audit` package export have
+been removed. `python -m scripts.agent_economics change-impact` now exits with
+code 2 and migration guidance, including when given the old probe arguments.
+`--help` exits successfully. Neither path reads repository source, launches
+Hashmarks, or writes an artifact.
+
+Run the public Hashmarks CLI directly for current repository impact evidence:
+
+```bash
+hashmarks --workspace /repo --state-dir /state \
+  change-impact 'task description' --changed src/pkg/foo.py \
+  --max-depth 3 --impact-limit 100
+```
+
+Repeat `--changed` for additional paths. Hashmarks emits its native evidence
+contract; this is not a schema-compatible replacement for the retired Agent
+Economics probe. Existing historical-artifact readers remain available.
+Reproduce the original analyzer and P8 qualification at
+[EvalShot commit 7e5cfe8](https://github.com/Hugloss/EvalShot/tree/7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76/scripts/agent_economics).
+The current `change_impact_retirement_qualification` checks the migration
+entrypoints and retained artifact reading instead of rerunning that analyzer.
+
+This retirement is scoped to P8 `change-impact`; the other repository-evidence
+probes remain separate consolidation work.
 
 
 ### P8 coupling-focus

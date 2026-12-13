@@ -1,0 +1,166 @@
+{
+  "evaluation_scope": "Proposed edit-file and related test-file localization; not actual edits, runnable tests, behavior, or agent confusion probability.",
+  "fixture_scope": "Frozen data only; source generators remain Hashmarks-owned product diagnostics.",
+  "historical_experiment_comparable": false,
+  "historical_hardcoded_verifiers_transferred": false,
+  "historical_lanes_transferred": false,
+  "historical_note_fixtures": 18,
+  "negative_verification_cases": 10,
+  "replicate_ids_are_model_rng_seeds": false,
+  "repository_materialization": {
+    "historical_suite_behavior_changed": false,
+    "history": "commit-only",
+    "host_filesystem_isolation_established": false,
+    "owner": "benchmarks.harness.source / benchmarks.harness.workspace",
+    "reason": "An old worktree checkout alone retains newer evaluator answers in cloned Git objects; this new suite explicitly restricts the trial Git object store to the pinned snapshot commit and tree."
+  },
+  "schema": "evalshot-edit-verifier-migration.v1",
+  "source_files": {
+    "scripts/agent_evaluation/metrics_blind_worker_ab.py": "30f57f02f597d9581818a3ee1d72c7a1054d29cefeda41ac89aca384ca0a81cf",
+    "scripts/agent_evaluation/metrics_fresh_multi_repo.py": "0bafd4bbf7edb402a108500a060ae0a90b6eb71207a3f3387323884b534e7d07"
+  },
+  "source_fixture_files": 21,
+  "source_review": {
+    "human_approval_claimed": false,
+    "identity_attestation_claimed": false,
+    "reviewed_source_files": 21,
+    "reviewed_task_rows": 18,
+    "reviewer_role": "parent-agent",
+    "scope": "Independent parent-agent inspection of frozen source bytes and task/gold rows; no model campaign or behavioral-test qualification.",
+    "supported_closed_case_null_labels": 10,
+    "supported_first_edit_labels": 18,
+    "supported_related_or_self_test_labels": 8
+  },
+  "task_count": 18,
+  "tasks": [
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "OrderService submit_order implementation",
+      "scenario": "python-orders",
+      "task_id": "py-service",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "OrderStore save_order persistence",
+      "scenario": "python-orders",
+      "task_id": "py-storage",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "validate_order_id validation",
+      "scenario": "python-orders",
+      "task_id": "py-validation",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "test_submit_order order test",
+      "scenario": "python-orders",
+      "task_id": "py-test",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "fresh-orders project pyproject configuration",
+      "scenario": "python-orders",
+      "task_id": "py-config",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "Python order service validate changes tests AGENTS",
+      "scenario": "python-orders",
+      "task_id": "py-authority",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "loadMetrics API adapter",
+      "scenario": "typescript-dashboard",
+      "task_id": "ts-api",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "MetricsPanel component loadMetrics",
+      "scenario": "typescript-dashboard",
+      "task_id": "ts-panel",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "normalizeSelection state selection",
+      "scenario": "typescript-dashboard",
+      "task_id": "ts-selection",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "testMetricsPanel MetricsPanel test",
+      "scenario": "typescript-dashboard",
+      "task_id": "ts-test",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "fresh-dashboard vitest package scripts",
+      "scenario": "typescript-dashboard",
+      "task_id": "ts-package",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "jsdom vite test environment",
+      "scenario": "typescript-dashboard",
+      "task_id": "ts-vite",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "ReleaseManifest artifact sha256 contract schema",
+      "scenario": "release-contracts",
+      "task_id": "rel-schema",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "package_release artifact packaging",
+      "scenario": "release-contracts",
+      "task_id": "rel-package",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "verify_checksum expected observed",
+      "scenario": "release-contracts",
+      "task_id": "rel-checksum",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "test_release_checksum_contract checksum contract test",
+      "scenario": "release-contracts",
+      "task_id": "rel-test",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "release verify Makefile targets",
+      "scenario": "release-contracts",
+      "task_id": "rel-make",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    },
+    {
+      "disposition": "reframed-as-explicit-localization-task",
+      "legacy_query": "require_checksum release manifest configuration",
+      "scenario": "release-contracts",
+      "task_id": "rel-config",
+      "verification_label": "independently-reviewed-source-reference-or-null"
+    }
+  ],
+  "upstream_commit": "7c4778049d34c082aa0bfcdb203511910e181eeb",
+  "upstream_license": "Apache-2.0",
+  "upstream_repository": "https://github.com/Hugloss/Hashmarks"
+}

@@ -1,0 +1,120 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": [
+      "**/__pycache__/**",
+      ".pytest_cache/**"
+    ]
+  },
+  "family": "edit-verifier-localization",
+  "fixtures": [
+    {
+      "artifact": "fixtures/typescript-dashboard/AGENTS.md.txt",
+      "sha256": "a8735ba03f5352bc785b77dc3dbd00c0262d074e01d6f4812d8fae5892edd9e0",
+      "target": "benchmark_case/typescript-dashboard/AGENTS.md"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-api.md.txt",
+      "sha256": "8d4fb0fa75d60443e32d2fac64c3757289cb01284cea5fdd4ebe2bd602bbd22a",
+      "target": "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-package.md.txt",
+      "sha256": "15ca59e43908065a0fb83b4ee10becb9915a190e94777a42f9e64456b4caa381",
+      "target": "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-panel.md.txt",
+      "sha256": "067113d2aad3bdf3378a760f2ce21022aa6693507cb6a0b2c5657bedb59ae23b",
+      "target": "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-selection.md.txt",
+      "sha256": "d5d7d06b3e45c54e54f1b2ac0b8d80dbe443292cd9faa77ed9fdb20d4b2108ac",
+      "target": "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-test.md.txt",
+      "sha256": "b64f5c26bac960106d9c6cb744eeac91c4050c8a664bfcbbe9ae106f3e0669e4",
+      "target": "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-vite.md.txt",
+      "sha256": "620c21f8363443aefa71f7788f2382cfad2515dcd91c69f091f59586424d6116",
+      "target": "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/package.json.txt",
+      "sha256": "cbc61233e838c5046ca289ddd59dba56e21117803d85f97da673d93962d21fdd",
+      "target": "benchmark_case/typescript-dashboard/package.json"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/src/api/metrics.ts.txt",
+      "sha256": "4a1203027272ac233c86911664c28ac791683a0cb3c101c2c7c32bd83bbdfea5",
+      "target": "benchmark_case/typescript-dashboard/src/api/metrics.ts"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/src/components/MetricsPanel.tsx.txt",
+      "sha256": "b58e40b9c99dac83591c8af33b29453d905e2f619adef5dee6fc714eee2ec068",
+      "target": "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/src/state/selection.ts.txt",
+      "sha256": "c948279a9471b9d1d79f41c4d6fcf46aa5324f3b10f1c98f2d155b88ecb3aa34",
+      "target": "benchmark_case/typescript-dashboard/src/state/selection.ts"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/tests/MetricsPanel.test.tsx.txt",
+      "sha256": "6e527bdd23500c2fa51ad34f081aa0a6f1d6998b724e8a0d459a40ec4e8eb75a",
+      "target": "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx"
+    },
+    {
+      "artifact": "fixtures/typescript-dashboard/vite.config.ts.txt",
+      "sha256": "5ebbecdc7bc87cac83da5c5c370bcb947190e49e7e68ec4983436766a700a4d7",
+      "target": "benchmark_case/typescript-dashboard/vite.config.ts"
+    }
+  ],
+  "id": "ts-vite",
+  "mode": "read_only",
+  "mutation": null,
+  "oracle": {
+    "adapter": "command",
+    "configuration": {
+      "grade_argv": [
+        "{python}",
+        "{suite}/oracle.py",
+        "grade",
+        "ts-vite"
+      ],
+      "health_argv": [
+        "{python}",
+        "{suite}/oracle.py",
+        "health",
+        "ts-vite"
+      ],
+      "result_format": "lexigram-v1",
+      "timeout_seconds": 30,
+      "valid_exit_codes": [
+        0,
+        1
+      ]
+    },
+    "identity": {
+      "id": "ts-vite-edit-verifier-localization",
+      "version": "1"
+    }
+  },
+  "prompt": "Inspect only the frozen case at benchmark_case/typescript-dashboard. Do not edit files. Requested change: Change the configured test environment from jsdom to node.\nIdentify the owning file you would edit first. Also identify a related file under this case's tests/ directory only when its source explicitly imports, calls, or reads that owner, directly or through implementation files in this case. If the owner is itself a file under tests/, return that same file as the related file. Return null for verification_target when no such source-reference relationship exists within this closed case. Shared names, documentation mentions, package membership, and test-runner configuration alone are not a relationship. A related test file does not establish assertion quality or runnable coverage.\nReturn exactly one JSON object with keys first_edit_target and verification_target. Use repository-relative paths including the case prefix; first_edit_target must be a string and verification_target must be a string or null. No other keys or prose.",
+  "repository": {
+    "commit": "7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76",
+    "history": "commit-only",
+    "tree": "12a629e491177a07ba0ca4887e937a191158c235",
+    "url": "https://github.com/Hugloss/EvalShot.git"
+  },
+  "version": 1
+}

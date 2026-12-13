@@ -206,7 +206,7 @@ jobs:
             refactor_focus_p5_qualification
             context_focus_qualification
             test_focus_qualification
-            change_impact_qualification
+            change_impact_retirement_qualification
             coupling_focus_qualification
             hotspot_focus_qualification
             capability_bridge_qualification

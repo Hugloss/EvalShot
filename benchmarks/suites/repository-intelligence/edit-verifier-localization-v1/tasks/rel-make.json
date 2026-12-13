@@ -1,0 +1,120 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": [
+      "**/__pycache__/**",
+      ".pytest_cache/**"
+    ]
+  },
+  "family": "edit-verifier-localization",
+  "fixtures": [
+    {
+      "artifact": "fixtures/release-contracts/AGENTS.md.txt",
+      "sha256": "3957bd9033aa1f140482a498352e7ba3e8d40cdbeb7e14997ef78cb4e3642d34",
+      "target": "benchmark_case/release-contracts/AGENTS.md"
+    },
+    {
+      "artifact": "fixtures/release-contracts/Makefile.txt",
+      "sha256": "b04b13d38d02efc19e118ace7b521ab424aa027bb588806580a86e6e78c071c3",
+      "target": "benchmark_case/release-contracts/Makefile"
+    },
+    {
+      "artifact": "fixtures/release-contracts/config/release.toml.txt",
+      "sha256": "eeb20f6365890cb971c408fc9a92e5869b34cfcd88d4134ce727a1a6ccb5ba9c",
+      "target": "benchmark_case/release-contracts/config/release.toml"
+    },
+    {
+      "artifact": "fixtures/release-contracts/contracts/release.schema.json.txt",
+      "sha256": "37d46ec0f2059bce61fd5917df1e4ab86f8ed76ef5dfacd8a514496926f80b27",
+      "target": "benchmark_case/release-contracts/contracts/release.schema.json"
+    },
+    {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-checksum.md.txt",
+      "sha256": "f56dd1f6434688636df0d46cf701cd9de68d53e62e79335a91387a64808bd6b2",
+      "target": "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md"
+    },
+    {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-config.md.txt",
+      "sha256": "94b7ae2326bb7bfca0de6b43aeedcbf09d41bb37ee7bac4b447d0f5e50345a91",
+      "target": "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md"
+    },
+    {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-make.md.txt",
+      "sha256": "163f8a1d02a0b2ee1e57c98675869095fb5f3501d175c9fc38babe2ff9ee33b4",
+      "target": "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md"
+    },
+    {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-package.md.txt",
+      "sha256": "a6f32c211d86d717b21532446babaa21b84bd1dc51c8fda1e77da2fbf4df91b1",
+      "target": "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md"
+    },
+    {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-schema.md.txt",
+      "sha256": "601a6c52d1e4061b1570edb7441992926472cca3cab087efaf60cef0c7616383",
+      "target": "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md"
+    },
+    {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-test.md.txt",
+      "sha256": "3a9e5f6b0e398fc2397bbc09693fd4244f4a6818557a05bbbb73bb299b1cd95f",
+      "target": "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md"
+    },
+    {
+      "artifact": "fixtures/release-contracts/scripts/package_release.py.txt",
+      "sha256": "5d0cac60de6220ba72c6975e726d8e06d988c07d9b3c031fa5376c150926dbc4",
+      "target": "benchmark_case/release-contracts/scripts/package_release.py"
+    },
+    {
+      "artifact": "fixtures/release-contracts/scripts/verify_checksum.py.txt",
+      "sha256": "cbc845ae6d542b53f6b8782e02668dd7e1ded264e7efc45800bc04f34cc56de7",
+      "target": "benchmark_case/release-contracts/scripts/verify_checksum.py"
+    },
+    {
+      "artifact": "fixtures/release-contracts/tests/test_release_contract.py.txt",
+      "sha256": "d841e719714518e69915f1b1453c5d394f298349d5bca2563bb92fc49ddac01d",
+      "target": "benchmark_case/release-contracts/tests/test_release_contract.py"
+    }
+  ],
+  "id": "rel-make",
+  "mode": "read_only",
+  "mutation": null,
+  "oracle": {
+    "adapter": "command",
+    "configuration": {
+      "grade_argv": [
+        "{python}",
+        "{suite}/oracle.py",
+        "grade",
+        "rel-make"
+      ],
+      "health_argv": [
+        "{python}",
+        "{suite}/oracle.py",
+        "health",
+        "rel-make"
+      ],
+      "result_format": "lexigram-v1",
+      "timeout_seconds": 30,
+      "valid_exit_codes": [
+        0,
+        1
+      ]
+    },
+    "identity": {
+      "id": "rel-make-edit-verifier-localization",
+      "version": "1"
+    }
+  },
+  "prompt": "Inspect only the frozen case at benchmark_case/release-contracts. Do not edit files. Requested change: Add the Python -B option to the Makefile verify recipe.\nIdentify the owning file you would edit first. Also identify a related file under this case's tests/ directory only when its source explicitly imports, calls, or reads that owner, directly or through implementation files in this case. If the owner is itself a file under tests/, return that same file as the related file. Return null for verification_target when no such source-reference relationship exists within this closed case. Shared names, documentation mentions, package membership, and test-runner configuration alone are not a relationship. A related test file does not establish assertion quality or runnable coverage.\nReturn exactly one JSON object with keys first_edit_target and verification_target. Use repository-relative paths including the case prefix; first_edit_target must be a string and verification_target must be a string or null. No other keys or prose.",
+  "repository": {
+    "commit": "7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76",
+    "history": "commit-only",
+    "tree": "12a629e491177a07ba0ca4887e937a191158c235",
+    "url": "https://github.com/Hugloss/EvalShot.git"
+  },
+  "version": 1
+}

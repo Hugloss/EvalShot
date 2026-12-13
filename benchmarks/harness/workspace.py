@@ -184,14 +184,34 @@ def materialize_git(
     commit: str,
     destination: Path,
     expected_tree: str | None = None,
+    history: str = "full",
 ) -> str:
+    if history not in ("full", "commit-only"):
+        raise WorkspaceError(f"unsupported repository history: {history!r}")
     if destination.exists():
         raise FileExistsError(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
-    _run_git(
-        destination.parent,
-        ("git", "clone", "--no-hardlinks", str(source.resolve()), destination.name),
-    )
+    if history == "commit-only":
+        # A detached checkout from a full clone still exposes later commits
+        # and oracle bytes through .git. Fetch only the selected commit into
+        # an independent object store, without templates, remotes, or refs.
+        _run_git(
+            destination.parent,
+            ("git", "init", "--template=", destination.name),
+        )
+        _run_git(
+            destination,
+            (
+                "git", "fetch", "--depth=1", "--no-tags",
+                "--no-write-fetch-head", "--no-recurse-submodules",
+                str(source.resolve()), commit,
+            ),
+        )
+    else:
+        _run_git(
+            destination.parent,
+            ("git", "clone", "--no-hardlinks", str(source.resolve()), destination.name),
+        )
     _run_git(destination, ("git", "checkout", "--detach", commit))
     actual = _run_git(destination, ("git", "rev-parse", "HEAD")).decode().strip()
     if actual != commit:

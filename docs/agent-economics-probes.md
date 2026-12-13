@@ -140,11 +140,15 @@ P4 qualification also reruns the earlier probe behavior indirectly and checks co
 
 The probe family is no longer only a refactor experiment. The current public surfaces are:
 
-- evidence selection: `refactor-focus`, `context-focus`, `test-focus`, `change-impact`, `coupling-focus`, and `hotspot-focus`;
+- evidence selection: `refactor-focus`, `context-focus`, `test-focus`, `coupling-focus`, and `hotspot-focus`;
 - analyzer evidence: `quality-debt`;
 - structural-change evidence: `refactor-locality`, which keeps locality dimensions visible and rejects size-only decomposition authority;
 - local capability/execution: `capabilities`, `run-command`, and `qualify-local`;
 - measurement: `benchmark-outcomes` and `dogfood-corpus`.
+
+`change-impact` is a retired migration entrypoint, not an available source
+probe. It reports how to request Hashmarks evidence and exits without parsing
+source or launching another tool.
 
 All source-analysis probes preserve evidence authority and bounded economics. Execution commands are separately authorized through the manifest and never gain source-edit authority.
 
@@ -170,9 +174,25 @@ Optional `--repository-intelligence-path` accepts a versioned provider-neutral J
 Use repeatable `--changed-path`, optional `--changed-paths-file`, explicit traversal/test-selection bounds, and repeatable `--gate NAME=COMMAND`. Gates are suggestions for the external agent or repository authority to execute; this probe never executes them and never treats a focused green set as proof that broader validation is unnecessary.
 
 
-## Change impact (P8)
+## Change impact (P8, retired)
 
-`change-impact` answers **what source files are structurally reachable upstream of these changed Python modules?** The fallback authority is intentionally narrow: current Python import relationships under the configured source/package root. It reports direct and transitive depth, the module chain that produced the relationship, bounded omissions, and uncertainty for non-Python or absent changed source. Static reachability is evidence for investigation scope, not proof of runtime behavior or permission to edit dependent files.
+EvalShot no longer implements the P8 Python reverse-import analyzer or exposes
+`change_impact_audit`. Current repository impact evidence belongs to Hashmarks:
+
+```bash
+hashmarks --workspace /repo --state-dir /state \
+  change-impact 'task description' --changed src/pkg/foo.py \
+  --max-depth 3 --impact-limit 100
+```
+
+Repeat `--changed` for additional paths. This command produces Hashmarks'
+native contract, not the old Agent Economics probe schema. EvalShot's old
+`change-impact` CLI only displays migration guidance: help exits 0 and execution
+attempts exit 2, without source reads, process launches, or artifact writes.
+Historical artifact readers retain their original contracts. The removed
+implementation and qualification remain reproducible at
+[EvalShot commit 7e5cfe8](https://github.com/Hugloss/EvalShot/tree/7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76/scripts/agent_economics).
+Other existing source-analysis probes are outside this first retirement.
 
 
 ## Coupling focus (P8)

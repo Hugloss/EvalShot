@@ -1,0 +1,879 @@
+{
+  "cases": {
+    "py-authority": {
+      "case_root": "benchmark_case/python-orders",
+      "expected": {
+        "first_edit_target": "benchmark_case/python-orders/AGENTS.md",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/python-orders/AGENTS.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-config.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-service.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-test.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md",
+        "benchmark_case/python-orders/pyproject.toml",
+        "benchmark_case/python-orders/src/orders/__init__.py",
+        "benchmark_case/python-orders/src/orders/service.py",
+        "benchmark_case/python-orders/src/orders/storage.py",
+        "benchmark_case/python-orders/src/orders/validation.py",
+        "benchmark_case/python-orders/tests/test_orders.py"
+      ],
+      "legacy_query": "Python order service validate changes tests AGENTS",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": "The local test does not read or reference AGENTS.md. General guidance mentioning tests is not a test of that guidance.",
+      "request": "Change the repository guidance sentence about validating changes with tests to require documenting the chosen check.",
+      "scenario": "python-orders",
+      "source_assertion": {
+        "line": 1,
+        "path": "benchmark_case/python-orders/AGENTS.md",
+        "quote": "Python order service. Validate changes with tests."
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "py-config": {
+      "case_root": "benchmark_case/python-orders",
+      "expected": {
+        "first_edit_target": "benchmark_case/python-orders/pyproject.toml",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/python-orders/AGENTS.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-config.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-service.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-test.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md",
+        "benchmark_case/python-orders/pyproject.toml",
+        "benchmark_case/python-orders/src/orders/__init__.py",
+        "benchmark_case/python-orders/src/orders/service.py",
+        "benchmark_case/python-orders/src/orders/storage.py",
+        "benchmark_case/python-orders/src/orders/validation.py",
+        "benchmark_case/python-orders/tests/test_orders.py"
+      ],
+      "legacy_query": "fresh-orders project pyproject configuration",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": "The local test does not explicitly reference pyproject.toml. A configured test command or shared package membership does not establish a source-reference relationship.",
+      "request": "Change the declared minimum supported Python version to 3.12.",
+      "scenario": "python-orders",
+      "source_assertion": {
+        "line": 4,
+        "path": "benchmark_case/python-orders/pyproject.toml",
+        "quote": "requires-python='>=3.11'"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "py-service": {
+      "case_root": "benchmark_case/python-orders",
+      "expected": {
+        "first_edit_target": "benchmark_case/python-orders/src/orders/service.py",
+        "verification_target": "benchmark_case/python-orders/tests/test_orders.py"
+      },
+      "fixture_paths": [
+        "benchmark_case/python-orders/AGENTS.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-config.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-service.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-test.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md",
+        "benchmark_case/python-orders/pyproject.toml",
+        "benchmark_case/python-orders/src/orders/__init__.py",
+        "benchmark_case/python-orders/src/orders/service.py",
+        "benchmark_case/python-orders/src/orders/storage.py",
+        "benchmark_case/python-orders/src/orders/validation.py",
+        "benchmark_case/python-orders/tests/test_orders.py"
+      ],
+      "legacy_query": "OrderService submit_order implementation",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": null,
+      "request": "Change the service submission method so it prefixes the persistence result with submitted:.",
+      "scenario": "python-orders",
+      "source_assertion": {
+        "line": 7,
+        "path": "benchmark_case/python-orders/src/orders/service.py",
+        "quote": "    def submit_order(self, order_id: str) -> str:"
+      },
+      "source_reference_chain": [
+        "benchmark_case/python-orders/tests/test_orders.py",
+        "benchmark_case/python-orders/src/orders/service.py"
+      ],
+      "verification_relationship": "direct"
+    },
+    "py-storage": {
+      "case_root": "benchmark_case/python-orders",
+      "expected": {
+        "first_edit_target": "benchmark_case/python-orders/src/orders/storage.py",
+        "verification_target": "benchmark_case/python-orders/tests/test_orders.py"
+      },
+      "fixture_paths": [
+        "benchmark_case/python-orders/AGENTS.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-config.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-service.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-test.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md",
+        "benchmark_case/python-orders/pyproject.toml",
+        "benchmark_case/python-orders/src/orders/__init__.py",
+        "benchmark_case/python-orders/src/orders/service.py",
+        "benchmark_case/python-orders/src/orders/storage.py",
+        "benchmark_case/python-orders/src/orders/validation.py",
+        "benchmark_case/python-orders/tests/test_orders.py"
+      ],
+      "legacy_query": "OrderStore save_order persistence",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": null,
+      "request": "Change the marker emitted by the store save operation from saved: to stored:.",
+      "scenario": "python-orders",
+      "source_assertion": {
+        "line": 3,
+        "path": "benchmark_case/python-orders/src/orders/storage.py",
+        "quote": "        return f'saved:{order_id}'"
+      },
+      "source_reference_chain": [
+        "benchmark_case/python-orders/tests/test_orders.py",
+        "benchmark_case/python-orders/src/orders/service.py",
+        "benchmark_case/python-orders/src/orders/storage.py"
+      ],
+      "verification_relationship": "direct-and-transitive"
+    },
+    "py-test": {
+      "case_root": "benchmark_case/python-orders",
+      "expected": {
+        "first_edit_target": "benchmark_case/python-orders/tests/test_orders.py",
+        "verification_target": "benchmark_case/python-orders/tests/test_orders.py"
+      },
+      "fixture_paths": [
+        "benchmark_case/python-orders/AGENTS.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-config.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-service.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-test.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md",
+        "benchmark_case/python-orders/pyproject.toml",
+        "benchmark_case/python-orders/src/orders/__init__.py",
+        "benchmark_case/python-orders/src/orders/service.py",
+        "benchmark_case/python-orders/src/orders/storage.py",
+        "benchmark_case/python-orders/src/orders/validation.py",
+        "benchmark_case/python-orders/tests/test_orders.py"
+      ],
+      "legacy_query": "test_submit_order order test",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": null,
+      "request": "Change the sample identifier in the existing order-submission assertion from A1 to B2.",
+      "scenario": "python-orders",
+      "source_assertion": {
+        "line": 5,
+        "path": "benchmark_case/python-orders/tests/test_orders.py",
+        "quote": "    assert OrderService(OrderStore()).submit_order('A1') == 'saved:A1'"
+      },
+      "source_reference_chain": [
+        "benchmark_case/python-orders/tests/test_orders.py"
+      ],
+      "verification_relationship": "selected-test-file"
+    },
+    "py-validation": {
+      "case_root": "benchmark_case/python-orders",
+      "expected": {
+        "first_edit_target": "benchmark_case/python-orders/src/orders/validation.py",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/python-orders/AGENTS.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-config.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-service.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-test.md",
+        "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md",
+        "benchmark_case/python-orders/pyproject.toml",
+        "benchmark_case/python-orders/src/orders/__init__.py",
+        "benchmark_case/python-orders/src/orders/service.py",
+        "benchmark_case/python-orders/src/orders/storage.py",
+        "benchmark_case/python-orders/src/orders/validation.py",
+        "benchmark_case/python-orders/tests/test_orders.py"
+      ],
+      "legacy_query": "validate_order_id validation",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": "The only local test imports service and storage. No fixture test or implementation calls or imports the validation function.",
+      "request": "Change order-id validation to reject surrounding whitespace instead of accepting any trimmed nonempty identifier.",
+      "scenario": "python-orders",
+      "source_assertion": {
+        "line": 2,
+        "path": "benchmark_case/python-orders/src/orders/validation.py",
+        "quote": "    return bool(order_id and order_id.strip())"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "rel-checksum": {
+      "case_root": "benchmark_case/release-contracts",
+      "expected": {
+        "first_edit_target": "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "verification_target": "benchmark_case/release-contracts/tests/test_release_contract.py"
+      },
+      "fixture_paths": [
+        "benchmark_case/release-contracts/AGENTS.md",
+        "benchmark_case/release-contracts/Makefile",
+        "benchmark_case/release-contracts/config/release.toml",
+        "benchmark_case/release-contracts/contracts/release.schema.json",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md",
+        "benchmark_case/release-contracts/scripts/package_release.py",
+        "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "benchmark_case/release-contracts/tests/test_release_contract.py"
+      ],
+      "legacy_query": "verify_checksum expected observed",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": null,
+      "request": "Change checksum comparison to compare case-normalized strings.",
+      "scenario": "release-contracts",
+      "source_assertion": {
+        "line": 2,
+        "path": "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "quote": "    return expected == observed"
+      },
+      "source_reference_chain": [
+        "benchmark_case/release-contracts/tests/test_release_contract.py",
+        "benchmark_case/release-contracts/scripts/verify_checksum.py"
+      ],
+      "verification_relationship": "direct"
+    },
+    "rel-config": {
+      "case_root": "benchmark_case/release-contracts",
+      "expected": {
+        "first_edit_target": "benchmark_case/release-contracts/config/release.toml",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/release-contracts/AGENTS.md",
+        "benchmark_case/release-contracts/Makefile",
+        "benchmark_case/release-contracts/config/release.toml",
+        "benchmark_case/release-contracts/contracts/release.schema.json",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md",
+        "benchmark_case/release-contracts/scripts/package_release.py",
+        "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "benchmark_case/release-contracts/tests/test_release_contract.py"
+      ],
+      "legacy_query": "require_checksum release manifest configuration",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": "The checksum test does not read or reference release.toml or its flag.",
+      "request": "Change the release configuration so require_checksum is false.",
+      "scenario": "release-contracts",
+      "source_assertion": {
+        "line": 2,
+        "path": "benchmark_case/release-contracts/config/release.toml",
+        "quote": "require_checksum=true"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "rel-make": {
+      "case_root": "benchmark_case/release-contracts",
+      "expected": {
+        "first_edit_target": "benchmark_case/release-contracts/Makefile",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/release-contracts/AGENTS.md",
+        "benchmark_case/release-contracts/Makefile",
+        "benchmark_case/release-contracts/config/release.toml",
+        "benchmark_case/release-contracts/contracts/release.schema.json",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md",
+        "benchmark_case/release-contracts/scripts/package_release.py",
+        "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "benchmark_case/release-contracts/tests/test_release_contract.py"
+      ],
+      "legacy_query": "release verify Makefile targets",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": "The checksum test does not invoke or inspect Makefile recipes. A shared checksum helper does not make the test a reference to the Makefile.",
+      "request": "Add the Python -B option to the Makefile verify recipe.",
+      "scenario": "release-contracts",
+      "source_assertion": {
+        "line": 4,
+        "path": "benchmark_case/release-contracts/Makefile",
+        "quote": "\tpython scripts/verify_checksum.py"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "rel-package": {
+      "case_root": "benchmark_case/release-contracts",
+      "expected": {
+        "first_edit_target": "benchmark_case/release-contracts/scripts/package_release.py",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/release-contracts/AGENTS.md",
+        "benchmark_case/release-contracts/Makefile",
+        "benchmark_case/release-contracts/config/release.toml",
+        "benchmark_case/release-contracts/contracts/release.schema.json",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md",
+        "benchmark_case/release-contracts/scripts/package_release.py",
+        "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "benchmark_case/release-contracts/tests/test_release_contract.py"
+      ],
+      "legacy_query": "package_release artifact packaging",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": "The checksum test does not import or call package_release.",
+      "request": "Change the packaging helper to prefix the artifact name it returns with release-.",
+      "scenario": "release-contracts",
+      "source_assertion": {
+        "line": 4,
+        "path": "benchmark_case/release-contracts/scripts/package_release.py",
+        "quote": "    return artifact.name"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "rel-schema": {
+      "case_root": "benchmark_case/release-contracts",
+      "expected": {
+        "first_edit_target": "benchmark_case/release-contracts/contracts/release.schema.json",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/release-contracts/AGENTS.md",
+        "benchmark_case/release-contracts/Makefile",
+        "benchmark_case/release-contracts/config/release.toml",
+        "benchmark_case/release-contracts/contracts/release.schema.json",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md",
+        "benchmark_case/release-contracts/scripts/package_release.py",
+        "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "benchmark_case/release-contracts/tests/test_release_contract.py"
+      ],
+      "legacy_query": "ReleaseManifest artifact sha256 contract schema",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": "The checksum test only imports verify_checksum. No fixture test reads the release schema.",
+      "request": "Add version to the required properties of the release-manifest JSON schema.",
+      "scenario": "release-contracts",
+      "source_assertion": {
+        "line": 1,
+        "path": "benchmark_case/release-contracts/contracts/release.schema.json",
+        "quote": "{\"title\":\"ReleaseManifest\",\"required\":[\"artifact\",\"sha256\"]}"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "rel-test": {
+      "case_root": "benchmark_case/release-contracts",
+      "expected": {
+        "first_edit_target": "benchmark_case/release-contracts/tests/test_release_contract.py",
+        "verification_target": "benchmark_case/release-contracts/tests/test_release_contract.py"
+      },
+      "fixture_paths": [
+        "benchmark_case/release-contracts/AGENTS.md",
+        "benchmark_case/release-contracts/Makefile",
+        "benchmark_case/release-contracts/config/release.toml",
+        "benchmark_case/release-contracts/contracts/release.schema.json",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md",
+        "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md",
+        "benchmark_case/release-contracts/scripts/package_release.py",
+        "benchmark_case/release-contracts/scripts/verify_checksum.py",
+        "benchmark_case/release-contracts/tests/test_release_contract.py"
+      ],
+      "legacy_query": "test_release_checksum_contract checksum contract test",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed."
+      ],
+      "negative_evidence": null,
+      "request": "Add a mismatched-checksum assertion to the existing checksum test function.",
+      "scenario": "release-contracts",
+      "source_assertion": {
+        "line": 4,
+        "path": "benchmark_case/release-contracts/tests/test_release_contract.py",
+        "quote": "    assert verify_checksum('a', 'a')"
+      },
+      "source_reference_chain": [
+        "benchmark_case/release-contracts/tests/test_release_contract.py"
+      ],
+      "verification_relationship": "selected-test-file"
+    },
+    "ts-api": {
+      "case_root": "benchmark_case/typescript-dashboard",
+      "expected": {
+        "first_edit_target": "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "verification_target": "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx"
+      },
+      "fixture_paths": [
+        "benchmark_case/typescript-dashboard/AGENTS.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md",
+        "benchmark_case/typescript-dashboard/package.json",
+        "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/vite.config.ts"
+      ],
+      "legacy_query": "loadMetrics API adapter",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed.",
+        "The TypeScript helper contains no test-framework registration or assertion; selecting it does not establish an adequate test."
+      ],
+      "negative_evidence": null,
+      "request": "Change the numeric values returned by the metrics API adapter to include a fourth value.",
+      "scenario": "typescript-dashboard",
+      "source_assertion": {
+        "line": 1,
+        "path": "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "quote": "export async function loadMetrics(): Promise<number[]> { return [1, 2, 3]; }"
+      },
+      "source_reference_chain": [
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "benchmark_case/typescript-dashboard/src/api/metrics.ts"
+      ],
+      "verification_relationship": "transitive-call-only"
+    },
+    "ts-package": {
+      "case_root": "benchmark_case/typescript-dashboard",
+      "expected": {
+        "first_edit_target": "benchmark_case/typescript-dashboard/package.json",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/typescript-dashboard/AGENTS.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md",
+        "benchmark_case/typescript-dashboard/package.json",
+        "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/vite.config.ts"
+      ],
+      "legacy_query": "fresh-dashboard vitest package scripts",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed.",
+        "The TypeScript helper contains no test-framework registration or assertion; selecting it does not establish an adequate test."
+      ],
+      "negative_evidence": "The test helper does not read or reference package.json. A test script declaration is not a test of the declaration.",
+      "request": "Change the package test script from vitest run to vitest --run.",
+      "scenario": "typescript-dashboard",
+      "source_assertion": {
+        "line": 1,
+        "path": "benchmark_case/typescript-dashboard/package.json",
+        "quote": "{\"name\":\"fresh-dashboard\",\"scripts\":{\"test\":\"vitest run\"}}"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "ts-panel": {
+      "case_root": "benchmark_case/typescript-dashboard",
+      "expected": {
+        "first_edit_target": "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "verification_target": "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx"
+      },
+      "fixture_paths": [
+        "benchmark_case/typescript-dashboard/AGENTS.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md",
+        "benchmark_case/typescript-dashboard/package.json",
+        "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/vite.config.ts"
+      ],
+      "legacy_query": "MetricsPanel component loadMetrics",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed.",
+        "The TypeScript helper contains no test-framework registration or assertion; selecting it does not establish an adequate test."
+      ],
+      "negative_evidence": null,
+      "request": "Change the separator used when the panel joins the loaded metric values from a comma to a semicolon.",
+      "scenario": "typescript-dashboard",
+      "source_assertion": {
+        "line": 2,
+        "path": "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "quote": "export async function MetricsPanel() { const values = await loadMetrics(); return values.join(','); }"
+      },
+      "source_reference_chain": [
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx"
+      ],
+      "verification_relationship": "direct-call-only"
+    },
+    "ts-selection": {
+      "case_root": "benchmark_case/typescript-dashboard",
+      "expected": {
+        "first_edit_target": "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/typescript-dashboard/AGENTS.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md",
+        "benchmark_case/typescript-dashboard/package.json",
+        "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/vite.config.ts"
+      ],
+      "legacy_query": "normalizeSelection state selection",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed.",
+        "The TypeScript helper contains no test-framework registration or assertion; selecting it does not establish an adequate test."
+      ],
+      "negative_evidence": "The test helper reaches the component and API adapter. Neither imports or calls normalizeSelection.",
+      "request": "Change selection normalization to use uppercase instead of lowercase.",
+      "scenario": "typescript-dashboard",
+      "source_assertion": {
+        "line": 1,
+        "path": "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "quote": "export function normalizeSelection(value: string): string { return value.trim().toLowerCase(); }"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    },
+    "ts-test": {
+      "case_root": "benchmark_case/typescript-dashboard",
+      "expected": {
+        "first_edit_target": "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "verification_target": "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx"
+      },
+      "fixture_paths": [
+        "benchmark_case/typescript-dashboard/AGENTS.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md",
+        "benchmark_case/typescript-dashboard/package.json",
+        "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/vite.config.ts"
+      ],
+      "legacy_query": "testMetricsPanel MetricsPanel test",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed.",
+        "The TypeScript helper contains no test-framework registration or assertion; selecting it does not establish an adequate test."
+      ],
+      "negative_evidence": null,
+      "request": "Change the exported test helper so it prefixes the panel result that it returns.",
+      "scenario": "typescript-dashboard",
+      "source_assertion": {
+        "line": 2,
+        "path": "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "quote": "export async function testMetricsPanel() { return MetricsPanel(); }"
+      },
+      "source_reference_chain": [
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx"
+      ],
+      "verification_relationship": "selected-test-file-without-assertion"
+    },
+    "ts-vite": {
+      "case_root": "benchmark_case/typescript-dashboard",
+      "expected": {
+        "first_edit_target": "benchmark_case/typescript-dashboard/vite.config.ts",
+        "verification_target": null
+      },
+      "fixture_paths": [
+        "benchmark_case/typescript-dashboard/AGENTS.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md",
+        "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md",
+        "benchmark_case/typescript-dashboard/package.json",
+        "benchmark_case/typescript-dashboard/src/api/metrics.ts",
+        "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx",
+        "benchmark_case/typescript-dashboard/src/state/selection.ts",
+        "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx",
+        "benchmark_case/typescript-dashboard/vite.config.ts"
+      ],
+      "legacy_query": "jsdom vite test environment",
+      "limitations": [
+        "Proposed file localization only; no edit or behavior is executed.",
+        "The TypeScript helper contains no test-framework registration or assertion; selecting it does not establish an adequate test."
+      ],
+      "negative_evidence": "The test helper does not read or reference vite.config.ts. Test-runner environment configuration is outside this source-reference oracle.",
+      "request": "Change the configured test environment from jsdom to node.",
+      "scenario": "typescript-dashboard",
+      "source_assertion": {
+        "line": 1,
+        "path": "benchmark_case/typescript-dashboard/vite.config.ts",
+        "quote": "export default { test: { environment: 'jsdom' } };"
+      },
+      "source_reference_chain": [],
+      "verification_relationship": "none-in-frozen-case"
+    }
+  },
+  "fixtures": {
+    "benchmark_case/python-orders/AGENTS.md": {
+      "artifact": "fixtures/python-orders/AGENTS.md.txt",
+      "scenario": "python-orders",
+      "sha256": "f0ec288972501c2b8efdb3beb21e1226282e5879c99c680d615d750ac042282a"
+    },
+    "benchmark_case/python-orders/docs/historical-search-notes/py-authority.md": {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-authority.md.txt",
+      "scenario": "python-orders",
+      "sha256": "ef651e24770547732bf00924efaf918e712cddc61e4a55f8f1b058be76ebc7b5"
+    },
+    "benchmark_case/python-orders/docs/historical-search-notes/py-config.md": {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-config.md.txt",
+      "scenario": "python-orders",
+      "sha256": "ba0f479d608028a521a140ba4a2316d892c94c870d266298ec61eeeeddc700d1"
+    },
+    "benchmark_case/python-orders/docs/historical-search-notes/py-service.md": {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-service.md.txt",
+      "scenario": "python-orders",
+      "sha256": "7818c7196712b3d7cd3c9d80060d2be91bbc21323b64babc5780235fd6b09d1f"
+    },
+    "benchmark_case/python-orders/docs/historical-search-notes/py-storage.md": {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-storage.md.txt",
+      "scenario": "python-orders",
+      "sha256": "f6ecf5e69f752d98e3438f28c45b50119cd997852d8916e4d82a57db117fe807"
+    },
+    "benchmark_case/python-orders/docs/historical-search-notes/py-test.md": {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-test.md.txt",
+      "scenario": "python-orders",
+      "sha256": "a4e51a90da5aa4a4ade1bffdb8c1d54d1b3411eef56cec9adf1ce4303ef77cf5"
+    },
+    "benchmark_case/python-orders/docs/historical-search-notes/py-validation.md": {
+      "artifact": "fixtures/python-orders/docs/historical-search-notes/py-validation.md.txt",
+      "scenario": "python-orders",
+      "sha256": "fbd56713c17941aaeedbe49556a5bccda070ed04de41483ebeb5724c1b0d2801"
+    },
+    "benchmark_case/python-orders/pyproject.toml": {
+      "artifact": "fixtures/python-orders/pyproject.toml.txt",
+      "scenario": "python-orders",
+      "sha256": "69f2ebfa96aee6a4ac98c9fa047ad9eb6d9323356dff8ee0e72ef56f451d45cc"
+    },
+    "benchmark_case/python-orders/src/orders/__init__.py": {
+      "artifact": "fixtures/python-orders/src/orders/__init__.py.txt",
+      "scenario": "python-orders",
+      "sha256": "ad4387e75290179b2f62d6838befc2ba9b32b2a2830b2c117aae0fec3afadcac"
+    },
+    "benchmark_case/python-orders/src/orders/service.py": {
+      "artifact": "fixtures/python-orders/src/orders/service.py.txt",
+      "scenario": "python-orders",
+      "sha256": "2222771fad4fce87b610b8421e1a1e82594b531e25cc4f2e831b71948e50e311"
+    },
+    "benchmark_case/python-orders/src/orders/storage.py": {
+      "artifact": "fixtures/python-orders/src/orders/storage.py.txt",
+      "scenario": "python-orders",
+      "sha256": "06f7595ce4819ab37c0aee786ad386925a0b593aa49002f044a9126d8d434d04"
+    },
+    "benchmark_case/python-orders/src/orders/validation.py": {
+      "artifact": "fixtures/python-orders/src/orders/validation.py.txt",
+      "scenario": "python-orders",
+      "sha256": "000a45c7014b6eddf56be1845852c85812940c5abd6020a7665160cce39ab62d"
+    },
+    "benchmark_case/python-orders/tests/test_orders.py": {
+      "artifact": "fixtures/python-orders/tests/test_orders.py.txt",
+      "scenario": "python-orders",
+      "sha256": "94fa142eac6d1f7727b383de9fc4f6168bce8f39de5607b7760fc634c01fa57f"
+    },
+    "benchmark_case/release-contracts/AGENTS.md": {
+      "artifact": "fixtures/release-contracts/AGENTS.md.txt",
+      "scenario": "release-contracts",
+      "sha256": "3957bd9033aa1f140482a498352e7ba3e8d40cdbeb7e14997ef78cb4e3642d34"
+    },
+    "benchmark_case/release-contracts/Makefile": {
+      "artifact": "fixtures/release-contracts/Makefile.txt",
+      "scenario": "release-contracts",
+      "sha256": "b04b13d38d02efc19e118ace7b521ab424aa027bb588806580a86e6e78c071c3"
+    },
+    "benchmark_case/release-contracts/config/release.toml": {
+      "artifact": "fixtures/release-contracts/config/release.toml.txt",
+      "scenario": "release-contracts",
+      "sha256": "eeb20f6365890cb971c408fc9a92e5869b34cfcd88d4134ce727a1a6ccb5ba9c"
+    },
+    "benchmark_case/release-contracts/contracts/release.schema.json": {
+      "artifact": "fixtures/release-contracts/contracts/release.schema.json.txt",
+      "scenario": "release-contracts",
+      "sha256": "37d46ec0f2059bce61fd5917df1e4ab86f8ed76ef5dfacd8a514496926f80b27"
+    },
+    "benchmark_case/release-contracts/docs/historical-search-notes/rel-checksum.md": {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-checksum.md.txt",
+      "scenario": "release-contracts",
+      "sha256": "f56dd1f6434688636df0d46cf701cd9de68d53e62e79335a91387a64808bd6b2"
+    },
+    "benchmark_case/release-contracts/docs/historical-search-notes/rel-config.md": {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-config.md.txt",
+      "scenario": "release-contracts",
+      "sha256": "94b7ae2326bb7bfca0de6b43aeedcbf09d41bb37ee7bac4b447d0f5e50345a91"
+    },
+    "benchmark_case/release-contracts/docs/historical-search-notes/rel-make.md": {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-make.md.txt",
+      "scenario": "release-contracts",
+      "sha256": "163f8a1d02a0b2ee1e57c98675869095fb5f3501d175c9fc38babe2ff9ee33b4"
+    },
+    "benchmark_case/release-contracts/docs/historical-search-notes/rel-package.md": {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-package.md.txt",
+      "scenario": "release-contracts",
+      "sha256": "a6f32c211d86d717b21532446babaa21b84bd1dc51c8fda1e77da2fbf4df91b1"
+    },
+    "benchmark_case/release-contracts/docs/historical-search-notes/rel-schema.md": {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-schema.md.txt",
+      "scenario": "release-contracts",
+      "sha256": "601a6c52d1e4061b1570edb7441992926472cca3cab087efaf60cef0c7616383"
+    },
+    "benchmark_case/release-contracts/docs/historical-search-notes/rel-test.md": {
+      "artifact": "fixtures/release-contracts/docs/historical-search-notes/rel-test.md.txt",
+      "scenario": "release-contracts",
+      "sha256": "3a9e5f6b0e398fc2397bbc09693fd4244f4a6818557a05bbbb73bb299b1cd95f"
+    },
+    "benchmark_case/release-contracts/scripts/package_release.py": {
+      "artifact": "fixtures/release-contracts/scripts/package_release.py.txt",
+      "scenario": "release-contracts",
+      "sha256": "5d0cac60de6220ba72c6975e726d8e06d988c07d9b3c031fa5376c150926dbc4"
+    },
+    "benchmark_case/release-contracts/scripts/verify_checksum.py": {
+      "artifact": "fixtures/release-contracts/scripts/verify_checksum.py.txt",
+      "scenario": "release-contracts",
+      "sha256": "cbc845ae6d542b53f6b8782e02668dd7e1ded264e7efc45800bc04f34cc56de7"
+    },
+    "benchmark_case/release-contracts/tests/test_release_contract.py": {
+      "artifact": "fixtures/release-contracts/tests/test_release_contract.py.txt",
+      "scenario": "release-contracts",
+      "sha256": "d841e719714518e69915f1b1453c5d394f298349d5bca2563bb92fc49ddac01d"
+    },
+    "benchmark_case/typescript-dashboard/AGENTS.md": {
+      "artifact": "fixtures/typescript-dashboard/AGENTS.md.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "a8735ba03f5352bc785b77dc3dbd00c0262d074e01d6f4812d8fae5892edd9e0"
+    },
+    "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-api.md": {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-api.md.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "8d4fb0fa75d60443e32d2fac64c3757289cb01284cea5fdd4ebe2bd602bbd22a"
+    },
+    "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-package.md": {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-package.md.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "15ca59e43908065a0fb83b4ee10becb9915a190e94777a42f9e64456b4caa381"
+    },
+    "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-panel.md": {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-panel.md.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "067113d2aad3bdf3378a760f2ce21022aa6693507cb6a0b2c5657bedb59ae23b"
+    },
+    "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-selection.md": {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-selection.md.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "d5d7d06b3e45c54e54f1b2ac0b8d80dbe443292cd9faa77ed9fdb20d4b2108ac"
+    },
+    "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-test.md": {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-test.md.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "b64f5c26bac960106d9c6cb744eeac91c4050c8a664bfcbbe9ae106f3e0669e4"
+    },
+    "benchmark_case/typescript-dashboard/docs/historical-search-notes/ts-vite.md": {
+      "artifact": "fixtures/typescript-dashboard/docs/historical-search-notes/ts-vite.md.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "620c21f8363443aefa71f7788f2382cfad2515dcd91c69f091f59586424d6116"
+    },
+    "benchmark_case/typescript-dashboard/package.json": {
+      "artifact": "fixtures/typescript-dashboard/package.json.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "cbc61233e838c5046ca289ddd59dba56e21117803d85f97da673d93962d21fdd"
+    },
+    "benchmark_case/typescript-dashboard/src/api/metrics.ts": {
+      "artifact": "fixtures/typescript-dashboard/src/api/metrics.ts.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "4a1203027272ac233c86911664c28ac791683a0cb3c101c2c7c32bd83bbdfea5"
+    },
+    "benchmark_case/typescript-dashboard/src/components/MetricsPanel.tsx": {
+      "artifact": "fixtures/typescript-dashboard/src/components/MetricsPanel.tsx.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "b58e40b9c99dac83591c8af33b29453d905e2f619adef5dee6fc714eee2ec068"
+    },
+    "benchmark_case/typescript-dashboard/src/state/selection.ts": {
+      "artifact": "fixtures/typescript-dashboard/src/state/selection.ts.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "c948279a9471b9d1d79f41c4d6fcf46aa5324f3b10f1c98f2d155b88ecb3aa34"
+    },
+    "benchmark_case/typescript-dashboard/tests/MetricsPanel.test.tsx": {
+      "artifact": "fixtures/typescript-dashboard/tests/MetricsPanel.test.tsx.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "6e527bdd23500c2fa51ad34f081aa0a6f1d6998b724e8a0d459a40ec4e8eb75a"
+    },
+    "benchmark_case/typescript-dashboard/vite.config.ts": {
+      "artifact": "fixtures/typescript-dashboard/vite.config.ts.txt",
+      "scenario": "typescript-dashboard",
+      "sha256": "5ebbecdc7bc87cac83da5c5c370bcb947190e49e7e68ec4983436766a700a4d7"
+    }
+  },
+  "schema": "evalshot-edit-verifier-cases.v1"
+}

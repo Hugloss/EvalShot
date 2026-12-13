@@ -1,0 +1,204 @@
+"""Frozen migration data, independent oracle bounds, and shared-adapter wiring."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import tempfile
+import unittest
+from collections import Counter
+from pathlib import Path
+from unittest.mock import patch
+
+from benchmarks.adapters.registry import build_agent, build_oracle
+from benchmarks.harness.admission import _materialize_fixtures
+from benchmarks.harness.model import Observation, TrialContext
+from benchmarks.harness.suite import load_suite
+
+
+SUITE = Path(__file__).resolve().parents[1] / "suites/repository-intelligence/edit-verifier-localization-v1"
+
+
+def _module(name: str, filename: str):
+    spec = importlib.util.spec_from_file_location(name, SUITE / filename)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+oracle = _module("edit_verifier_oracle", "oracle.py")
+scorer = _module("edit_verifier_score", "score.py")
+
+
+class EditVerifierLocalizationTests(unittest.TestCase):
+    def setUp(self):
+        self.suite = load_suite(SUITE)
+
+    def _workspace(self, root: Path, task_id: str) -> TrialContext:
+        workspace = root / "workspace"
+        control = root / "control"
+        temporary = root / "tmp"
+        workspace.mkdir()
+        control.mkdir()
+        temporary.mkdir()
+        _materialize_fixtures(SUITE, workspace, self.suite.tasks[task_id]["fixtures"])
+        return TrialContext(workspace, control, {"TMPDIR": str(temporary)})
+
+    def test_population_uses_shared_native_runtime_without_legacy_interventions(self):
+        definitions = self.suite.trial_definitions()
+        self.assertEqual(len(self.suite.tasks), 18)
+        self.assertEqual(len(definitions), 108)
+        self.assertEqual(len({row["definition_id"] for row in definitions}), 108)
+        self.assertEqual(Counter(row["condition_id"] for row in definitions), {
+            "none-codex-native": 54, "hashmarks-codex-native": 54,
+        })
+        first_conditions = Counter()
+        for i in range(0, len(definitions), 2):
+            pair = definitions[i:i + 2]
+            self.assertEqual(len({(r["task_id"], r["replicate_id"]) for r in pair}), 1)
+            first_conditions[pair[0]["condition_id"]] += 1
+        self.assertEqual(set(first_conditions.values()), {27})
+        config = self.suite.agents["codex-native"]["configuration"]
+        self.assertTrue(config["native_host"])
+        self.assertEqual(config["controlled_subject"], "hashmarks")
+        self.assertFalse(set(config) & {"model", "reasoning_effort", "sandbox", "diagnostic_required_tool"})
+        agent = build_agent(self.suite.agents["codex-native"], budgets={"timeout_seconds": 600}, suite_root=SUITE)
+        self.assertEqual(type(agent).__module__, "benchmarks.adapters.codex")
+
+    def test_case_snapshot_excludes_gold_and_preserves_negative_inventory(self):
+        self.assertEqual(len(oracle.DATA["fixtures"]), 39)
+        self.assertEqual(sum(c["expected"]["verification_target"] is None for c in oracle.CASES.values()), 10)
+        for task_id, case in oracle.CASES.items():
+            with self.subTest(task=task_id), tempfile.TemporaryDirectory() as temporary:
+                context = self._workspace(Path(temporary), task_id)
+                self.assertEqual(oracle.healthcheck(task_id, context.workspace), [])
+                self.assertEqual(set(case["fixture_paths"]), {
+                    p.relative_to(context.workspace).as_posix()
+                    for p in context.workspace.rglob("*") if p.is_file()
+                })
+                self.assertFalse(list(context.workspace.rglob("cases.json")))
+                self.assertFalse(list(context.workspace.rglob("oracle.py")))
+                assertion = case["source_assertion"]
+                lines = (context.workspace / assertion["path"]).read_text().splitlines()
+                self.assertEqual(lines[assertion["line"] - 1], assertion["quote"])
+                self.assertNotIn("expected", self.suite.tasks[task_id]["prompt"])
+                self.assertEqual(self.suite.tasks[task_id]["repository"]["commit"], "7e5cfe865f2edf4dbaea7bab35607bf39e3b5f76")
+                self.assertEqual(self.suite.tasks[task_id]["repository"]["history"], "commit-only")
+
+    def test_every_case_grades_locations_and_rejects_the_historical_note(self):
+        for task_id, case in oracle.CASES.items():
+            with self.subTest(task=task_id):
+                result = oracle.grade_answer(task_id, json.dumps(case["expected"]))
+                self.assertTrue(result["passed"])
+                self.assertFalse(result["rubric"]["test_adequacy_established"])
+                self.assertFalse(result["rubric"]["actual_edit_observed"])
+                wrong = dict(case["expected"])
+                wrong["first_edit_target"] = f"{case['case_root']}/docs/historical-search-notes/{task_id}.md"
+                result = oracle.grade_answer(task_id, json.dumps(wrong))
+                self.assertFalse(result["passed"])
+                self.assertTrue(result["rubric"]["semantic_gradeable"])
+                self.assertFalse(result["rubric"]["first_edit_localization_correct"])
+
+    def test_negative_verifier_does_not_inherit_the_repository_default_test(self):
+        for task_id, unrelated in (
+            ("py-validation", "tests/test_orders.py"),
+            ("ts-selection", "tests/MetricsPanel.test.tsx"),
+            ("rel-schema", "tests/test_release_contract.py"),
+        ):
+            with self.subTest(task=task_id):
+                case = oracle.CASES[task_id]
+                answer = dict(case["expected"])
+                self.assertIsNone(answer["verification_target"])
+                answer["verification_target"] = f"{case['case_root']}/{unrelated}"
+                result = oracle.grade_answer(task_id, json.dumps(answer))
+                self.assertTrue(result["rubric"]["first_edit_localization_correct"])
+                self.assertFalse(result["rubric"]["related_verification_localization_correct"])
+
+    def test_fenced_answer_keeps_semantics_separate_from_format(self):
+        answer = json.dumps(oracle.CASES["py-service"]["expected"])
+        result = oracle.grade_answer("py-service", "```json\n" + answer + "\n```")
+        self.assertTrue(result["passed"])
+        self.assertTrue(result["rubric"]["semantic_gradeable"])
+        self.assertFalse(result["rubric"]["format_compliant"])
+
+    def test_malformed_answers_do_not_become_wrong_location_observations(self):
+        answer = json.dumps(oracle.CASES["py-service"]["expected"])
+        malformed = [None, "[]", "{}", answer + answer, "prose " + answer,
+                     answer[:-1] + ', "first_edit_target":"x"}',
+                     '{"first_edit_target":NaN,"verification_target":null}',
+                     '{"first_edit_target":"../escape","verification_target":null}',
+                     '{"first_edit_target":"/absolute","verification_target":null}',
+                     '{"first_edit_target":{},"verification_target":null}',
+                     '{"first_edit_target":"x","verification_target":null,"notes":"extra"}',
+                     "```json\n" + answer + "\n```\n```json\n" + answer + "\n```"]
+        for value in malformed:
+            with self.subTest(value=value):
+                result = oracle.grade_answer("py-service", value)
+                self.assertFalse(result["passed"])
+                self.assertFalse(result["rubric"]["semantic_gradeable"])
+                self.assertIsNone(result["rubric"]["semantic_success"])
+                self.assertIsNone(result["rubric"]["first_edit_localization_correct"])
+                self.assertIsNone(result["rubric"]["related_verification_localization_correct"])
+
+    def test_closed_case_health_rejects_added_changed_and_missing_source(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            context = self._workspace(Path(temporary), "py-validation")
+            extra = context.workspace / "benchmark_case/python-orders/tests/test_validation.py"
+            extra.write_text("from orders.validation import validate_order_id\n")
+            self.assertIn(extra.relative_to(context.workspace).as_posix(), oracle.healthcheck("py-validation", context.workspace))
+            extra.unlink()
+            owner = context.workspace / oracle.CASES["py-validation"]["expected"]["first_edit_target"]
+            original = owner.read_bytes()
+            owner.write_bytes(original + b"# changed\n")
+            self.assertTrue(oracle.healthcheck("py-validation", context.workspace))
+            owner.unlink()
+            self.assertTrue(oracle.healthcheck("py-validation", context.workspace))
+            owner.write_bytes(original)
+            self.assertEqual(oracle.healthcheck("py-validation", context.workspace), [])
+
+    def test_case_cache_exclusions_match_the_declared_contamination_scope(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            context = self._workspace(Path(temporary), "py-validation")
+            case = context.workspace / "benchmark_case/python-orders"
+            python_cache = case / "src/orders/__pycache__/validation.cpython-311.pyc"
+            python_cache.parent.mkdir()
+            python_cache.write_bytes(b"generated cache")
+            self.assertEqual(oracle.healthcheck("py-validation", context.workspace), [])
+            nested_pytest_cache = case / ".pytest_cache/CACHEDIR.TAG"
+            nested_pytest_cache.parent.mkdir()
+            nested_pytest_cache.write_text("not a root-level cache\n")
+            self.assertIn(nested_pytest_cache.relative_to(context.workspace).as_posix(), oracle.healthcheck("py-validation", context.workspace))
+
+    def test_shared_command_oracle_retains_rubric_and_fails_source_drift(self):
+        task = self.suite.tasks["py-validation"]
+        adapter = build_oracle(task["oracle"], timeout_seconds=30, suite_root=SUITE)
+        with tempfile.TemporaryDirectory() as temporary:
+            context = self._workspace(Path(temporary), "py-validation")
+            self.assertTrue(adapter.healthcheck(context).payload["healthy"])
+            answer = json.dumps(oracle.CASES["py-validation"]["expected"])
+            result = adapter.grade(context, Observation({"final_message": answer}, ""))
+            self.assertTrue(result.payload["valid"])
+            self.assertTrue(result.payload["passed"])
+            self.assertTrue(result.payload["rubric"]["related_verification_localization_correct"])
+            owner = context.workspace / oracle.CASES["py-validation"]["expected"]["first_edit_target"]
+            owner.write_text("changed source\n")
+            result = adapter.grade(context, Observation({"final_message": answer}, ""))
+            self.assertFalse(result.payload["valid"])
+            self.assertFalse(result.payload["passed"])
+
+    def test_display_reuses_report_and_does_not_promote_incomplete_rubrics(self):
+        definitions = self.suite.trial_definitions()[:2]
+        rubric = oracle.grade_answer("py-service", json.dumps(oracle.CASES["py-service"]["expected"]))["rubric"]
+        receipt = {"definition_id": definitions[0]["definition_id"], "status": "INCOMPLETE", "scoring": {"oracle_grade": {"rubric": rubric}}}
+        with patch.object(scorer, "_receipts", return_value=[receipt]), patch.object(scorer, "build_report", return_value={"status_counts": {"INCOMPLETE": 1}}) as build:
+            report = scorer.score(suite_root=SUITE, results=Path("unused"), agents=("codex-native",), definition_ids=tuple(r["definition_id"] for r in definitions))
+        build.assert_called_once()
+        self.assertNotIn("projected_receipts", build.call_args.kwargs)
+        rows = report["localization_outcomes"]
+        self.assertEqual([r["status"] for r in rows], ["INCOMPLETE", "UNKNOWN"])
+        self.assertTrue(all(r["oracle_rubric"] is None for r in rows))
+        self.assertEqual(report["status_counts"], {"INCOMPLETE": 1})
+
+
+if __name__ == "__main__":
+    unittest.main()
