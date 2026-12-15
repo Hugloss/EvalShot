@@ -111,6 +111,31 @@ def oracle_reviews_declared(suite: SuiteDefinition) -> bool:
     return "oracle_reviews" in suite.experiment or path.is_file()
 
 
+def validate_task_reviews(
+    reviews: object, *, task_digest: str, task_id: str,
+) -> set[str]:
+    """Check individual decisions and return distinct reviewer identities."""
+    if not isinstance(reviews, list):
+        raise OracleReviewError(f"oracle reviews malformed for {task_id}")
+    reviewers = set()
+    for review in reviews:
+        if (
+            not isinstance(review, dict)
+            or not isinstance(review.get("reviewer"), str)
+            or not review["reviewer"].strip()
+            or review.get("task_digest") != task_digest
+            or not isinstance(review.get("decision"), str)
+            or review["decision"] not in {"unique", "ambiguous", "invalid"}
+            or not isinstance(review.get("reason"), str)
+            or not review["reason"].strip()
+        ):
+            raise OracleReviewError(f"invalid review record for {task_id}")
+        if review["reviewer"] in reviewers:
+            raise OracleReviewError(f"duplicate reviewer for {task_id}")
+        reviewers.add(review["reviewer"])
+    return reviewers
+
+
 def validate_oracle_reviews(
     suite: SuiteDefinition,
     *,
@@ -181,24 +206,7 @@ def validate_oracle_reviews(
             _validate_finding_quality_record(row["finding_quality"], task_id)
 
         reviews = row.get("reviews")
-        if not isinstance(reviews, list):
-            raise OracleReviewError(f"oracle reviews malformed for {task_id}")
-        reviewers = set()
-        for review in reviews:
-            if (
-                not isinstance(review, dict)
-                or not isinstance(review.get("reviewer"), str)
-                or not review["reviewer"].strip()
-                or review.get("task_digest") != task_digest
-                or not isinstance(review.get("decision"), str)
-                or review["decision"] not in {"unique", "ambiguous", "invalid"}
-                or not isinstance(review.get("reason"), str)
-                or not review["reason"].strip()
-            ):
-                raise OracleReviewError(f"invalid review record for {task_id}")
-            if review["reviewer"] in reviewers:
-                raise OracleReviewError(f"duplicate reviewer for {task_id}")
-            reviewers.add(review["reviewer"])
+        reviewers = validate_task_reviews(reviews, task_digest=task_digest, task_id=task_id)
         if reviewers:
             first_reviewed += 1
         if minimum_reviews == 2:
