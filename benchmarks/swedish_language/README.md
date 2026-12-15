@@ -140,3 +140,18 @@ A **whole-LLM comparison** is different from a
 model/training setup to be controlled while tokenizer changes.
 LING001 remains byte-for-byte unchanged; SWLANGDEV001 has its
 own source identity, 40-case denominator and review status.
+
+## Both Swedish suites in one model-neutral comparison matrix
+
+[SWLANGMATRIX001](MATRIX.md) regrades the complete raw model
+predictions from both this 40-case broad Swedish development
+source and original 24-case LING001 (64 total public
+development cases). It reports the same 2–12 models across
+**eight separate linguistic dimensions**, each with its own
+eight-case denominator and errors. It **does not** generate
+a pooled 64-case accuracy, a winner, or a statistical
+proficiency claim from public author-provisional gold.
+
+Use `python3 -m benchmarks.swedish_language.matrix`
+with two separately generated source-pinned operator manifests;
+no real model is run by this aggregation.
