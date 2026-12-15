@@ -87,13 +87,102 @@ class SwedishHTTPSTests(unittest.TestCase):
         self.assertEqual(endpoint_sha, sha256(ENDPOINT.encode()).hexdigest())
         self.assertEqual(expected.trial_id, result.trial_id)
         [(sent, seconds)] = self.fake.calls
-        self.assertEqual((sent.full_url, sent.data, seconds), (ENDPOINT, request, timeout))
+        self.assertEqual((sent.full_url, sent.data), (ENDPOINT, request))
+        self.assertGreater(seconds, 0)
+        self.assertLessEqual(seconds, timeout)
         self.assertEqual(sent.get_header("Authorization"), "Bearer " + CANARY)
         self.assertEqual(self.observed, [(expected, request, 200, self.fake.result.body)])
         self.assertEqual(self.compare()["by_track"]["syntax"]["by_model"][0]["matched_presentations"], 1)
         with self.assertRaises(ValueError):
             host.exchange(expected, request, timeout)
         self.assertEqual((len(self.calls), len(self.fake.calls)), (1, 1))
+        self.assert_private()
+
+    def test_expired_preflight_never_reserves_or_dispatches(self):
+        row = self.rows[0]
+        timeout = self.suite.tasks[row["task_id"]]["budgets"]["timeout_seconds"]
+        with patch.object(provider, "monotonic", side_effect=[0, timeout]):
+            self.assertEqual(self.execute(row, self.host()).status, "INCOMPLETE")
+        self.assertFalse(self.calls)
+        self.transport.assert_not_called()
+        self.assertEqual(self.compare()["accounting"]["agent_timeouts"], 1)
+
+    def test_expired_reservation_consumed_without_transport_or_retry(self):
+        clock = Mock(return_value=4.0)
+
+        def delayed(*args):
+            reserved = self.reserve(*args)
+            clock.return_value += args[-1] + 1
+            return reserved
+
+        host = self.host(reserve=delayed)
+        with patch.object(provider, "monotonic", clock):
+            self.assertEqual(self.execute(self.rows[0], host).status, "INCOMPLETE")
+            self.assertTrue(self.execute(self.rows[0], host).reused)
+        self.assertEqual((len(self.calls), len(self.reserved)), (1, 1))
+        self.transport.assert_not_called()
+        self.assertFalse(self.observed)
+        self.assertEqual(self.compare()["accounting"]["agent_timeouts"], 1)
+        self.assert_private()
+
+    def test_setup_and_reservation_share_one_deadline(self):
+        clock = Mock(return_value=10.0)
+
+        def delayed(*args):
+            clock.return_value += 2.5
+            return self.reserve(*args)
+
+        def setup(*_):
+            clock.return_value += 0.75
+            return self.fake
+
+        self.transport.side_effect = setup
+        row = self.rows[0]
+        self.fake.result = self.response(row)
+        timeout = self.suite.tasks[row["task_id"]]["budgets"]["timeout_seconds"]
+        with patch.object(provider, "monotonic", clock):
+            self.assertEqual(self.execute(row, self.host(reserve=delayed)).status, "PASS")
+        self.assertEqual(self.calls[0][3], timeout)
+        self.assertEqual(self.fake.calls[0][1], timeout - 3.25)
+
+    def test_expiry_during_transport_setup_never_opens_socket(self):
+        clock = Mock(return_value=10.0)
+
+        def setup(*_):
+            clock.return_value += self.calls[0][3]
+            return self.fake
+
+        self.transport.side_effect = setup
+        with patch.object(provider, "monotonic", clock):
+            self.assertEqual(self.execute(self.rows[0], self.host()).status, "INCOMPLETE")
+        self.assertEqual(len(self.reserved), 1)
+        self.assertFalse(self.fake.calls)
+        self.assertFalse(self.observed)
+        self.assertEqual(self.compare()["accounting"]["agent_timeouts"], 1)
+
+    def test_claim_that_changes_during_reservation_prevents_transport(self):
+        from benchmarks.harness import campaign_authority as authority
+
+        read = authority.read_launch_lineage
+
+        def changed_claim(*args, **kwargs):
+            claims, history = read(*args, **kwargs)
+            if self.reserved:
+                claims = {key: {**claim, "trial_id": "a" * 64} for key, claim in claims.items()}
+            return claims, history
+
+        host = self.host()
+
+        def exchange_with_drift(*args):
+            with patch.object(authority, "read_launch_lineage", side_effect=changed_claim):
+                return host.exchange(*args)
+
+        result = self.execute(self.rows[0], replace(host, exchange=exchange_with_drift))
+        self.assertEqual(result.status, "INCOMPLETE")
+        self.assertEqual(len(self.reserved), 1)
+        self.transport.assert_not_called()
+        self.assertFalse(self.observed)
+        self.assertEqual(self.compare()["accounting"]["agent_timeouts"], 0)
         self.assert_private()
 
     def test_absent_or_nonboolean_reservation_prevents_transport(self):
