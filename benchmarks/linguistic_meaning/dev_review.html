@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Svensk språkgranskning · EvalShot</title>
+<style>
+:root {
+  --ink:#222e28; --pine:#1d503f; --muted:#55635b; --line:#d3d8ce;
+  --paper:#fffefa; --sage:#eaf1e9; --rust:#8a3c22;
+  --book:"Iowan Old Style",Georgia,serif;
+  font:100%/1.5 system-ui,sans-serif; color:var(--ink); background:#f7f6f0;
+}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body, h1, h2, p, fieldset, legend {margin:0; padding:0}
+button, textarea, select {font:inherit; color:inherit}
+button, select, summary, label:has(input) {cursor:pointer}
+button, select, textarea, .option {
+  border:1px solid #abb8ac; border-radius:.4rem; background:var(--paper);
+  min-height:2.8rem; padding:.59rem .9rem;
+}
+button {display:inline-flex; align-items:center; justify-content:center; gap:.45rem; color:var(--pine); font-weight:600; font-size:.91rem}
+button:hover:not(:disabled), .option:hover {background:#f0f4ed; border-color:var(--pine)}
+button.primary {background:var(--pine); color:white; border-color:var(--pine)}
+button.primary:hover:not(:disabled) {background:#133a2e}
+button:disabled {background:#e8ebe4; color:#626e64; border-color:transparent; cursor:default}
+button.plain {border-color:transparent; background:transparent}
+button svg {width:1.1rem; height:1.1rem; flex:none}
+svg {fill:none; stroke:currentColor; stroke-width:1.65; stroke-linejoin:round; stroke-linecap:round}
+:focus-visible {outline:3px solid #98631d; outline-offset:3px}
+h1:focus, legend:focus {outline:none}
+header {border-bottom:1px solid var(--line); background:var(--paper)}
+.bar, main, #status, noscript {width:min(68rem,93%); margin:auto}
+.bar, .tools, .brand, .line, nav, .flag, .option {display:flex; align-items:center; gap:.65rem}
+.bar, .line, nav {justify-content:space-between}
+.bar {padding:1rem 0; flex-wrap:wrap}
+.brand {color:var(--pine); font:600 1.5rem/1.15 var(--book)}
+.brand svg {width:1.9rem; height:1.9rem}
+.brand span {font:500 .93rem/1.4 system-ui,sans-serif; border-left:1px solid var(--line); padding-left:1rem; margin-left:.4rem}
+#status, noscript {display:block; padding:1rem 0 0; color:var(--pine); font-weight:600}
+#status:empty {display:none}
+#status.error, .error {color:var(--rust)}
+main {display:grid; grid-template-columns:minmax(0,1fr) 15rem; grid-template-areas:"item progress" "item finish" "item ."; gap:1.5rem 2.25rem; padding:2.15rem 0 4rem}
+article {grid-area:item; background:var(--paper); border:1px solid var(--line); border-radius:.6rem; padding:clamp(1.15rem,4vw,2.4rem); min-width:0}
+.overview {grid-area:progress; padding-top:.35rem}
+.finish {grid-area:finish; border-top:1px solid var(--line); padding-top:1.4rem}
+.kicker {font-size:.77rem; letter-spacing:.11em; text-transform:uppercase; font-weight:700; color:var(--pine)}
+h1 {font:500 clamp(1.85rem,4vw,2.35rem)/1.16 var(--book); margin:.35rem 0 1.25rem; scroll-margin-top:2.6rem}
+h2 {font:500 1.6rem/1.2 var(--book)}
+small, .hint, .flag, summary, #count, #feedback {font-size:.91rem}
+.hint, small, summary {color:var(--muted); line-height:1.5}
+.hint {margin:.3rem 0 .65rem}
+small {font-variant-numeric:tabular-nums; white-space:nowrap}
+#passage {font:400 1.32rem/1.55 var(--book); border-left:.2rem solid var(--pine); padding:.1rem 0 .1rem 1.1rem; white-space:pre-wrap; overflow-wrap:anywhere}
+#passage.word {font-size:1.85rem}
+mark {color:inherit; background:#e4eedf; box-shadow:inset 0 -2px #8faca0}
+#probe {margin-top:1rem; background:#f1f3eb; padding:.75rem 1rem; border-radius:.25rem; overflow-wrap:anywhere}
+#probe strong {color:var(--pine); display:block; font-size:.86rem}
+#probe span {font:1.18rem/1.45 var(--book)}
+fieldset {min-inline-size:0; border:0}
+legend, .label {font-weight:620; font-size:1rem}
+legend {line-height:1.4; padding-bottom:.4rem}
+#question > *, #notes, #feedback {margin-top:1.3rem}
+#question .hint {margin-top:0}
+.options {display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:.45rem}
+.option {font-size:.94rem; padding:.58rem .62rem; gap:.45rem; line-height:1.35; overflow-wrap:anywhere}
+.option.wide {grid-column:1/-1; padding:.8rem; font-size:1rem}
+.option:has(input:checked) {background:var(--sage); border-color:var(--pine); box-shadow:inset 0 0 0 1px var(--pine)}
+input[type=radio], input[type=checkbox] {flex:none; accent-color:var(--pine); width:1.1rem; height:1.1rem; margin:0}
+textarea {width:100%; display:block; padding:.65rem .8rem; resize:vertical; margin-top:.4rem; background:white}
+textarea[readonly] {background:#f4f4ef; border-color:var(--line)}
+#boundary {font-family:ui-monospace,monospace}
+#boundary[aria-invalid=true] {border-color:var(--rust)}
+#feedback {min-height:1.5rem; display:flex; align-items:center; justify-content:space-between; gap:.6rem; flex-wrap:wrap}
+.flag {min-height:2rem}
+nav {border-top:1px solid var(--line); margin-top:1.15rem; padding-top:1.3rem}
+progress {accent-color:var(--pine); display:block; width:100%; height:.55rem; margin:.9rem 0 1.1rem; border:0; border-radius:1rem; overflow:hidden; background:#dfe4da}
+progress::-webkit-progress-bar {background:#dfe4da}
+progress::-webkit-progress-value {background:var(--pine)}
+progress::-moz-progress-bar {background:var(--pine)}
+#jump {width:100%; margin-top:.4rem}
+#pending, #finish {width:100%}
+#pending {margin-top:.4rem}
+#count {font-weight:600; color:var(--pine)}
+.finish p {margin-top:.8rem}
+@media (max-width:65rem) {
+  main {column-gap:1.1rem; grid-template-columns:minmax(0,1fr) 13.5rem}
+  .options {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:48rem) {
+  main {grid-template-areas:"progress" "item" "finish"; grid-template-columns:100%; padding:1.25rem 0 2.5rem; gap:1.1rem}
+  .brand {font-size:1.28rem}
+  .brand span {font-size:.85rem; padding-left:.6rem; margin-left:0}
+  .tools {gap:.2rem}
+  .tools button {padding:.5rem .65rem}
+  .overview {padding-top:0}
+  .overview h2 {font-size:1.3rem}
+  progress {margin:.6rem 0 .75rem}
+  .jumpbox {display:flex; align-items:center; gap:.4rem}
+  #jump, #pending {margin:0; min-width:0; padding:.4rem .3rem}
+  .jumpbox label {position:absolute; width:1px; height:1px; overflow:hidden}
+  #passage {font-size:1.19rem; padding-left:.85rem}
+  .finish {border:0; padding:0}
+}
+@media (max-width:36rem) {
+  .bar {padding:.85rem 0}
+  .tools {width:100%; justify-content:space-between}
+  .tools button {flex:1}
+  #feedback {display:grid}
+  nav button {padding:.45rem .75rem}
+}
+@media (max-width:24rem) {
+  .options {grid-template-columns:1fr}
+  .tools svg {display:none}
+  .tools button {padding:.35rem}
+  .brand {gap:.4rem}
+  .brand svg {width:1.3rem}
+  .brand span {font-size:.78rem}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 8Q10 3 2 6v20q8-3 14 2 6-5 14-2V6Q22 3 16 8v20M6 11q3-1 6 1M6 16q3-1 6 1M20 15l2 2 5-6"/></svg>
+      EvalShot<span>Svensk språkgranskning</span>
+    </div>
+    <div class="tools">
+      <input type="file" id="file" accept=".json,application/json" hidden>
+      <button id="open" class="plain" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l3 3h8v4M3 19l3-7h16l-3 7Z"/></svg>Öppna utkast
+      </button>
+      <button id="save" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Spara utkast
+      </button>
+    </div>
+  </div>
+</header>
+<noscript>Aktivera JavaScript i webbläsaren för att använda formuläret.</noscript>
+<p id="status" role="status" aria-live="polite"></p>
+<main id="review" hidden>
+  <aside class="overview" aria-label="Översikt">
+    <div class="line"><h2>Översikt</h2><span id="count"></span></div>
+    <progress id="progress" aria-label="Färdiga uppgifter"></progress>
+    <div class="jumpbox">
+      <label for="jump" class="label">Gå till uppgift</label>
+      <select id="jump"></select>
+      <button id="pending" class="plain">Nästa ofärdiga</button>
+    </div>
+  </aside>
+  <article aria-labelledby="title">
+    <p id="number" class="kicker"></p>
+    <h1 id="title" tabindex="-1"></h1>
+    <p id="passage"></p>
+    <div id="probe" hidden><strong></strong><span></span></div>
+    <div id="question"></div>
+    <div id="notes">
+      <div class="line">
+        <label for="reason" class="label">Motivering</label>
+        <small id="length"></small>
+      </div>
+      <p class="hint" id="reasonHelp">Förklara kort vilka ord eller ledtrådar du utgår från. Utelämna personuppgifter.</p>
+      <textarea id="reason" rows="2" maxlength="1000" required aria-describedby="reasonHelp" autocomplete="off" spellcheck="false"></textarea>
+    </div>
+    <div id="feedback">
+      <label class="flag"><input type="checkbox" id="flag"> Behöver omarbetas</label>
+      <span id="state" role="status"></span>
+    </div>
+    <nav aria-label="Bläddra mellan uppgifter">
+      <button id="back">← Föregående</button>
+      <button class="primary" id="next">Nästa →</button>
+    </nav>
+  </article>
+  <aside class="finish" aria-label="Ladda ner">
+    <button class="primary" id="finish" disabled>Ladda ner alla svar</button>
+    <p class="hint" id="summary"></p>
+    <p class="hint">Arbeta självständigt. Svaren finns bara i fliken tills du laddar ner dem. Spara ett utkast innan du stänger sidan.</p>
+  </aside>
+</main>
+<script type="application/json" id="packet">__PACKET_JSON__</script>
+<script>
+"use strict";
+(() => {
+  const get = id => document.getElementById(id);
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  function notify(message, error = false) {
+    get("status").classList.toggle("error", error);
+    get("status").textContent = message;
+  }
+
+  const titles = {choice:"Tolka texten", boundary:"Ordets delar", figurative:"Bildligt eller bokstavligt?",
+                  compound_meaning:"Sammansättningens betydelse", synonym:"Pröva en ersättning"};
+  const binary = ["yes","no","uncertain","invalid"];
+  const values = ["a","b","both","neither","uncertain","invalid"];
+  const schema = "evalshot.sv-review-return.v1";
+  const maxBytes = 1024 * 1024;
+  let packet;
+  try {
+    packet = JSON.parse(get("packet").textContent);
+    if (packet.schema !== "evalshot.sv-review-packet.v1" || ![1,2].includes(packet.slot) ||
+        !/^[0-9a-f]{64}$/.test(packet.packet_sha256) || !Array.isArray(packet.items) ||
+        !packet.items.length || new Set(packet.items.map(x => x.id)).size !== packet.items.length ||
+        !packet.items.every(x => Object.hasOwn(titles,x.kind) && typeof x.text === "string" &&
+          typeof x.id === "string" && x.id && (x.kind !== "choice" ||
+            (Array.isArray(x.options) && x.options.length === 2)))) throw Error();
+  } catch {
+    notify("Formuläret är ofullständigt. Be om en ny fil.", true);
+    return;
+  }
+  const items = packet.items;
+  const empty = item => ({id:item.id, reading:"", decision:item.kind === "synonym" ?
+    {meaning:null, grammar:null} : null, reason:"", flag:false});
+  let answers = items.map(empty);
+  let current = 0, dirty = false;
+  const revealed = new Set();
+
+  function sameFields(obj, names) {
+    return obj && typeof obj === "object" && !Array.isArray(obj) &&
+      Object.keys(obj).length === names.length && names.every(k => Object.hasOwn(obj,k));
+  }
+  const safe = (s, n = 1000) => typeof s === "string" && s.length <= n &&
+      !/[\p{C}\p{Z}]/u.test(s.replace(/[ \n]/g,""));
+  const prose = s => s.replace(/[\t\p{Z}]/gu," ");
+  function segments(item, value) {
+    if (!safe(value, 500) || !value) return false;
+    const lines = value.split("\n");
+    return lines.length === new Set(lines).size && lines.every(line =>
+      !line.startsWith("|") && !line.endsWith("|") && !line.includes("||") &&
+      line.replaceAll("|","") === item.text);
+  }
+  function validDecision(item, d, draft) {
+    if (item.kind === "synonym") {
+      return sameFields(d, ["meaning","grammar"]) && [d.meaning,d.grammar].every(
+        value => binary.includes(value) || (draft && value === null));
+    }
+    if (draft && d === null) return true;
+    if (item.kind === "choice") return values.includes(d);
+    if (item.kind === "boundary") return ["uncertain","invalid"].includes(d) ||
+        (draft ? safe(d,500) : segments(item,d));
+    return binary.includes(d);
+  }
+  const complete = (a, i) => safe(a.reason) && a.reason.trim() !== "" && safe(a.reading) &&
+    (items[i].kind !== "choice" || a.reading.trim() !== "") && validDecision(items[i],a.decision,false);
+
+  function progress() {
+    const done = answers.filter(complete).length;
+    const all = done === items.length;
+    get("progress").value = done;
+    get("count").textContent = done + " av " + items.length + " klara";
+    const invalid = !safe(answers[current].reason) || !safe(answers[current].reading);
+    get("state").classList.toggle("error",invalid);
+    get("state").textContent = invalid ? "Ta bort osynliga styrtecken i textfälten." :
+      complete(answers[current],current) ? "✓ Klar" : "Ofärdig";
+    get("length").textContent = answers[current].reason.length + " / 1 000";
+    get("pending").disabled = !done && items.length === 1;
+    get("pending").textContent = all ? "Gå till nedladdning" : "Nästa ofärdiga";
+    get("finish").disabled = !all;
+    get("summary").textContent = all ? "Alla svar är klara. Ladda ner filen och lämna den till den som ansvarar för granskningen." :
+      "Du kan ladda ner hela granskningen när du har motiverat och besvarat alla uppgifter.";
+    answers.forEach((a,i) => {
+      const label = "Uppgift " + (i+1) + (a.flag ? " · markerad" : complete(a,i) ? " · klar" : "");
+      if (get("jump").options[i].textContent !== label) get("jump").options[i].textContent = label;
+    });
+  }
+  function changed() {
+    dirty = true;
+    notify("");
+    progress();
+  }
+
+  function showPassage(item) {
+    const passage = get("passage");
+    passage.replaceChildren();
+    passage.classList.toggle("word", item.kind === "boundary");
+    let offset = 0;
+    for (const word of item.focus || []) {
+      const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp("(?<![\\p{L}\\p{N}_])" + escaped + "(?![\\p{L}\\p{N}_])","giu");
+      const hit = [...item.text.slice(offset).matchAll(re)][item.occurrence || 0];
+      if (!hit) break;
+      passage.append(document.createTextNode(item.text.slice(offset,offset+hit.index)), el("mark",hit[0]));
+      offset += hit.index + hit[0].length;
+    }
+    passage.append(document.createTextNode(item.text.slice(offset)));
+    get("probe").hidden = !item.probe;
+    get("probe").children[0].textContent = item.kind === "synonym" ? "Föreslagen ersättning" : "Påstående";
+    get("probe").children[1].textContent = item.probe || "";
+  }
+
+  function options(parent, name, question, pairs, selected, choose) {
+    const box = el("fieldset");
+    const legend = el("legend", question);
+    legend.tabIndex = -1;
+    const grid = el("div", undefined, "options");
+    for (const [value, text, wide] of pairs) {
+      const label = el("label", undefined, wide ? "option wide" : "option");
+      const radio = el("input");
+      radio.type = "radio";
+      radio.name = name;
+      radio.value = value;
+      radio.checked = value === selected;
+      radio.addEventListener("change", () => { choose(value); changed(); });
+      label.append(radio, el("span",text));
+      grid.append(label);
+    }
+    box.append(legend,grid);
+    parent.append(box);
+    return legend;
+  }
+
+  const unsure = [["uncertain","Osäker"],["invalid","Ogiltig uppgift"]];
+  const yesNo = [["yes","Ja"],["no","Nej"],...unsure];
+  function reading(parent, answer, locked) {
+    const line = el("div", undefined, "line");
+    const label = el("label","Din egen tolkning","label");
+    label.htmlFor = "reading";
+    const count = el("small");
+    line.append(label,count);
+    const input = el("textarea");
+    input.id = "reading";
+    input.rows = 2;
+    input.maxLength = 1000;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.value = answer.reading;
+    input.readOnly = locked;
+    const sync = () => { count.textContent = input.value.length + " / 1 000"; };
+    sync();
+    input.oninput = () => { answer.reading = prose(input.value); sync(); changed(); };
+    parent.append(line,input);
+    return input;
+  }
+
+  function choice(parent,item,a,focusDecision) {
+    const locked = revealed.has(current);
+    const wrap = el("div");
+    const hint = el("p",locked ? "Din första tolkning är låst." :
+      "Skriv med egna ord hur du tolkar texten. När du visar alternativen låses din tolkning.","hint");
+    hint.id = "readHint";
+    wrap.append(hint);
+    const field = reading(wrap,a,locked);
+    field.required = true;
+    field.setAttribute("aria-describedby","readHint");
+    parent.append(wrap);
+    if (!locked) {
+      const reveal = el("button","Visa svarsalternativ","primary");
+      const update = () => { reveal.disabled = !a.reading.trim() || !safe(a.reading); };
+      field.addEventListener("input", update);
+      update();
+      reveal.onclick = () => {
+        revealed.add(current);
+        display(false,true);
+      };
+      parent.append(reveal);
+      return;
+    }
+    const legend = options(parent,"choice","Vilket alternativ stöds av texten?",
+      [["a","A. " + item.options[0],true],["b","B. " + item.options[1],true],
+       ["both","Båda"],["neither","Inget av dem"],...unsure], a.decision, v => a.decision = v);
+    if (focusDecision) legend.focus();
+  }
+
+  function boundary(parent,item,a) {
+    const box = el("div");
+    const label = el("label", "Skriv hela ordet med | mellan delarna.", "label");
+    label.htmlFor = "boundary";
+    const insert = el("button","Infoga |");
+    const line = el("div",undefined,"line");
+    line.append(label,insert);
+    const hint = el("p","En möjlig uppdelning per rad. Om ordet saknar gränser skriver du det utan streck.","hint");
+    hint.id = "splitHint";
+    const input = el("textarea");
+    input.id = "boundary";
+    input.maxLength = 500;
+    input.rows = 2;
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    input.setAttribute("aria-describedby","splitHint splitError");
+    const error = el("p","","hint error");
+    error.id = "splitError";
+    const special = ["uncertain","invalid"].includes(a.decision);
+    input.value = special ? "" : a.decision || "";
+    const check = () => {
+      const bad = input.value !== "" && !segments(item,input.value);
+      input.setAttribute("aria-invalid",String(bad));
+      error.textContent = bad ? "Behåll hela ordet på varje rad. Sätt ett streck per gräns och undvik upprepade rader." : "";
+    };
+    input.oninput = () => { a.decision = input.value || null; check(); changed(); };
+    insert.onclick = () => {
+      if (input.value.length < 500) input.setRangeText("|",input.selectionStart,input.selectionStart,"end");
+      input.focus();
+      input.oninput();
+    };
+    check();
+    box.append(line,hint,input,error);
+    options(parent,"segmentation","Hur vill du bedöma ordet?",
+      [["split","Ange gränser"],...unsure], special ? a.decision : "split", value => {
+        box.hidden = value !== "split";
+        a.decision = box.hidden ? value : input.value || null;
+      });
+    box.hidden = special;
+    parent.append(box);
+  }
+
+  function display(focus = true, focusDecision = false) {
+    const item = items[current], a = answers[current], body = get("question");
+    get("title").textContent = titles[item.kind];
+    get("number").textContent = "Uppgift " + (current+1) + " av " + items.length;
+    get("jump").value = String(current);
+    get("back").disabled = current === 0;
+    get("next").textContent = current === items.length-1 ? "Till översikten ↑" : "Nästa →";
+    showPassage(item);
+    body.replaceChildren();
+    if (item.kind === "choice") {
+      choice(body,item,a,focusDecision);
+    } else {
+      if (item.kind === "boundary") boundary(body,item,a);
+      if (item.kind === "compound_meaning") options(body,"meaning","Stämmer påståendet med ordets betydelse här?",yesNo,a.decision,v => a.decision = v);
+      if (item.kind === "figurative") options(body,"figurative","Hur används det markerade uttrycket?",
+        [["yes","Bildligt"],["no","Bokstavligt"],...unsure],a.decision,v => a.decision = v);
+      if (item.kind === "synonym") {
+        options(body,"meaning","Betyder ersättningen samma sak här, oavsett böjning?",yesNo,a.decision.meaning,v => a.decision.meaning = v);
+        options(body,"grammar","Är meningen grammatisk med ersättningen exakt som den står?",yesNo,a.decision.grammar,v => a.decision.grammar = v);
+      }
+      const extra = el("details");
+      extra.append(el("summary","Egen tolkning (valfri)"));
+      reading(extra,a,false);
+      body.append(extra);
+    }
+    get("reason").value = a.reason;
+    get("flag").checked = a.flag;
+    progress();
+    if (focus) get("title").focus();
+  }
+
+  function go(index) {
+    current = index;
+    notify("");
+    display();
+    get("number").scrollIntoView({block:"start"});
+  }
+  get("reason").oninput = e => { answers[current].reason = prose(e.target.value); changed(); };
+  get("flag").onchange = e => { answers[current].flag = e.target.checked; changed(); };
+  get("jump").onchange = e => go(Number(e.target.value));
+  get("back").onclick = () => go(current-1);
+  get("next").onclick = () => {
+    if (current < items.length-1) go(current+1);
+    else (get("finish").disabled ? get("jump") : get("finish")).focus();
+  };
+  get("pending").onclick = () => {
+    if (!get("finish").disabled) return get("finish").focus();
+    for (let n=1; n<=items.length; ++n) {
+      const i = (current+n)%items.length;
+      if (!complete(answers[i],i)) return go(i);
+    }
+  };
+
+  function download(final) {
+    if (final && !answers.every(complete)) return;
+    const data = {
+      schema, slot:packet.slot, packet_sha256:packet.packet_sha256, complete:final,
+      answers:final ? answers.map(a => ({...a,reading:a.reading.trim(),reason:a.reason.trim()})) : answers
+    };
+    if (!final) data.revealed = [...revealed].map(i => items[i].id);
+    const blob = new Blob([JSON.stringify(data,null,2) + "\n"],{type:"application/json"});
+    const bad = answers.findIndex((a,i) => !safe(a.reading) || !safe(a.reason) ||
+      !validDecision(items[i],a.decision,true));
+    if (blob.size > maxBytes || bad >= 0) {
+      notify(bad >= 0 ? "Kontrollera längd och styrtecken i uppgift " + (bad+1) + "." :
+             "Filen är för stor. Förkorta dina svar.",true);
+      return;
+    }
+    const link = el("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "sprakgranskning-" + (final ? "svar-" : "utkast-") + packet.slot + ".json";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    dirty = false;
+    notify(final ? "Kontrollera att svarsfilen har sparats." : "Kontrollera att utkastet har sparats.");
+  }
+
+  function loadDraft(text) {
+    const value = JSON.parse(text);
+    if (!sameFields(value,["schema","slot","packet_sha256","complete","answers","revealed"]) ||
+        value.schema !== schema || value.slot !== packet.slot || value.packet_sha256 !== packet.packet_sha256 ||
+        value.complete !== false || !Array.isArray(value.answers) || value.answers.length !== items.length ||
+        !Array.isArray(value.revealed) || value.revealed.length > items.length ||
+        new Set(value.revealed).size !== value.revealed.length ||
+        !value.revealed.every(id => items.some(item => item.kind === "choice" && id === item.id))) throw Error();
+    const visible = new Set(value.revealed);
+    if (!value.answers.every((a,i) => sameFields(a,["id","reading","decision","reason","flag"]) &&
+          a.id === items[i].id && safe(a.reason) && safe(a.reading) && typeof a.flag === "boolean" &&
+          validDecision(items[i],a.decision,true) &&
+          (items[i].kind !== "choice" || (visible.has(a.id) ? a.reading.trim() : a.decision === null)))) throw Error();
+    if (dirty && !confirm("Vill du ersätta dina osparade svar med det inlästa utkastet?")) return;
+    answers = value.answers;
+    revealed.clear();
+    answers.forEach((a,i) => {
+      if (visible.has(a.id)) revealed.add(i);
+    });
+    dirty = false;
+    current = Math.max(0,answers.findIndex((a,i) => !complete(a,i)));
+    display(false);
+    notify("Utkastet är inläst. Du kan fortsätta granskningen.");
+  }
+  get("open").onclick = () => get("file").click();
+  get("file").onchange = async e => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      if (!file.size || file.size > maxBytes) throw Error();
+      const raw = await file.arrayBuffer();
+      loadDraft(new TextDecoder("utf-8",{fatal:true}).decode(raw));
+    } catch {
+      notify("Utkastet kunde inte läsas in. Välj ett oförändrat utkast från det här formuläret.",true);
+    }
+  };
+  get("save").onclick = () => download(false);
+  get("finish").onclick = () => download(true);
+  window.addEventListener("beforeunload", e => {
+    if (dirty) { e.preventDefault(); e.returnValue = true; }
+  });
+  get("progress").max = items.length;
+  items.forEach((item,i) => get("jump").add(new Option("",String(i))));
+  get("open").disabled = get("save").disabled = get("review").hidden = false;
+  display(false);
+})();
+</script>
+</body>
+</html>
