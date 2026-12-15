@@ -136,6 +136,11 @@ For the newer 30-case development set, the [native trial guide](TRIALS.md)
 shows how to test the full admission, receipt, grading and comparison path
 offline. An independently operated host is required for real completions.
 
+The separate [SVTEST001 operator guide](HIDDEN_TEST.md) covers private
+cases across all eight tracks. It requires independently approved inputs,
+review evidence and provider scope. Its synthetic tests exercise the
+execution and grading contracts without conferring qualification.
+
 - Independently review and adjudicate each ambiguous grammar,
   reference, pragmatic and idiom judgment. Record reviewer
   disagreement as such; `null` does not mean the language is

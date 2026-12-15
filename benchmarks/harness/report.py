@@ -2564,6 +2564,9 @@ def build_report(
     selection: dict[str, Any] | None = None,
     projected_receipts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    if (getattr(suite, "private_profile", None) == "SVTEST001"
+            or suite.experiment.get("suite") == "SVTEST001"):
+        raise ReportError("private TEST requires the receipt-linked aggregate report")
     all_expected = {str(row["definition_id"]): row for row in suite.trial_definitions()}
     expected = (
         all_expected

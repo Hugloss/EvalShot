@@ -18,7 +18,9 @@ from typing import Any, ClassVar, Iterator
 from benchmarks.adapters.codex import seed_codex_auth
 from benchmarks.adapters.registry import build_agent, build_oracle, build_subject, completion_adapter
 from benchmarks.harness.contamination import classify_contamination
-from benchmarks.harness.host_input_attestation import COMPLETION_SCHEMA, MODEL_COMPLETION_SCHEMA
+from benchmarks.harness.host_input_attestation import (
+    COMPLETION_SCHEMA, HIDDEN_COMPLETION_SCHEMA, MODEL_COMPLETION_SCHEMA,
+)
 from benchmarks.harness.identity import definition_id, digest, execution_id
 from benchmarks.harness.model import (
     Observation,
@@ -102,6 +104,13 @@ class CompletionAttempt(ModelCompletionAttempt):
         ModelCompletionAttempt.__post_init__(self)
         if type(self.arm) is not str or self.arm not in ("original", "swapped"):
             raise ValueError("invalid completion assignment")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HiddenCompletionAttempt(CompletionAttempt):
+    """A private TEST receipt cannot substitute for either public profile."""
+    receipt_schema: ClassVar[str] = HIDDEN_COMPLETION_SCHEMA
+    exchange_schema: ClassVar[str] = "evalshot.svtest001-exchange.v1"
 
 
 @dataclass(frozen=True)
@@ -680,6 +689,7 @@ def admit_trial(
             task["oracle"],
             timeout_seconds=int(task["budgets"]["timeout_seconds"]),
             suite_root=suite.root,
+            **({"suite": suite} if task["oracle"]["adapter"] == "svtest001-oracle" else {}),
         )
 
         lifecycle_mode = agent.subject_lifecycle_mode()

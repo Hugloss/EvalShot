@@ -33,11 +33,19 @@ def _completion_type(adapter: str) -> type[ModelCompletion] | None:
         from .swedish import SwedishCompletion
 
         return SwedishCompletion
+    if adapter == "svtest001-completion":
+        from benchmarks.swedish_language.hidden import HiddenCompletion
+
+        return HiddenCompletion
     return None
 
 
 def completion_adapter(suite: SuiteDefinition) -> type[ModelCompletion] | None:
     """Keep the frozen Swedish validator even if a participant was substituted."""
+    if (suite.experiment.get("id") == "svtest001-trials"
+            or suite.experiment.get("suite") == "SVTEST001"
+            or getattr(suite, "private_profile", None) == "SVTEST001"):
+        return _completion_type("svtest001-completion")
     if (suite.experiment.get("id") == "swlang001-dev-trials"
             or suite.experiment.get("suite") == "SWLANG001DEV001"):
         return _completion_type("swlang001-completion")
@@ -198,10 +206,14 @@ def build_agent(definition: dict[str, Any], *, budgets: dict[str, Any], suite_ro
     raise AdapterConfigurationError(f"unknown agent adapter: {adapter}")
 
 
-def build_oracle(definition: dict[str, Any], *, timeout_seconds: int, suite_root=None):
+def build_oracle(definition: dict[str, Any], *, timeout_seconds: int, suite_root=None, suite=None):
     adapter = definition["adapter"]
     identity = definition["identity"]
     config = definition["configuration"]
+    if adapter == "svtest001-oracle":
+        from benchmarks.swedish_language.hidden import HiddenOracle
+
+        return HiddenOracle(suite, definition)
     if adapter in ("expected-json", "expected-json-v2"):
         expected = config.get("expected")
         if not isinstance(expected, dict):

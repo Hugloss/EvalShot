@@ -1146,6 +1146,17 @@ def admit_campaign(
     on_progress: Callable[[dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     """Check every selected condition without inference, then freeze its authority."""
+    if getattr(suite, "private_profile", None) == "SVTEST001":
+        from benchmarks.swedish_language.hidden import check_store, validate_suite
+
+        try:
+            check_store(results_root)
+            validate_suite(suite)
+            if sorted(r["definition_id"] for r in rows) != sorted(
+                    r["definition_id"] for r in suite.trial_definitions()):
+                raise ValueError("incomplete inventory")
+        except (ValueError, KeyError, TypeError):
+            raise CampaignAuthorityError("private TEST campaign rejected") from None
     if oracle_reviews_declared(suite):
         if on_progress is not None:
             on_progress({"stage": "oracle-review", "status": "checking"})

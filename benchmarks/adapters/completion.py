@@ -37,11 +37,13 @@ class CompletionHost:
     condition_id: str
     key: bytes
     exchange: Callable[[ModelCompletionAttempt, bytes, int], Capture]
+    provider_sha256: str | None = None
 
     def __post_init__(self):
         if (not _hex64(self.campaign_id) or type(self.condition_id) is not str
                 or not self.condition_id or type(self.key) is not bytes
-                or not 32 <= len(self.key) <= 4096 or not callable(self.exchange)):
+                or not 32 <= len(self.key) <= 4096 or not callable(self.exchange)
+                or (self.provider_sha256 is not None and not _hex64(self.provider_sha256))):
             raise ValueError("invalid host binding")
 
 
@@ -131,6 +133,11 @@ class ModelCompletion:
 
     adapter = "model-completion"
 
+    @classmethod
+    def validate_target(cls, suite: SuiteDefinition, slot: str, provider_sha256: str | None,
+                        key: bytes) -> None:
+        """Profiles with restricted audiences additionally verify the approved destination."""
+
     @staticmethod
     def validate_config(config: dict) -> None:
         if (type(config) is not dict or type(config.get("instruction")) is not str
@@ -218,6 +225,9 @@ class ModelCompletion:
         timeout = task["budgets"]["timeout_seconds"]
         started = time.monotonic()
         try:
+            # Recheck at disclosure, even for an in-process transport and
+            # even if admission checked the same target before the launch.
+            self.validate_target(suite, self.slot, host.provider_sha256, host.key)
             capture = host.exchange(expected, request, timeout)
             if time.monotonic() - started > timeout:
                 return _failure(timed_out=True)
