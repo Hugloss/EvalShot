@@ -113,6 +113,12 @@ The scorer reports the canonical array digest as `model_input_manifest_sha256`
 and the exact exported JSONL digest as `input_bytes_sha256`. These public
 examples have provisional labels and cannot qualify a hidden test.
 
+The [paired tokenizer diagnostic](PROTOCOL_LING002_ABLATION.md) compares
+two complete submissions on these same items. It reports gains and losses
+separately for each outcome and flags unknown or changed training controls.
+Optional token counts describe only the source texts. Even matching
+declarations leave causal attribution unresolved.
+
 The [LING002 source readiness check](PROTOCOL_LING002_READINESS.md)
 reports missing evidence for each publisher source and intended use.
 It runs offline and leaves source admission and scoring unchanged.

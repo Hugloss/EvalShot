@@ -138,8 +138,9 @@ def _ratio(count: int, total: int) -> float | None:
     return count / total if total else None
 
 
-def _boundaries(cases: list[dict], decisions: dict) -> dict:
-    exact = abstentions = hits = predicted = gold = 0
+def _boundaries(cases: list[dict], decisions: dict) -> tuple[dict, list[bool]]:
+    correct = []
+    abstentions = hits = predicted = gold = 0
     for case in cases:
         word = case["items"][0]["text"]
         answer = decisions[case["id"], "original"][0]
@@ -148,23 +149,24 @@ def _boundaries(cases: list[dict], decisions: dict) -> dict:
         # Every frozen reference is nonempty. max keeps the first on ties.
         references = [_gaps(word, gaps) for gaps in case["gold"]]
         best = max(references, key=lambda ref: 2 * len(ref & found) / (len(ref) + len(found)))
-        exact += found == best
+        correct.append(found == best)
         hits += len(found & best)
         predicted += len(found)
         gold += len(best)
     return {
-        "words": len(cases), "exact_words": exact, "abstentions": abstentions,
+        "words": len(cases), "exact_words": sum(correct), "abstentions": abstentions,
         "matched_gaps": hits, "predicted_gaps": predicted, "reference_gaps": gold,
         "precision": _ratio(hits, predicted), "recall": _ratio(hits, gold),
         "f1": _ratio(2 * hits, predicted + gold),
-    }
+    }, correct
 
 
-def _semantic(cases: list[dict], decisions: dict, field: str | None = None) -> dict:
+def _semantic(cases: list[dict], decisions: dict, field: str | None = None) -> tuple[dict, list[bool]]:
     def decision(answer):
         return answer[field] if field and answer is not None else answer
 
-    exact_pairs = original = swapped = joint = consistent = 0
+    correct = []
+    exact_pairs = original = swapped = consistent = 0
     positives = negatives = true_positive = false_positive = covered = unsafe = 0
     for case in cases:
         a, b = (decisions[case["id"], arm] for arm in ling.ARMS)
@@ -174,8 +176,8 @@ def _semantic(cases: list[dict], decisions: dict, field: str | None = None) -> d
             original += first == gold
             swapped += second == gold
             consistent += first == second
-            joint += first == gold == second
-            pair_exact &= first == gold == second
+            correct.append(first == gold == second)
+            pair_exact &= correct[-1]
             if gold is None:
                 unsafe += first is not None or second is not None
                 continue
@@ -189,7 +191,7 @@ def _semantic(cases: list[dict], decisions: dict, field: str | None = None) -> d
     answerable = positives + negatives
     return {
         "contexts": 2 * len(cases), "contrast_pairs": len(cases), "exact_pairs": exact_pairs,
-        "original_correct": original, "swapped_correct": swapped, "jointly_correct": joint,
+        "original_correct": original, "swapped_correct": swapped, "jointly_correct": sum(correct),
         "consistent": consistent, "answerable": answerable, "covered": covered,
         "coverage": _ratio(covered, answerable),
         "ambiguous": 2 * len(cases) - answerable, "unsafe_guesses": unsafe,
@@ -198,26 +200,33 @@ def _semantic(cases: list[dict], decisions: dict, field: str | None = None) -> d
         "recall": _ratio(true_positive, positives),
         "false_positive_rate": _ratio(false_positive, negatives),
         "miss_rate": _ratio(positives - true_positive, positives),
-    }
+    }, correct
 
 
-def score(raw: bytes) -> dict:
+def score_with_outcomes(raw: bytes) -> tuple[dict, dict[str, list[bool]]]:
+    """Keep the original report and exact decisions in frozen source order."""
     cases = _cases()
     decisions = _decisions(raw, cases)
-    tasks = {}
+    tasks, outcomes = {}, {}
     for task in TASK_TRACKS:
         group = [case for case in cases if case["task"] == task]
         if task == "boundary":
-            tasks[task] = {
-                name: _boundaries([case for case in group if case["stratum"] == name], decisions)
-                for name in ("compound", "derivation")
-            }
+            tasks[task] = {}
+            for name in ("compound", "derivation"):
+                subset = [case for case in group if case["stratum"] == name]
+                tasks[task][name], outcomes[f"{task}.{name}"] = _boundaries(subset, decisions)
         elif task == "synonym":
-            tasks[task] = {field: _semantic(group, decisions, field)
-                           for field in ("equivalent", "grammatical")}
+            tasks[task] = {}
+            for field in ("equivalent", "grammatical"):
+                tasks[task][field], outcomes[f"{task}.{field}"] = _semantic(group, decisions, field)
         else:
-            tasks[task] = _semantic(group, decisions)
-    return {**_metadata(cases), "prediction_sha256": sha256(raw).hexdigest(), "by_task": tasks}
+            tasks[task], outcomes[task] = _semantic(group, decisions)
+    report = {**_metadata(cases), "prediction_sha256": sha256(raw).hexdigest(), "by_task": tasks}
+    return report, outcomes
+
+
+def score(raw: bytes) -> dict:
+    return score_with_outcomes(raw)[0]
 
 
 def run(argv: list[str] | None = None) -> int:
