@@ -61,7 +61,7 @@ def read_cases(*, raw: bytes | None = None) -> tuple[tuple[dict, ...], dict]:
     ids: set[str] = set()
     targets: set[tuple[str, str, int]] = set()
     for row in rows:
-        ling._check_case(row, allowed_phenomena=PHENOMENA)
+        ling._check_case(row, allowed_phenomena=PHENOMENA, allowed_id_pattern=ID_FORMAT)
         ident = row["id"]
         target = (row["text"], row["focus"].casefold(), row["occurrence"])
         if not ID_FORMAT.fullmatch(ident) or ident in ids or target in targets:
