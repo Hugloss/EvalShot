@@ -1,6 +1,7 @@
 # Swedish language evaluation plan for LING002 and SWLANG001
 
-**Start with one offline source-readiness check.** [LING002 #83](https://github.com/Hugloss/EvalShot/issues/83)
+The next step is to [prepare a public development pilot](../swedish_language/PROTOCOL_SWLANG001_PILOT.md).
+[LING002 #83](https://github.com/Hugloss/EvalShot/issues/83)
 owns the shared source, split and independent review work. [SWLANG001 #85](https://github.com/Hugloss/EvalShot/issues/85)
 uses those decisions for a broader comparison of Swedish language models.
 The model comparison can proceed without waiting for a tokenizer experiment.
@@ -21,16 +22,16 @@ model identities and always reports `UNQUALIFIED`. Preserve the two sources,
 their separate denominators, scorers, controls and historical receipts.
 Keep them as development (DEV) regressions. Build a fresh hidden test (TEST) cohort.
 
-## Proposed pull requests and dependencies
+## Implementation status
 
-| PR | Deliverable | Can start when |
+| Step | Deliverable | Scope |
 | --- | --- | --- |
 | 1 · #83 | [Offline source readiness check](PROTOCOL_LING002_READINESS.md) for both issues | Available for each edition and intended use |
 | 2 · #83 | [Private review and split audit](PROTOCOL_LING002_COHORT.md) | Available for offline checks on reference-only manifests |
-| 3 · #83 | Four separately graded linguistic tasks | Design in parallel with PR 2 using new public DEV controls |
-| 4 · #85 | Eight-track task specification and the five broader sets of controls | In parallel with PR 3. Reference the shared linguistic tasks by version |
-| 5 · #85 | Host evidence for real completions through the existing harness | Design alongside PRs 2–4 using simulated transport only |
-| 6 · Both | Reconcile planned attempts, verify receipts, score and produce a safe aggregate report | Integrate PRs 2–5 using synthetic inputs before any real run |
+| 3 · #83 | [Four linguistic tasks](PROTOCOL_LING002_DEV.md) and [paired tokenizer comparison](PROTOCOL_LING002_ABLATION.md) | Public controls and declared interventions |
+| 4 · #85 | [Eight-track specification](../swedish_language/PROTOCOL_SWLANG001_DEV.md) | Five additional public choice tracks |
+| 5 · #85 | [Host exchange and trial admission](../swedish_language/TRIALS.md) | Explicitly selected host required for real completions |
+| 6 · Both | [Attempt accounting](../swedish_language/PROTOCOL_SWLANG001_ACCOUNTING.md) and [paired report](../swedish_language/PROTOCOL_SWLANG001_VERIFIED_PAIRS.md) | Public choice trials only. Independent TEST inference remains pending |
 
 PRs 1–6 can be tested without publisher files, inference or GPU time.
 Arrange independent Swedish reviewers and an authorized private storage channel
@@ -125,17 +126,16 @@ rejection tests intact.
 
 ## PR 5 · Verify actual model execution
 
-The [task schema](../schema/task.schema.json) assumes a repository and the
-[adapter registry](../adapters/registry.py) has no direct vLLM adapter.
-Add a narrowly scoped input-only task mode and completion adapter through
-[trial admission](../harness/admission.py) and the [trial runner](../harness/runner.py).
-Reuse the [bounded process owner](../../scripts/agent_economics/bounded_process.py)
-and [trusted transport](../harness/trusted_http_provider.py) where supported.
-The selected host runs inference. Unsupported hosts stay unqualified.
+The [public task builder](../swedish_language/trials.py) retains an inert
+repository for native workspace checks. The [adapter](../adapters/swedish.py)
+sends only approved public inputs through [trial admission](../harness/admission.py)
+and the [trial runner](../harness/runner.py). The bounded command oracle
+and [trusted transport](../harness/trusted_http_provider.py) retain their
+existing owners. The selected host runs inference. Unsupported hosts stay
+unqualified.
 
-Extend [host capture](../harness/trusted_host_capture.py) and
-[verification](../harness/host_input_attestation.py) with a versioned completion
-receipt. Existing tool-packet evidence cannot establish which weights generated
+The [completion verifier](../harness/host_input_attestation.py) checks a
+versioned host receipt. Tool-packet evidence cannot establish which weights generated
 an answer. An independent host must authenticate the campaign, attempt, model,
 case, presentation and replicate together with the actual request and response
 digests, resolved model revision or weights, runtime build, effective settings
