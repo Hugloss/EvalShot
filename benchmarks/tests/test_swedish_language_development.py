@@ -70,7 +70,7 @@ class SwedishDevelopmentControls(unittest.TestCase):
     def test_whole_word_focus_and_all_original_codepoint_offsets(self):
         for row in self.cases:
             start, end = original._check_case(
-                row, allowed_phenomena=swedish.PHENOMENA)
+                row, allowed_phenomena=swedish.PHENOMENA, allowed_id_pattern=swedish.ID_FORMAT)
             self.assertEqual(row["text"][start:end].casefold(),
                              row["focus"].casefold())
             self.assertGreater(end, start)
