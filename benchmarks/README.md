@@ -583,3 +583,15 @@ If the underlying infrastructure problem is corrected but observed execution aut
 Native runtime readiness (optional, explicit) -> frozen input -> preflight admission (optional, explicit) -> isolated execution -> observed execution identity -> independent oracle -> sealed events -> immutable verified receipt -> status/resume -> aggregate only valid evidence.
 
 Do not change a frozen task, mutation, oracle, or scoring contract after seeing a result. Create a new suite/experiment version instead.
+
+## LING001 — Swedish semantic meaning-choice evaluation (offline)
+
+[EvalShot LING001](linguistic_meaning/README.md) provides a source-frozen,
+EvalShot-owned **independent meaning-choice scorer** for 24 newly authored
+Swedish compound, literal/figurative and contextual synonym-sense cases.
+It evaluates external complete 48 original/swapped predictions, including
+abstention, contrast groups and answer-position consistency. **No model
+inference, external data rights admission, or true heldout quality is claimed.**
+The tokenizer or local model remains the evaluated subject, not an EvalShot
+runtime or oracle. Use `python3 -m benchmarks.linguistic_meaning validate`
+and `baselines` for model-free verification.
