@@ -97,11 +97,11 @@ def _jsonl(raw: bytes, *, max_bytes: int, max_rows: int) -> tuple[dict, ...]:
     return tuple(result)
 
 
-def _check_case(row: dict, *, allowed_phenomena: tuple[str, ...] = PHENOMENA) -> tuple[int, int]:
+def _check_case(row: dict, *, allowed_phenomena: tuple[str, ...] = PHENOMENA, allowed_id_pattern: re.Pattern[str] = SOURCE_ID) -> tuple[int, int]:
     if set(row) != CASE_FIELDS:
         raise ValueError("unexpected frozen case schema")
     case_id = _text(row["id"], ceiling=64)
-    if not SOURCE_ID.fullmatch(case_id):
+    if not allowed_id_pattern.fullmatch(case_id):
         raise ValueError("case ID must have opaque LING001 form")
     _text(row["group"], ceiling=64)
     if row["phenomenon"] not in allowed_phenomena or row["language"] != "sv":
