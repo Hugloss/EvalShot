@@ -123,6 +123,12 @@ The [LING002 source readiness check](PROTOCOL_LING002_READINESS.md)
 reports missing evidence for each publisher source and intended use.
 It runs offline and leaves source admission and scoring unchanged.
 
+The [Swedish editorial review workflow](PROTOCOL_SV_DEV_REVIEW.md)
+prepares two offline reviewer forms from the public LING002DEV001 and
+SWLANG001DEV001 controls. Each form presents 52 items individually and
+collects 58 decisions. The custodian can reconcile the returns and find
+disagreements without changing the existing answer keys.
+
 | Goal | Owner |
 | --- | --- |
 | Compound boundary precision/recall/F1 on CoDeRooMor | EvalShot grades approved gold; tokenizer-engine supplies boundaries; data-index/acquisition gate original rights/bytes |
