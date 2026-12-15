@@ -90,6 +90,27 @@ class LING001EvidenceTests(unittest.TestCase):
         )
         self.assertEqual(set(x["arm"] for x in self.inputs), set(ling.ARMS))
 
+    def test_scorer_rejects_forged_gold_even_with_complete_predictions(self) -> None:
+        forged = deepcopy(list(self.cases))
+        forged[0]["gold_choice"] = "b"
+        with self.assertRaisesRegex(ValueError, "externally supplied"):
+            ling.score(tuple(forged), self.gold_oracle(), source=self.provenance)
+        with self.assertRaisesRegex(ValueError, "source provenance"):
+            ling.score(self.cases, self.gold_oracle(),
+                       source={**self.provenance, "blindness": "BLINDED"})
+        with self.assertRaisesRegex(ValueError, "externally supplied"):
+            ling.model_inputs(tuple(forged))
+
+    def test_model_input_mutation_cannot_change_independent_gold(self) -> None:
+        original_meaning = self.cases[0]["options"][0]["meaning"]
+        exported = list(ling.model_inputs(self.cases))
+        one = next(x for x in exported if x["id"] == self.cases[0]["id"]
+                   and x["arm"] == "original")
+        one["options"][0]["meaning"] = "injected source editing attempt"
+        self.assertEqual(self.cases[0]["options"][0]["meaning"], original_meaning)
+        self.assertEqual(ling.score(self.cases, self.gold_oracle(),
+                                    source=self.provenance)["overall"]["paired_both_correct"], 24)
+
     def test_scorer_gold_copy_is_only_arithmetic_oracle(self) -> None:
         report = ling.score(self.cases, self.gold_oracle(),
                             source=self.provenance, subject=SUBJECT)

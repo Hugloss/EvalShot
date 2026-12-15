@@ -191,15 +191,26 @@ def _swapped(choice: str | None) -> str | None:
     return None if choice is None else ("b" if choice == "a" else "a")
 
 
+def _require_frozen_source(cases: tuple[dict, ...], source: dict | None = None) -> None:
+    """Independent grading must not trust a subject-supplied gold cohort."""
+    canonical, provenance = read_cases()
+    if type(cases) is not tuple or cases != canonical:
+        raise ValueError("unapproved externally supplied evaluation cases")
+    if source is not None and (type(source) is not dict or source != provenance):
+        raise ValueError("unapproved caller-supplied source provenance")
+
+
 def model_inputs(cases: tuple[dict, ...]) -> tuple[dict, ...]:
     """Only public task/question/options; strips all gold/editorial hints."""
+    _require_frozen_source(cases)
     ordered = sorted(cases, key=lambda row: sha256(
         ("LING001-input-v1|" + row["id"]).encode("utf-8")).hexdigest())
     inputs = []
     for i, row in enumerate(ordered):
         arms = ARMS if i % 2 == 0 else tuple(reversed(ARMS))
         for arm in arms:
-            options = row["options"]
+            options = [{"id": item["id"], "meaning": item["meaning"]}
+                       for item in row["options"]]
             if arm == "swapped":
                 options = [
                     {"id": "a", "meaning": row["options"][1]["meaning"]},
@@ -285,6 +296,9 @@ def _part(rows: tuple[dict, ...],
 def score(cases: tuple[dict, ...],
           predictions: dict[tuple[str, str], str | None], *,
           source: dict, subject: dict | None = None) -> dict:
+    _require_frozen_source(cases, source)
+    if type(predictions) is not dict:
+        raise TypeError("expected exact external prediction index")
     ids = {row["id"] for row in cases}
     if set(predictions) != {(id_, arm) for id_ in ids for arm in ARMS}:
         raise ValueError("incomplete or altered paired prediction cohort")
@@ -326,6 +340,8 @@ def score(cases: tuple[dict, ...],
         "semantic_rewrite_authorized": False,
     }
     if subject is not None:
+        if type(subject) is not dict:
+            raise ValueError("subject identity must be a typed manifest")
         repo = subject.get("repository")
         commit = subject.get("commit")
         if (type(repo) is not str or SUBJECT_REPO.fullmatch(repo) is None or
