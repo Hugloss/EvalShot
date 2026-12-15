@@ -106,6 +106,13 @@ scores exist in the original LING001 qualification.
 
 ## What belongs where next
 
+The separate [LING002DEV001 controls](PROTOCOL_LING002_DEV.md) cover
+four boundary words and nine paired contexts across compound meaning,
+idioms and synonym substitution. The 22 presentations include reversals.
+The scorer reports the canonical array digest as `model_input_manifest_sha256`
+and the exact exported JSONL digest as `input_bytes_sha256`. These public
+examples have provisional labels and cannot qualify a hidden test.
+
 The [LING002 source readiness check](PROTOCOL_LING002_READINESS.md)
 reports missing evidence for each publisher source and intended use.
 It runs offline and leaves source admission and scoring unchanged.
