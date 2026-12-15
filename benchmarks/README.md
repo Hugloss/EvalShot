@@ -595,3 +595,22 @@ inference, external data rights admission, or true heldout quality is claimed.**
 The tokenizer or local model remains the evaluated subject, not an EvalShot
 runtime or oracle. Use `python3 -m benchmarks.linguistic_meaning validate`
 and `baselines` for model-free verification.
+
+## Model-neutral Swedish LLM comparison (LINGCMP001)
+
+[Swedish LINGCMP001](linguistic_meaning/MODEL_COMPARISON.md)
+independently compares 2–12 LLMs using the same 24 first-party
+LING001 questions in 48 original/swapped presentations per model.
+It computes complete matched-case gains/regressions, exact paired
+tests, independent compound/figurative/synonym-sense breakdowns,
+positive-answer coverage and unsafe ambiguous guesses. The input
+manifest pins source and case digests, with model revision, prompt
+and decoding hashes **declared but not host-attested**.
+
+This comparison is **for LLM language understanding generally**, not
+only tokenizer-engine. No inference provider is launched, no model
+ranking is qualified, and public author-provisional gold cannot
+establish an unseen Swedish proficiency winner. The
+[broader Swedish capability matrix](linguistic_meaning/SWEDISH_LANGUAGE_EVALUATION.md)
+lists necessary future independent grammar, reference, idiom,
+pragmatic and reading-comprehension suites.
