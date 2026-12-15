@@ -6,9 +6,13 @@ import hashlib
 import json
 import traceback
 from collections.abc import Mapping
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
+
+if TYPE_CHECKING:
+    from benchmarks.adapters.swedish import CompletionHost
 
 from benchmarks.harness.admission import TrialAdmissionError, admit_trial
 from benchmarks.harness.bundle import verify_bundle
@@ -374,12 +378,28 @@ def run_trial(
     source: Mapping[str, str] | None = None,
     campaign: dict[str, Any] | None = None,
     on_progress: Callable[[str], None] | None = None,
+    completion_host: CompletionHost | None = None,
 ) -> TrialRunResult:
     def emit_stage(value: str) -> None:
         if on_progress is not None:
             on_progress(value)
 
     try:
+        if completion_host is not None:
+            from benchmarks.adapters.swedish import CompletionHost
+            from benchmarks.swedish_language.trials import validate_suite
+
+            if (type(completion_host) is not CompletionHost or campaign is None
+                    or completion_host.campaign_id != campaign.get("campaign_id")
+                    or completion_host.condition_id != condition_id):
+                raise TrialRunnerError("completion host outside selected campaign condition")
+            # Callbacks can retain the caller's mutable suite. Keep the approved
+            # payload and model pins stable from admission through dispatch.
+            suite, campaign = deepcopy(suite), deepcopy(campaign)
+            try:
+                validate_suite(suite)
+            except ValueError:
+                raise TrialRunnerError("host requires the frozen Swedish public suite") from None
         emit_stage("admission")
         admission_context = admit_trial(
             suite=suite,
@@ -408,6 +428,11 @@ def run_trial(
             admitted_state = admission.admitted_state
             subject = admission.subject
             agent = admission.agent
+            if suite.experiment.get("id") == "swlang001-dev-trials":
+                if (completion_host is None or campaign is None or admission.legacy_seed
+                        or campaign["selected_definitions"] != sorted(
+                            row["definition_id"] for row in suite.trial_definitions())):
+                    raise TrialRunnerError("Swedish exchange requires a host and full campaign")
             oracle = admission.oracle
             subject_prepare = admission.subject_prepare
             agent_prepare = admission.agent_prepare
@@ -432,6 +457,8 @@ def run_trial(
                     campaign=campaign,
                     admission=admission,
                 )
+                if completion_host is not None and authority_epoch_binding.epoch != 1:
+                    raise TrialRunnerError("Swedish completion authority changed")
                 trial_id = campaign_trial_id(
                     campaign=campaign,
                     admission=admission,
@@ -616,7 +643,14 @@ def run_trial(
                 )
                 emit_stage("agent-execution")
                 try:
-                    agent_observation = agent.run(context, resolved_prompt, subject)
+                    if completion_host is not None:
+                        agent_observation = agent.run_claimed(
+                            host=completion_host, task=task, condition=expanded_condition,
+                            campaign_id=campaign["campaign_id"], definition_id=definition,
+                            trial_id=trial_id, attempt=launch_attempt, replicate_id=replicate_id,
+                        )
+                    else:
+                        agent_observation = agent.run(context, resolved_prompt, subject)
                 except Exception as exc:
                     agent_exception_traceback = traceback.format_exc()
                     agent_observation = Observation(

@@ -11,15 +11,23 @@ from __future__ import annotations
 
 import hashlib
 import json
+from copy import deepcopy
+from pathlib import Path
 import ssl
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Callable, Mapping
 from urllib.parse import urlsplit
+from urllib.error import URLError
 from urllib.request import (
     HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener,
 )
 
 from .host_input_attestation import canonical
 from .trusted_host_capture import TrustedModelRequestCapture
+
+if TYPE_CHECKING:
+    from benchmarks.adapters.swedish import CompletionHost
+    from .admission import CompletionAttempt
+    from .suite import SuiteDefinition
 
 MAX_BODY_BYTES = 8_388_608
 MAX_RESPONSE_BYTES = 2_097_152
@@ -95,6 +103,7 @@ def _send_verified_https_chat(
     api_key: str,
     timeout_seconds: int,
     accept_sse: bool,
+    distinguish_timeout: bool = False,
 ) -> tuple[int, bytes]:
     """Shared single-attempt provider boundary; no retries or leaked bodies."""
     # The caller MUST mark its transport attempt before calling this helper.
@@ -135,9 +144,12 @@ def _send_verified_https_chat(
                     or not parsed["choices"]):
                 raise ValueError("invalid-openai-compatible-provider-response")
         return status, body
-    except Exception:
+    except Exception as exc:
         # URLs, provider exceptions, credentials and response bodies may contain
         # secrets. Never expose them or convert partial responses into evidence.
+        if distinguish_timeout and (isinstance(exc, TimeoutError) or
+                (isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))):
+            raise TimeoutError("provider-submission-timed-out") from None
         raise ValueError("provider-submission-unverified") from None
 
 
@@ -301,3 +313,82 @@ def dispatch_verified_pre_exposure_chat_response(**kwargs: Any) -> bytes:
     """Host-only response bytes; never written to local trial artifacts."""
     _, body = _dispatch_verified_pre_exposure_chat_request(**kwargs)
     return body
+
+
+def swedish_completion_host(
+    *, suite: SuiteDefinition, results_root: Path, expected_campaign_id: str,
+    condition_id: str, endpoint: str, approved_origin: str, api_key: str,
+    verification_key: bytes,
+    reserve: Callable[[CompletionAttempt, bytes, str, int], bool],
+    observe: Callable[[CompletionAttempt, bytes, int, bytes], bytes | None],
+) -> CompletionHost:
+    """Bind the host's transport and observer to one admitted public DEV slot.
+
+    The privileged observer must independently check the serving identity,
+    reserve the authorized spend once, and retain the original exchange.
+    No credential or invocation authority is accepted from a suite.
+    """
+    from benchmarks.adapters.swedish import Capture, CompletionHost, assignment
+    from benchmarks.swedish_language.trials import validate_suite
+    from . import campaign_authority as authority
+    from .admission import CompletionAttempt
+
+    url = _endpoint(endpoint, approved_origin=approved_origin)
+    if (type(api_key) is not str or not 1 <= len(api_key) <= 4096
+            or not api_key.isascii() or not api_key.isprintable() or not api_key.strip()
+            or not callable(reserve) or not callable(observe)):
+        raise ValueError("invalid Swedish host configuration")
+    destination = hashlib.sha256(url.encode()).hexdigest()
+    suite = deepcopy(suite)
+    validate_suite(suite)
+    campaign = authority.read_campaign(results_root)
+    authority.verify_campaign_suite_authority(suite=suite, campaign=campaign)
+    rows = suite.trial_definitions()
+    if (campaign["campaign_id"] != expected_campaign_id
+            or campaign.get("backend", "native") != "native"
+            or condition_id not in suite.agents
+            or campaign["selected_definitions"] != sorted(row["definition_id"] for row in rows)):
+        raise ValueError("unapproved Swedish campaign or condition")
+    selected = {row["definition_id"]: row for row in rows if row["condition_id"] == condition_id}
+    condition = suite.expanded_condition(next(
+        c for c in suite.experiment["conditions"] if c["id"] == condition_id))
+
+    def exchange(expected: CompletionAttempt, request: bytes, timeout: int) -> Capture:
+        if (type(expected) is not CompletionAttempt or expected.definition_id not in selected
+                or type(request) is not bytes or not 0 < len(request) <= MAX_RESPONSE_BYTES
+                or type(timeout) is not int or authority.read_campaign(results_root) != campaign):
+            raise ValueError("invalid Swedish exchange")
+        definition = expected.definition_id
+        row = selected[definition]
+        task = suite.tasks[row["task_id"]]
+        claims, _ = authority.read_launch_lineage(results_root, campaign, only_definition=definition)
+        claim = claims.get(definition)
+        active = authority.active_event_path(results_root, definition, expected.attempt)
+        if (not claim or not active.is_file() or active.is_symlink()
+                or (results_root / expected.trial_id).exists()
+                or timeout != task["budgets"]["timeout_seconds"]):
+            raise ValueError("inactive Swedish launch")
+        bound, payload = assignment(
+            task=task, condition=condition, campaign_id=expected_campaign_id,
+            definition_id=definition, trial_id=claim["trial_id"], attempt=claim["attempt"],
+            replicate_id=row["replicate_id"],
+        )
+        if bound != expected or request != payload:
+            raise ValueError("Swedish assignment drift")
+        try:
+            if reserve(bound, payload, destination, timeout) is not True:
+                raise ValueError("reservation denied")
+            status, body = _send_verified_https_chat(
+                url=url, serialized_model_request=payload, api_key=api_key,
+                timeout_seconds=timeout, accept_sse=False, distinguish_timeout=True,
+            )
+            if status != 200:
+                raise ValueError("incomplete exchange")
+            receipt = observe(bound, payload, status, body)
+            return Capture(payload, body, receipt)
+        except TimeoutError:
+            raise TimeoutError("Swedish exchange timed out") from None
+        except Exception:
+            raise ValueError("Swedish exchange unverified") from None
+
+    return CompletionHost(expected_campaign_id, condition_id, verification_key, exchange)

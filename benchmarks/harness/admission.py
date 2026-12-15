@@ -510,6 +510,17 @@ def admit_trial(
     )
 
     agent_definition = suite.agents[str(condition["agent"])]
+    if (agent_definition["adapter"] == "swlang001-completion"
+            or suite.experiment.get("id") == "swlang001-dev-trials"
+            or suite.experiment.get("suite") == "SWLANG001DEV001"):
+        from benchmarks.swedish_language.trials import validate_suite
+
+        if local_source is None:
+            raise TrialAdmissionError("Swedish development trials require a pinned local source")
+        try:
+            validate_suite(suite)
+        except ValueError:
+            raise TrialAdmissionError("invalid Swedish development suite") from None
     temporary_parent = None
     if agent_definition["adapter"] == "oh-goon":
         try:
