@@ -120,6 +120,14 @@ oracle 40/40 score **never proves real Swedish comprehension**.
 
 ## What must improve before a real Swedish LLM leaderboard
 
+The [SWLANG001 development protocol](PROTOCOL_SWLANG001_DEV.md) maps
+all eight tracks to versioned graders. Its new SWLANG001DEV001 controls
+add 30 public cases in contrast groups for syntax, reference, logic,
+pragmatics and reading. Run
+`python -m benchmarks.swedish_language.development validate` to verify
+their source and obtain the exact 60-presentation input digest.
+These controls have their own denominators and provisional labels.
+
 The [LING002 and SWLANG001 plan](../linguistic_meaning/SWEDISH_LANGUAGE_EVALUATION.md)
 sets out the source dependencies, proposed pull requests and acceptance tests
 for the hidden cohort and real model comparison.
