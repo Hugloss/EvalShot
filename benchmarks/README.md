@@ -632,3 +632,18 @@ claim independent Swedish proficiency from public provisional gold.
 This version is distinct from the original 24-case LING001
 compound/figurative/synonym-sense source: **no cases, gold or
 historic receipts were rewritten or silently aggregated**.
+
+## SWLANGMATRIX001 — Comparative Swedish language *matrix*, not a leaderboard
+
+The independent [two-suite Swedish LLM matrix](swedish_language/MATRIX.md)
+regrades **both** frozen source families (original LING001
+24 cases/3 skills, new SWLANGDEV001 40 cases/5 skills)
+against the same 2–12 model IDs and exact revision claims,
+with independent per-suite oracle/paired evidence. The
+result explicitly keeps all **eight 8-case categories**
+and original 24/40 denominators separate. A missing model,
+changed revision, malformed answer, forged source or
+incomplete prediction file invalidates the combined report.
+It reports **no pooled 64-case accuracy**, no winner,
+no model inference attestation and no general Swedish
+proficiency conclusion from the public development corpora.
