@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 from .evidence_lifecycle import project_evidence_lifecycle
 
 if TYPE_CHECKING:
-    from .admission import CompletionAttempt
+    from .admission import ModelCompletionAttempt
 
 SCHEMA = "agentscookbook.host-model-input-attestation.v1"
 REPORT_SCHEMA = "agentscookbook.host-input-verification.v1"
@@ -278,6 +278,9 @@ def verify_host_attestations(
 
 COMPLETION_SCHEMA = "evalshot.swlang001-completion.v1"
 COMPLETION_DOMAIN = COMPLETION_SCHEMA.encode("ascii") + b"\x00"
+MODEL_COMPLETION_SCHEMA = "evalshot.model-completion.v1"
+MODEL_COMPLETION_DOMAIN = MODEL_COMPLETION_SCHEMA.encode("ascii") + b"\x00"
+MAX_COMPLETION_BYTES = 2_097_152
 
 
 def _completion_object(raw: bytes) -> dict:
@@ -308,7 +311,7 @@ def _message_text(message: object, role: str) -> str:
     return message["content"]
 
 
-def _check_completion_request(request: dict, expected: CompletionAttempt) -> None:
+def _check_completion_request(request: dict, expected: ModelCompletionAttempt) -> None:
     if (set(request) != {"model", "messages", "temperature", "max_tokens"}
             or request["model"] != expected.model_id
             or type(request["messages"]) is not list or len(request["messages"]) != 2
@@ -324,7 +327,7 @@ def _check_completion_request(request: dict, expected: CompletionAttempt) -> Non
         raise ValueError("completion assignment drift")
 
 
-def _check_completion_response(response: dict, expected: CompletionAttempt) -> None:
+def _check_completion_response(response: dict, expected: ModelCompletionAttempt) -> None:
     if (set(response) - {"model", "choices", "id", "object", "created", "usage"}
             or response.get("model") != expected.model_id
             or type(response.get("choices")) is not list or len(response["choices"]) != 1
@@ -344,32 +347,37 @@ def _check_completion_response(response: dict, expected: CompletionAttempt) -> N
 
 
 def verify_completion_receipt(
-    *, expected: CompletionAttempt, receipt: bytes | None, request: bytes,
+    *, expected: ModelCompletionAttempt, receipt: bytes | None, request: bytes,
     response: bytes, key: bytes,
 ) -> dict[str, Any]:
     """Compare one private capture against independent inputs. No model or file I/O."""
-    from .admission import CompletionAttempt
+    from .admission import CompletionAttempt, ModelCompletionAttempt
 
+    # Select the protocol from the independent assignment, never from the receipt.
+    # Unknown assignments retain the original rejection report and cannot match.
+    general = type(expected) is ModelCompletionAttempt
     report = {
-        "schema": "evalshot.swlang001-completion-check.v1",
+        "schema": ("evalshot.model-completion-check.v1" if general
+                   else "evalshot.swlang001-completion-check.v1"),
         "status": "MISSING" if receipt is None else "REJECTED",
         "receipt_sha256": None, "campaign_qualification": "UNQUALIFIED",
         "trial_admitted": False, "model_identity_attested": False,
         "model_inference_verified": False,
     }
-    if (type(expected) is not CompletionAttempt or type(key) is not bytes
+    if ((not general and type(expected) is not CompletionAttempt) or type(key) is not bytes
             or not 32 <= len(key) <= 4096 or type(receipt) is not bytes
             or not 0 < len(receipt) <= 16_384
-            or any(type(raw) is not bytes or not 0 < len(raw) <= 2_097_152
+            or any(type(raw) is not bytes or not 0 < len(raw) <= MAX_COMPLETION_BYTES
                    for raw in (request, response))):
         return report
     try:
+        domain = MODEL_COMPLETION_DOMAIN if general else COMPLETION_DOMAIN
         observed = _completion_object(receipt)
         mac = observed.pop("mac_sha256", None)
         # Reconstruct the entire authenticated record independently. Compare
         # canonical bytes so JSON true, 1 and 1.0 cannot impersonate each other.
         binding = canonical({
-            "schema": COMPLETION_SCHEMA, "attempt": asdict(expected),
+            "schema": expected.receipt_schema, "attempt": asdict(expected),
             "request_bytes": len(request), "response_bytes": len(response),
             "response_sha256": hashlib.sha256(response).hexdigest(),
             "http_status": 200, "finish_reason": "stop",
@@ -377,7 +385,7 @@ def verify_completion_receipt(
         if (not _hex64(mac) or canonical(observed) != binding
                 or hashlib.sha256(request).hexdigest() != expected.request_sha256
                 or not hmac.compare_digest(mac, hmac.new(
-                    key, COMPLETION_DOMAIN + binding, hashlib.sha256,
+                    key, domain + binding, hashlib.sha256,
                 ).hexdigest())):
             return report
         _check_completion_request(_completion_object(request), expected)

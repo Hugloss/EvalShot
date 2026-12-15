@@ -1,4 +1,4 @@
-"""Synthetic SWLANG001 host assertions. No model or provider traffic."""
+"""Synthetic model completion and SWLANG001 receipts. No provider traffic."""
 
 from dataclasses import asdict, replace
 import hashlib
@@ -6,7 +6,7 @@ import hmac
 import json
 import unittest
 
-from benchmarks.harness.admission import CompletionAttempt
+from benchmarks.harness.admission import CompletionAttempt, ModelCompletionAttempt
 from benchmarks.harness.host_input_attestation import verify_completion_receipt
 
 
@@ -42,15 +42,17 @@ class CompletionReceiptTests(unittest.TestCase):
             runtime_sha256=sha(b"runtime"), settings_sha256=sha(encode(self.settings)),
         )
 
-    def capture(self, *, request=None, response=None, domain=b"evalshot.swlang001-completion.v1\0",
-                fields=None):
+    def capture(self, *, request=None, response=None, schema="evalshot.swlang001-completion.v1",
+                domain=None, fields=None):
         # Independently build a test-only keyed assertion, including for bad
         # envelopes. A good MAC alone must never pass the semantic checks.
         request = encode(self.request) if request is None else request
         response = encode(self.response) if response is None else response
         expected = replace(self.expected, request_sha256=sha(request))
+        if domain is None:
+            domain = schema.encode("ascii") + b"\0"
         record = {
-            "schema": "evalshot.swlang001-completion.v1", "attempt": asdict(expected),
+            "schema": schema, "attempt": asdict(expected),
             "request_bytes": len(request), "response_bytes": len(response),
             "response_sha256": sha(response), "http_status": 200, "finish_reason": "stop",
             **(fields or {}),
@@ -59,10 +61,10 @@ class CompletionReceiptTests(unittest.TestCase):
         return dict(expected=expected, request=request, response=response,
                     receipt=encode(record), key=self.key)
 
-    def check(self, capture, status="REJECTED"):
+    def check(self, capture, status="REJECTED", schema="evalshot.swlang001-completion-check.v1"):
         result = verify_completion_receipt(**capture)
         self.assertEqual(result, {
-            "schema": "evalshot.swlang001-completion-check.v1", "status": status,
+            "schema": schema, "status": status,
             "receipt_sha256": sha(capture["receipt"]) if status == "MATCHED" else None,
             "campaign_qualification": "UNQUALIFIED", "trial_admitted": False,
             "model_identity_attested": False, "model_inference_verified": False,
@@ -70,9 +72,43 @@ class CompletionReceiptTests(unittest.TestCase):
 
     def test_synthetic_match_is_repeatable_and_unqualified(self):
         capture = self.capture()
+        # This synthetic receipt predates the general completion protocol.
+        self.assertEqual(sha(capture["receipt"]),
+                         "05f8ab2da15dd4051cf37bafe1b4c774cc6c4d6d5c2f1c237f1413d382cbf2c2")
         self.check(capture, "MATCHED")
         self.check(capture, "MATCHED")
         self.check({**capture, "receipt": None}, "MISSING")
+
+    def test_completion_protocol_comes_from_the_admitted_attempt(self):
+        generic = "evalshot.model-completion.v1"
+        report = "evalshot.model-completion-check.v1"
+        legacy = self.capture()
+        self.check(self.capture(schema=generic))
+        self.check(self.capture(domain=generic.encode("ascii") + b"\0"))
+
+        # The same frozen messages and key can be used without Swedish choice arms.
+        fields = asdict(self.expected)
+        fields.pop("arm")
+        self.expected = ModelCompletionAttempt(**fields)
+        capture = self.capture(schema=generic)
+        self.assertEqual(json.loads(capture["receipt"])["attempt"], fields)
+        self.check(capture, "MATCHED", report)
+        self.check({**capture, "receipt": None}, "MISSING", report)
+        for invalid in (
+            self.capture(),  # Signed with a Swedish schema and domain, but no arm.
+            self.capture(schema=generic, domain=b"evalshot.swlang001-completion.v1\0"),
+            {**capture, "receipt": legacy["receipt"]},
+            {**capture, "response": capture["response"] + b" "},
+            {**capture, "expected": replace(self.expected, attempt=2)},
+            {**capture, "key": b"X" * 32},
+        ):
+            self.check(invalid, schema=report)
+        self.check({**legacy, "receipt": capture["receipt"]})
+
+        class UnknownAttempt(ModelCompletionAttempt):
+            pass
+
+        self.check({**capture, "expected": UnknownAttempt(**fields)})
 
     def test_optional_metadata_bound_to_original_bytes(self):
         self.response.update(id="private-id", object="chat.completion", created=1,

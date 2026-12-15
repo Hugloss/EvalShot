@@ -13,11 +13,12 @@ import time
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, ClassVar, Iterator
 
 from benchmarks.adapters.codex import seed_codex_auth
-from benchmarks.adapters.registry import build_agent, build_oracle, build_subject
+from benchmarks.adapters.registry import build_agent, build_oracle, build_subject, completion_adapter
 from benchmarks.harness.contamination import classify_contamination
+from benchmarks.harness.host_input_attestation import COMPLETION_SCHEMA, MODEL_COMPLETION_SCHEMA
 from benchmarks.harness.identity import definition_id, digest, execution_id
 from benchmarks.harness.model import (
     Observation,
@@ -47,12 +48,15 @@ class TrialAdmissionError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class CompletionAttempt:
-    """Expected SWLANG001 host binding, supplied separately from observed bytes.
+class ModelCompletionAttempt:
+    """Expected model host binding, supplied separately from observed bytes.
 
     The campaign owner supplies the durable trial ID and launch claim. This
     value object cannot claim a launch or establish that a trial was admitted.
     """
+
+    receipt_schema: ClassVar[str] = MODEL_COMPLETION_SCHEMA
+    exchange_schema: ClassVar[str] = "evalshot.model-exchange.v1"
 
     campaign_id: str
     definition_id: str
@@ -60,7 +64,6 @@ class CompletionAttempt:
     attempt: int
     replicate_id: int
     case_id: str
-    arm: str
     manifest_sha256: str
     input_sha256: str
     prompt_sha256: str
@@ -80,10 +83,24 @@ class CompletionAttempt:
             raise ValueError("invalid completion assignment digest")
         if (type(self.attempt) is not int or not 1 <= self.attempt < 2**63
                 or type(self.replicate_id) is not int or not 0 <= self.replicate_id < 2**63
-                or type(self.arm) is not str or self.arm not in ("original", "swapped")
                 or any(type(name) is not str or not re.fullmatch(
                     r"[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}", name,
                 ) for name in (self.case_id, self.model_id))):
+            raise ValueError("invalid completion assignment")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CompletionAttempt(ModelCompletionAttempt):
+    """Original SWLANG001 assignment, including its paired presentation order."""
+
+    receipt_schema: ClassVar[str] = COMPLETION_SCHEMA
+    exchange_schema: ClassVar[str] = "evalshot.swlang001-exchange.v1"
+
+    arm: str
+
+    def __post_init__(self) -> None:
+        ModelCompletionAttempt.__post_init__(self)
+        if type(self.arm) is not str or self.arm not in ("original", "swapped"):
             raise ValueError("invalid completion assignment")
 
 
@@ -510,17 +527,15 @@ def admit_trial(
     )
 
     agent_definition = suite.agents[str(condition["agent"])]
-    if (agent_definition["adapter"] == "swlang001-completion"
-            or suite.experiment.get("id") == "swlang001-dev-trials"
-            or suite.experiment.get("suite") == "SWLANG001DEV001"):
-        from benchmarks.swedish_language.trials import validate_suite
-
+    if completion := completion_adapter(suite):
+        if task_id not in suite.experiment["tasks"] or task["id"] != task_id:
+            raise TrialAdmissionError("completion task is outside the experiment")
         if local_source is None:
-            raise TrialAdmissionError("Swedish development trials require a pinned local source")
+            raise TrialAdmissionError("completion trials require a pinned local source")
         try:
-            validate_suite(suite)
-        except ValueError:
-            raise TrialAdmissionError("invalid Swedish development suite") from None
+            completion.validate_suite(suite, condition=expanded_condition, task=task)
+        except ValueError as exc:
+            raise TrialAdmissionError(str(exc)) from None
     temporary_parent = None
     if agent_definition["adapter"] == "oh-goon":
         try:

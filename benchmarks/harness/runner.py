@@ -9,11 +9,10 @@ from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable
+from typing import Any, Callable
 
-if TYPE_CHECKING:
-    from benchmarks.adapters.swedish import CompletionHost
-
+from benchmarks.adapters.completion import CompletionHost
+from benchmarks.adapters.registry import completion_adapter
 from benchmarks.harness.admission import TrialAdmissionError, admit_trial
 from benchmarks.harness.bundle import verify_bundle
 from benchmarks.harness.bundle_writer import BundlePublicationError, publish_bundle
@@ -27,6 +26,7 @@ from benchmarks.harness.campaign_authority import (
     record_interrupted_attempt,
     retire_completed_events,
     start_attempt_events,
+    verify_campaign_suite_authority,
     verify_trial_authority,
 )
 from benchmarks.harness.contamination import classify_contamination
@@ -385,21 +385,20 @@ def run_trial(
             on_progress(value)
 
     try:
-        if completion_host is not None:
-            from benchmarks.adapters.swedish import CompletionHost
-            from benchmarks.swedish_language.trials import validate_suite
-
-            if (type(completion_host) is not CompletionHost or campaign is None
+        completion = completion_adapter(suite)
+        if completion is not None or completion_host is not None:
+            if (completion is None or type(completion_host) is not CompletionHost
+                    or campaign is None or campaign.get("backend", "native") != "native"
                     or completion_host.campaign_id != campaign.get("campaign_id")
                     or completion_host.condition_id != condition_id):
                 raise TrialRunnerError("completion host outside selected campaign condition")
             # Callbacks can retain the caller's mutable suite. Keep the approved
             # payload and model pins stable from admission through dispatch.
             suite, campaign = deepcopy(suite), deepcopy(campaign)
-            try:
-                validate_suite(suite)
-            except ValueError:
-                raise TrialRunnerError("host requires the frozen Swedish public suite") from None
+            verify_campaign_suite_authority(suite=suite, campaign=campaign)
+            if campaign["selected_definitions"] != sorted(
+                    row["definition_id"] for row in suite.trial_definitions()):
+                raise TrialRunnerError("completion requires the full admitted campaign")
         emit_stage("admission")
         admission_context = admit_trial(
             suite=suite,
@@ -428,11 +427,6 @@ def run_trial(
             admitted_state = admission.admitted_state
             subject = admission.subject
             agent = admission.agent
-            if suite.experiment.get("id") == "swlang001-dev-trials":
-                if (completion_host is None or campaign is None or admission.legacy_seed
-                        or campaign["selected_definitions"] != sorted(
-                            row["definition_id"] for row in suite.trial_definitions())):
-                    raise TrialRunnerError("Swedish exchange requires a host and full campaign")
             oracle = admission.oracle
             subject_prepare = admission.subject_prepare
             agent_prepare = admission.agent_prepare
@@ -458,7 +452,7 @@ def run_trial(
                     admission=admission,
                 )
                 if completion_host is not None and authority_epoch_binding.epoch != 1:
-                    raise TrialRunnerError("Swedish completion authority changed")
+                    raise TrialRunnerError("completion authority changed")
                 trial_id = campaign_trial_id(
                     campaign=campaign,
                     admission=admission,
@@ -645,7 +639,7 @@ def run_trial(
                 try:
                     if completion_host is not None:
                         agent_observation = agent.run_claimed(
-                            host=completion_host, task=task, condition=expanded_condition,
+                            host=completion_host, suite=suite, task=task, condition=expanded_condition,
                             campaign_id=campaign["campaign_id"], definition_id=definition,
                             trial_id=trial_id, attempt=launch_attempt, replicate_id=replicate_id,
                         )

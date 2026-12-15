@@ -26,8 +26,8 @@ from .host_input_attestation import canonical
 from .trusted_host_capture import TrustedModelRequestCapture
 
 if TYPE_CHECKING:
-    from benchmarks.adapters.swedish import CompletionHost
-    from .admission import CompletionAttempt
+    from benchmarks.adapters.completion import Capture, CompletionHost
+    from .admission import ModelCompletionAttempt
     from .suite import SuiteDefinition
 
 MAX_BODY_BYTES = 8_388_608
@@ -113,6 +113,7 @@ def _send_verified_https_chat(
     accept_sse: bool,
     distinguish_timeout: bool = False,
     deadline: float | None = None,
+    max_response_bytes: int = MAX_RESPONSE_BYTES,
 ) -> tuple[int, bytes]:
     """Shared single-attempt provider boundary; no retries or leaked bodies."""
     # The caller MUST mark its transport attempt before calling this helper.
@@ -130,20 +131,20 @@ def _send_verified_https_chat(
                 "Accept": "text/event-stream" if accept_sse else "application/json",
             },
         )
-        # TLS setup also consumes the Swedish exchange budget. A socket
+        # TLS setup also consumes the completion budget. A socket
         # timeout alone cannot enforce the external host's hard deadline.
         if deadline is not None:
             timeout_seconds = min(timeout_seconds, _remaining_seconds(deadline))
         with opener.open(req, timeout=timeout_seconds) as response:
             status = response.status
-            body = response.read(MAX_RESPONSE_BYTES + 1)
+            body = response.read(max_response_bytes + 1)
             headers = getattr(response, "headers", None)
             content_type = (
                 headers.get("Content-Type", "") if headers is not None else ""
             )
         if (type(status) is not int or not 200 <= status < 300
                 or not isinstance(body, bytes)
-                or not 0 < len(body) <= MAX_RESPONSE_BYTES):
+                or not 0 < len(body) <= max_response_bytes):
             raise ValueError("provider-response-incomplete")
         if accept_sse:
             if (not isinstance(content_type, str)
@@ -328,76 +329,83 @@ def dispatch_verified_pre_exposure_chat_response(**kwargs: Any) -> bytes:
     return body
 
 
-def swedish_completion_host(
+def completion_host(
     *, suite: SuiteDefinition, results_root: Path, expected_campaign_id: str,
     condition_id: str, endpoint: str, approved_origin: str, api_key: str,
     verification_key: bytes,
-    reserve: Callable[[CompletionAttempt, bytes, str, int], bool],
-    observe: Callable[[CompletionAttempt, bytes, int, bytes], bytes | None],
+    reserve: Callable[[ModelCompletionAttempt, bytes, str, int], bool],
+    observe: Callable[[ModelCompletionAttempt, bytes, int, bytes], bytes | None],
 ) -> CompletionHost:
-    """Bind the host's transport and observer to one admitted public DEV slot.
+    """Bind the host's transport and observer to one admitted model condition.
 
     The privileged observer must independently check the serving identity,
     reserve the authorized spend once, and retain the original exchange.
     No credential or invocation authority is accepted from a suite.
     """
-    from benchmarks.adapters.swedish import Capture, CompletionHost, assignment
-    from benchmarks.swedish_language.trials import validate_suite
+    from benchmarks.adapters.completion import Capture, CompletionHost, response_limit
+    from benchmarks.adapters.registry import completion_adapter
     from . import campaign_authority as authority
-    from .admission import CompletionAttempt
+    from .admission import CompletionAttempt, ModelCompletionAttempt
 
     url = _endpoint(endpoint, approved_origin=approved_origin)
     if (type(api_key) is not str or not 1 <= len(api_key) <= 4096
             or not api_key.isascii() or not api_key.isprintable() or not api_key.strip()
             or not callable(reserve) or not callable(observe)):
-        raise ValueError("invalid Swedish host configuration")
+        raise ValueError("invalid completion host configuration")
     destination = hashlib.sha256(url.encode()).hexdigest()
     suite = deepcopy(suite)
-    validate_suite(suite)
+    adapter = completion_adapter(suite)
+    if adapter is None:
+        raise ValueError("host requires a completion suite")
+    selected_condition = next(
+        (c for c in suite.experiment["conditions"] if c["id"] == condition_id), None
+    )
+    if selected_condition is None:
+        raise ValueError("unknown completion condition")
+    condition = suite.expanded_condition(selected_condition)
+    adapter.validate_suite(suite, condition=condition)
     campaign = authority.read_campaign(results_root)
     authority.verify_campaign_suite_authority(suite=suite, campaign=campaign)
     rows = suite.trial_definitions()
     if (campaign["campaign_id"] != expected_campaign_id
             or campaign.get("backend", "native") != "native"
-            or condition_id not in suite.agents
             or campaign["selected_definitions"] != sorted(row["definition_id"] for row in rows)):
-        raise ValueError("unapproved Swedish campaign or condition")
+        raise ValueError("unapproved completion campaign or condition")
     selected = {row["definition_id"]: row for row in rows if row["condition_id"] == condition_id}
-    condition = suite.expanded_condition(next(
-        c for c in suite.experiment["conditions"] if c["id"] == condition_id))
 
-    def require_active(expected: CompletionAttempt) -> None:
+    def require_active(expected: ModelCompletionAttempt) -> None:
         definition = expected.definition_id
         if authority.read_campaign(results_root) != campaign:
-            raise ValueError("invalid Swedish campaign")
+            raise ValueError("invalid completion campaign")
         claims, _ = authority.read_launch_lineage(results_root, campaign, only_definition=definition)
         claim = claims.get(definition)
         active = authority.active_event_path(results_root, definition, expected.attempt)
         final = results_root / expected.trial_id
         if (not claim or claim["trial_id"] != expected.trial_id or claim["attempt"] != expected.attempt
                 or not active.is_file() or active.is_symlink() or final.exists() or final.is_symlink()):
-            raise ValueError("inactive Swedish launch")
+            raise ValueError("inactive completion launch")
 
-    def exchange(expected: CompletionAttempt, request: bytes, timeout: int) -> Capture:
+    def exchange(expected: ModelCompletionAttempt, request: bytes, timeout: int) -> Capture:
         started = monotonic()
-        if (type(expected) is not CompletionAttempt or expected.definition_id not in selected
+        if (type(expected) not in (ModelCompletionAttempt, CompletionAttempt)
+                or expected.definition_id not in selected
                 or type(request) is not bytes or not 0 < len(request) <= MAX_RESPONSE_BYTES
                 or type(timeout) is not int):
-            raise ValueError("invalid Swedish exchange")
+            raise ValueError("invalid completion exchange")
         definition = expected.definition_id
         row = selected[definition]
         task = suite.tasks[row["task_id"]]
         if timeout != task["budgets"]["timeout_seconds"]:
-            raise ValueError("invalid Swedish timeout")
+            raise ValueError("invalid completion timeout")
         deadline = started + timeout
         require_active(expected)
-        bound, payload = assignment(
-            task=task, condition=condition, campaign_id=expected_campaign_id,
+        bound, payload = adapter.assignment(
+            suite=suite, task=task, condition=condition, campaign_id=expected_campaign_id,
             definition_id=definition, trial_id=expected.trial_id, attempt=expected.attempt,
             replicate_id=row["replicate_id"],
         )
         if bound != expected or request != payload:
-            raise ValueError("Swedish assignment drift")
+            raise ValueError("completion assignment drift")
         try:
             _remaining_seconds(deadline)
             reserved = reserve(bound, payload, destination, timeout)
@@ -408,15 +416,25 @@ def swedish_completion_host(
             status, body = _send_verified_https_chat(
                 url=url, serialized_model_request=payload, api_key=api_key,
                 timeout_seconds=_remaining_seconds(deadline), deadline=deadline,
-                accept_sse=False, distinguish_timeout=True,
+                accept_sse=False, distinguish_timeout=True, max_response_bytes=response_limit(task),
             )
             if status != 200:
                 raise ValueError("incomplete exchange")
             receipt = observe(bound, payload, status, body)
             return Capture(payload, body, receipt)
         except TimeoutError:
-            raise TimeoutError("Swedish exchange timed out") from None
+            raise TimeoutError("completion exchange timed out") from None
         except Exception:
-            raise ValueError("Swedish exchange unverified") from None
+            raise ValueError("completion exchange unverified") from None
 
     return CompletionHost(expected_campaign_id, condition_id, verification_key, exchange)
+
+
+def swedish_completion_host(*, suite: SuiteDefinition, **options) -> CompletionHost:
+    """Preserve the SWLANG001-only entry point for existing operators."""
+    from benchmarks.adapters.registry import completion_adapter
+    from benchmarks.adapters.swedish import SwedishCompletion
+
+    if completion_adapter(suite) is not SwedishCompletion:
+        raise ValueError("expected the frozen Swedish public suite")
+    return completion_host(suite=suite, **options)

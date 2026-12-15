@@ -855,6 +855,10 @@ def _observe_subject_catalogs(
 ) -> list[dict[str, Any]]:
     if not contracts:
         return []
+    from benchmarks.adapters.registry import completion_adapter
+
+    if completion_adapter(suite) is not None:
+        raise CampaignAuthorityError("tool-free completion suites cannot request subject probes")
     if on_progress is not None:
         on_progress(
             {

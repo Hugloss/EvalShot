@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from benchmarks.harness.host_input_attestation import canonical
 from benchmarks.harness.identity import canonical_json
 from benchmarks.harness.model import Observation, ParticipantIdentity, TrialContext
 from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
@@ -307,18 +308,22 @@ class ExpectedJsonOracle:
     participant_id: str
     version: str
     expected: dict[str, Any]
+    strict: bool = False
 
     def identity(self) -> ParticipantIdentity:
         return ParticipantIdentity(
             self.participant_id,
             "oracle",
             self.version,
-            {"kind": "expected-json", "expected": self.expected},
+            {"kind": "expected-json-v2" if self.strict else "expected-json", "expected": self.expected},
         )
 
     def healthcheck(self, context: TrialContext) -> Observation:
         try:
-            canonical_json(self.expected)
+            if self.strict:
+                canonical(self.expected)
+            else:
+                canonical_json(self.expected)
         except (TypeError, ValueError) as exc:
             return Observation(
                 {"healthy": False, "reason": f"invalid expected JSON: {exc}"},
@@ -338,7 +343,14 @@ class ExpectedJsonOracle:
                 "",
             )
         try:
-            actual = json.loads(final_message)
+            if self.strict:
+                actual = json.loads(final_message, object_pairs_hook=_unique_json_object)
+                # Canonical UTF-8 keeps booleans distinct from numbers and
+                # rejects non-finite numbers and unpaired Unicode surrogates.
+                passed = canonical(actual) == canonical(self.expected)
+            else:
+                actual = json.loads(final_message)
+                passed = actual == self.expected
         except json.JSONDecodeError as exc:
             return Observation(
                 {
@@ -349,7 +361,12 @@ class ExpectedJsonOracle:
                 },
                 "",
             )
-        passed = actual == self.expected
+        except (ValueError, RecursionError, OverflowError):
+            if not self.strict:
+                raise
+            return Observation(
+                {"passed": False, "valid": True, "reason": "invalid strict JSON answer"}, ""
+            )
         return Observation(
             {
                 "passed": passed,

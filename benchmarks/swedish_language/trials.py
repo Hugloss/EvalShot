@@ -1,10 +1,9 @@
 """Reconstruct the read-only, public SWLANG001DEV001 trial profile."""
 
 from copy import deepcopy
-from math import isfinite
 from pathlib import Path
-import re
 
+from benchmarks.adapters.completion import validate_model
 from benchmarks.harness.host_input_attestation import canonical
 from benchmarks.harness.identity import digest
 from benchmarks.harness.suite import SuiteDefinition
@@ -17,25 +16,6 @@ ROOT = Path(__file__).resolve().parent
 ADAPTER = "swlang001-completion"
 FAMILY = "swlang001-choice"
 _ORACLE = ("{python}", "-I", "-S", "-B", "{suite}/choice_oracle.py")
-
-
-def validate_model(config: dict) -> None:
-    """Validate a declaration without looking up a provider or its credentials."""
-    if type(config) is not dict or set(config) != {
-        "model", "weights_sha256", "provider", "temperature", "max_tokens",
-    }:
-        raise ValueError("invalid Swedish model configuration")
-    provider = config["provider"]
-    temp = config["temperature"]
-    if (type(provider) is not dict or set(provider) != {"host_build_sha256", "runtime_sha256"}
-            or any(type(pin) is not str or not compare.HASH.fullmatch(pin)
-                   for pin in (config["weights_sha256"], *provider.values()))
-            or type(config["model"]) is not str
-            or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}", config["model"])
-            or type(temp) not in (int, float) or temp < 0
-            or (type(temp) is float and not isfinite(temp))
-            or type(config["max_tokens"]) is not int or config["max_tokens"] <= 0):
-        raise ValueError("invalid Swedish model binding")
 
 
 def _agents(models: dict[str, dict]) -> dict:
