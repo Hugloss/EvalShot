@@ -28,6 +28,51 @@ Keep every draft, control, answer and report private.
    reviewers, with the same identity scheme as the author field. Check
    authority, independence and prior exposure separately.
 
+## Check earlier exposures
+
+The [prior exposure audit](PROTOCOL_SV_PRIOR.md) keeps earlier studies
+outside the candidate population. Use the same frozen draft materials and
+manifest pins. The operator supplies six public control files as exact
+bytes keyed by the paths in the [control inventory](PROTOCOL_SV_PRIOR_CONTROLS.md)
+and the original public WSD005 receipt. These inputs are required. No
+checkout, data or credentials are discovered by the checker.
+
+```python
+from benchmarks.linguistic_meaning import prior_exposure as prior
+
+candidate = prior.Batch(manifest_bytes, manifest_sha256, policy_sha256, materials)
+coverage = prior.screen(
+    candidate=candidate, controls=control_files, receipt=receipt_bytes,
+    archived=previously_viewed_batches,
+)
+```
+
+Supply a tuple of up to 16 distinct archived `Batch` objects with up to
+5,000 total rehearsal cases. Each must preserve its original pins and
+record every former candidate as viewed. Keep each prior study's review
+and split evidence intact. The candidate policy governs root comparisons.
+Pass an empty tuple when unavailable. The report marks the missing archive.
+
+The receipt alone gives the expected SweWiC population. Overlap remains
+unknown until independent authorization and verification of the full
+source. In an approved private process the owner can derive a projection
+pin with `prior.swewic_pin(receipt_bytes, splits)`. Verify it independently
+and retain it separately. Only then add `swewic=splits` and
+`swewic_sha256=reviewed_pin` to the call above. The mapping must have
+exactly the keys `train`, `dev` and `test`, each holding the corresponding
+original `ReadSplit`. Never publish the projections, member data or keys.
+
+Read `by_source` as overlapping views. The manifest's `reference` rows
+may include the same public controls as `evalshot`. A text hit compares
+individual supplied passages. A form hit compares target spellings and
+declared lemma keys. Reference rows with opaque keys alone cannot supply
+individual passages. Other family edges also count toward `direct_cases`.
+Each count is in distinct candidate cases. Use the top-level
+`direct_cases` for their union and `connected_cases` for the full set
+to withhold, including indirect links. Missing inventories have null hit
+counts. Never infer clearance from zero matches. Verify provenance and
+the complete remaining exposure history independently.
+
 ## Issue the two forms
 
 Use the Python API from the repository root in an offline operator process.
@@ -89,6 +134,8 @@ or permits inference.
 ```sh
 uv --offline run --no-project python -B -m unittest \
   benchmarks.tests.test_swedish_public_exposure \
+  benchmarks.tests.test_swedish_prior_controls \
+  benchmarks.tests.test_swedish_prior_exposure \
   benchmarks.tests.test_swedish_editorial \
   benchmarks.tests.test_swedish_dev_review
 ```

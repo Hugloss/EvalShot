@@ -138,9 +138,13 @@ def _families(case: dict, known_roots: bool):
 
 
 def _components(cases: list[dict], known_roots: bool) -> list[int]:
-    """Join all transitive overlaps without materializing pairwise edges."""
-    parent = list(range(len(cases)))
-    size = [1] * len(cases)
+    return _connected(len(cases), (_families(case, known_roots) for case in cases))
+
+
+def _connected(count: int, families) -> list[int]:
+    """Join typed keys across one inventory without materializing pairwise edges."""
+    parent = list(range(count))
+    size = [1] * count
 
     def find(i):
         while parent[i] != i:
@@ -149,8 +153,8 @@ def _components(cases: list[dict], known_roots: bool) -> list[int]:
         return i
 
     first = {}
-    for i, case in enumerate(cases):
-        for key in _families(case, known_roots):
+    for i, keys in zip(range(count), families, strict=True):
+        for key in keys:
             j = first.setdefault(key, i)
             if j != i:
                 a, b = find(i), find(j)
@@ -159,7 +163,7 @@ def _components(cases: list[dict], known_roots: bool) -> list[int]:
                         a, b = b, a
                     parent[b] = a
                     size[a] += size[b]
-    return [find(i) for i in range(len(cases))]
+    return [find(i) for i in range(count)]
 
 
 def audit(raw: bytes, *, expected_sha256: str, policy_sha256: str) -> tuple[dict, list]:
