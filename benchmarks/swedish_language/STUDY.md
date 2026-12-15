@@ -41,7 +41,8 @@ supply this evidence.
    Reserve separate families where the outcome of one campaign could
    influence another. Arrange authorized authors and two independent
    Swedish readers per case. Document exposure and conflicts privately.
-2. Collect 185 separate cases for each boundary stratum (compound,
+2. Use the [author worksheet](../linguistic_meaning/AUTHORING.md) to
+   collect 185 separate cases for each boundary stratum (compound,
    derivation and stem), 185 paired meaning cases, 185 figurative pairs,
    185 synonym pairs and 185 choices per other included track where
    applicable. A synonym context has two decisions. Keep both judgments
@@ -50,7 +51,8 @@ supply this evidence.
    enforce these finer targets.
 3. Run the independent [prior exposure check](../linguistic_meaning/EDITORIAL.md#check-earlier-exposures).
    For the [two-reader workflow](../linguistic_meaning/EDITORIAL.md)
-   partition the work into batches of at most 64 questions. Keep original
+   [partition the work](../linguistic_meaning/AUTHORING.md#prepare-independent-reviewer-copies)
+   into batches of at most 64 questions. Keep original
    case IDs, assignments and family keys across batches. Never split the
    final cohort audit by reviewer batch. Only a designated custodian
    can verify and record decisions. Preserve all earlier versions.
