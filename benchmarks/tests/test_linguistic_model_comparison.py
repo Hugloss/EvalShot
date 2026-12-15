@@ -68,7 +68,7 @@ class LINGCMP001Controls(unittest.TestCase):
             filename = name + ".jsonl"
             self.write_predictions(filename, kind)
             entries.append({
-                "id": name, "revision": chr(ord("a") + index) * 40,
+                "id": name, "revision": format(index + 1, "x") * 40,
                 "predictions_file": filename,
                 "model_input_sha256": self.input_digest,
                 "prompt_sha256": "c" * 64,
