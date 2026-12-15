@@ -106,6 +106,10 @@ scores exist in the original LING001 qualification.
 
 ## What belongs where next
 
+The [LING002 source readiness check](PROTOCOL_LING002_READINESS.md)
+reports missing evidence for each publisher source and intended use.
+It runs offline and leaves source admission and scoring unchanged.
+
 | Goal | Owner |
 | --- | --- |
 | Compound boundary precision/recall/F1 on CoDeRooMor | EvalShot grades approved gold; tokenizer-engine supplies boundaries; data-index/acquisition gate original rights/bytes |

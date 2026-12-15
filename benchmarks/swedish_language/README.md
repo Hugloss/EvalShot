@@ -120,6 +120,10 @@ oracle 40/40 score **never proves real Swedish comprehension**.
 
 ## What must improve before a real Swedish LLM leaderboard
 
+The [LING002 and SWLANG001 plan](../linguistic_meaning/SWEDISH_LANGUAGE_EVALUATION.md)
+sets out the source dependencies, proposed pull requests and acceptance tests
+for the hidden cohort and real model comparison.
+
 - Independently review and adjudicate each ambiguous grammar,
   reference, pragmatic and idiom judgment. Record reviewer
   disagreement as such; `null` does not mean the language is
