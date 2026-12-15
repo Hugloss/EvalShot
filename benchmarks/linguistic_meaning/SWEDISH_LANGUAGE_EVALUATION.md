@@ -26,7 +26,7 @@ Keep them as development (DEV) regressions. Build a fresh hidden test (TEST) coh
 | PR | Deliverable | Can start when |
 | --- | --- | --- |
 | 1 · #83 | [Offline source readiness check](PROTOCOL_LING002_READINESS.md) for both issues | Available for each edition and intended use |
-| 2 · #83 | Independent review records, split checks and a private TEST manifest | After PR 1 defines the required evidence. Test on authored fixtures while rights review proceeds |
+| 2 · #83 | [Private review and split audit](PROTOCOL_LING002_COHORT.md) | Available for offline checks on reference-only manifests |
 | 3 · #83 | Four separately graded linguistic tasks | Design in parallel with PR 2 using new public DEV controls |
 | 4 · #85 | Eight-track task specification and the five broader sets of controls | In parallel with PR 3. Reference the shared linguistic tasks by version |
 | 5 · #85 | Host evidence for real completions through the existing harness | Design alongside PRs 2–4 using simulated transport only |
@@ -64,6 +64,10 @@ permission for the selected provider blocks that use. A synthetic valid receipt
 exercises the positive path without admitting a real source or starting a model.
 
 ## PR 2 · Freeze the reviewed cohort
+
+The [cohort audit](cohort.py) checks the structure of private evidence.
+It can reject inconsistent references and cross-split overlap. Human
+review and independent verification of the supplied records remain necessary.
 
 - Extend [oracle review](../harness/oracle_reviews.py) to bind private review
   evidence to the exact case, source, gold and rubric versions. Propose two
