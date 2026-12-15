@@ -6,6 +6,7 @@ import dataclasses
 import hashlib
 import os
 import platform
+import re
 from collections.abc import Mapping
 import tempfile
 import time
@@ -43,6 +44,47 @@ from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
 
 class TrialAdmissionError(RuntimeError):
     pass
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CompletionAttempt:
+    """Expected SWLANG001 host binding, supplied separately from observed bytes.
+
+    The campaign owner supplies the durable trial ID and launch claim. This
+    value object cannot claim a launch or establish that a trial was admitted.
+    """
+
+    campaign_id: str
+    definition_id: str
+    trial_id: str
+    attempt: int
+    replicate_id: int
+    case_id: str
+    arm: str
+    manifest_sha256: str
+    input_sha256: str
+    prompt_sha256: str
+    request_sha256: str
+    model_id: str
+    weights_sha256: str
+    host_build_sha256: str
+    runtime_sha256: str
+    settings_sha256: str
+
+    def __post_init__(self) -> None:
+        pins = (self.campaign_id, self.definition_id, self.trial_id, self.manifest_sha256,
+                self.input_sha256, self.prompt_sha256, self.request_sha256,
+                self.weights_sha256, self.host_build_sha256, self.runtime_sha256,
+                self.settings_sha256)
+        if any(type(pin) is not str or not re.fullmatch("[0-9a-f]{64}", pin) for pin in pins):
+            raise ValueError("invalid completion assignment digest")
+        if (type(self.attempt) is not int or not 1 <= self.attempt < 2**63
+                or type(self.replicate_id) is not int or not 0 <= self.replicate_id < 2**63
+                or type(self.arm) is not str or self.arm not in ("original", "swapped")
+                or any(type(name) is not str or not re.fullmatch(
+                    r"[a-zA-Z0-9][a-zA-Z0-9._/-]{0,127}", name,
+                ) for name in (self.case_id, self.model_id))):
+            raise ValueError("invalid completion assignment")
 
 
 @dataclass(frozen=True)

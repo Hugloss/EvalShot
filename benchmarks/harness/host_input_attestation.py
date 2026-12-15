@@ -9,14 +9,18 @@ model attention, or causal application. No host emitter is shipped here.
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 import hashlib
 import hmac
 import json
 import stat
 from pathlib import Path
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, Mapping
 
 from .evidence_lifecycle import project_evidence_lifecycle
+
+if TYPE_CHECKING:
+    from .admission import CompletionAttempt
 
 SCHEMA = "agentscookbook.host-model-input-attestation.v1"
 REPORT_SCHEMA = "agentscookbook.host-input-verification.v1"
@@ -270,6 +274,119 @@ def verify_host_attestations(
             reason=str(exc) if isinstance(exc, ValueError) else "invalid-attestation",
         )
         return output
+
+
+COMPLETION_SCHEMA = "evalshot.swlang001-completion.v1"
+COMPLETION_DOMAIN = COMPLETION_SCHEMA.encode("ascii") + b"\x00"
+
+
+def _completion_object(raw: bytes) -> dict:
+    def unique(pairs: list[tuple[str, Any]]) -> dict:
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("duplicate completion field")
+        return result
+
+    obj = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    if type(obj) is not dict:
+        raise ValueError("completion object required")
+    # Check nonfinite numbers and escaped surrogates even in optional metadata.
+    # Only the original bytes are used for the request and response hashes.
+    canonical(obj)
+    return obj
+
+
+def _message_text(message: object, role: str) -> str:
+    allowed = {"role", "content"}
+    if role == "assistant":
+        allowed.update(("refusal", "tool_calls"))
+    if (type(message) is not dict or set(message) - allowed
+            or message.get("role") != role or type(message.get("content")) is not str
+            or not message["content"].strip() or message.get("refusal") is not None
+            or message.get("tool_calls") not in (None, [])):
+        raise ValueError("invalid tool-free message")
+    return message["content"]
+
+
+def _check_completion_request(request: dict, expected: CompletionAttempt) -> None:
+    if (set(request) != {"model", "messages", "temperature", "max_tokens"}
+            or request["model"] != expected.model_id
+            or type(request["messages"]) is not list or len(request["messages"]) != 2
+            or type(request["temperature"]) not in (int, float) or request["temperature"] < 0
+            or type(request["max_tokens"]) is not int or request["max_tokens"] <= 0):
+        raise ValueError("unsupported completion request")
+    prompt = _message_text(request["messages"][0], "system")
+    payload = _message_text(request["messages"][1], "user")
+    settings = {k: request[k] for k in ("temperature", "max_tokens")}
+    if (hashlib.sha256(prompt.encode()).hexdigest() != expected.prompt_sha256
+            or hashlib.sha256(payload.encode()).hexdigest() != expected.input_sha256
+            or hashlib.sha256(canonical(settings)).hexdigest() != expected.settings_sha256):
+        raise ValueError("completion assignment drift")
+
+
+def _check_completion_response(response: dict, expected: CompletionAttempt) -> None:
+    if (set(response) - {"model", "choices", "id", "object", "created", "usage"}
+            or response.get("model") != expected.model_id
+            or type(response.get("choices")) is not list or len(response["choices"]) != 1
+            or response.get("object", "chat.completion") != "chat.completion"
+            or ("id" in response and (type(response["id"]) is not str or not response["id"].strip()))
+            or ("created" in response and (
+                type(response["created"]) is not int or response["created"] < 0))
+            or (response.get("usage") is not None and type(response["usage"]) is not dict)):
+        raise ValueError("unsupported completion response")
+    choice = response["choices"][0]
+    if (type(choice) is not dict or set(choice) - {"index", "finish_reason", "message", "logprobs"}
+            or type(choice.get("index")) is not int or choice["index"] != 0
+            or choice.get("finish_reason") != "stop"
+            or (choice.get("logprobs") is not None and type(choice["logprobs"]) is not dict)):
+        raise ValueError("incomplete completion response")
+    _message_text(choice.get("message"), "assistant")
+
+
+def verify_completion_receipt(
+    *, expected: CompletionAttempt, receipt: bytes | None, request: bytes,
+    response: bytes, key: bytes,
+) -> dict[str, Any]:
+    """Compare one private capture against independent inputs. No model or file I/O."""
+    from .admission import CompletionAttempt
+
+    report = {
+        "schema": "evalshot.swlang001-completion-check.v1",
+        "status": "MISSING" if receipt is None else "REJECTED",
+        "receipt_sha256": None, "campaign_qualification": "UNQUALIFIED",
+        "trial_admitted": False, "model_identity_attested": False,
+        "model_inference_verified": False,
+    }
+    if (type(expected) is not CompletionAttempt or type(key) is not bytes
+            or not 32 <= len(key) <= 4096 or type(receipt) is not bytes
+            or not 0 < len(receipt) <= 16_384
+            or any(type(raw) is not bytes or not 0 < len(raw) <= 2_097_152
+                   for raw in (request, response))):
+        return report
+    try:
+        observed = _completion_object(receipt)
+        mac = observed.pop("mac_sha256", None)
+        # Reconstruct the entire authenticated record independently. Compare
+        # canonical bytes so JSON true, 1 and 1.0 cannot impersonate each other.
+        binding = canonical({
+            "schema": COMPLETION_SCHEMA, "attempt": asdict(expected),
+            "request_bytes": len(request), "response_bytes": len(response),
+            "response_sha256": hashlib.sha256(response).hexdigest(),
+            "http_status": 200, "finish_reason": "stop",
+        })
+        if (not _hex64(mac) or canonical(observed) != binding
+                or hashlib.sha256(request).hexdigest() != expected.request_sha256
+                or not hmac.compare_digest(mac, hmac.new(
+                    key, COMPLETION_DOMAIN + binding, hashlib.sha256,
+                ).hexdigest())):
+            return report
+        _check_completion_request(_completion_object(request), expected)
+        _check_completion_response(_completion_object(response), expected)
+    except (ValueError, RecursionError, OverflowError, TypeError):
+        # Never return a decoder error, private payload or supplied identifier.
+        return report
+    report.update(status="MATCHED", receipt_sha256=hashlib.sha256(receipt).hexdigest())
+    return report
 
 
 def main() -> int:
