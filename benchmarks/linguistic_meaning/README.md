@@ -121,7 +121,9 @@ declarations leave causal attribution unresolved.
 
 The [LING002 source readiness check](PROTOCOL_LING002_READINESS.md)
 reports missing evidence for each publisher source and intended use.
-It runs offline and leaves source admission and scoring unchanged.
+Use the [edition references](SWEDISH_SOURCE_EDITIONS.md) to identify
+the requested file pairs. The check runs offline and leaves source
+admission and scoring unchanged.
 
 The [Swedish editorial review workflow](PROTOCOL_SV_DEV_REVIEW.md)
 prepares two offline reviewer forms from the public LING002DEV001 and
@@ -130,7 +132,8 @@ collects 58 decisions. The custodian can reconcile the returns and find
 disagreements without changing the existing answer keys.
 
 For private first-party drafts, [screen individual texts](PROTOCOL_SV_EXPOSURE.md)
-against all four public inventories, then run a separate
+against the four EvalShot inventories, check
+[additional prior exposures](EDITORIAL.md#check-earlier-exposures) and run a separate
 [two-reader editorial review](EDITORIAL.md). Keep exposed examples as controls.
 Agreement alone cannot establish review independence or TEST isolation.
 
