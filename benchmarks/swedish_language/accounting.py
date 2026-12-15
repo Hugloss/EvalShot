@@ -102,6 +102,12 @@ def _gradeable(receipt: dict) -> bool:
 
 def _native_snapshot(suite: SuiteDefinition, root: Path, expected_campaign_id: str,
                      planned: dict) -> tuple[dict, list, dict]:
+    claims, _, receipts, summary = _native_evidence(suite, root, expected_campaign_id, planned)
+    return claims, receipts, summary
+
+
+def _native_evidence(suite: SuiteDefinition, root: Path, expected_campaign_id: str,
+                     planned: dict) -> tuple[dict, dict, list, dict]:
     """Verify a complete native selection and account before any suite-specific grading."""
     campaign = authority.read_campaign(root)
     authority.verify_campaign_suite_authority(suite=suite, campaign=campaign)
@@ -135,7 +141,7 @@ def _native_snapshot(suite: SuiteDefinition, root: Path, expected_campaign_id: s
     missing = planned.keys() - seen
     interrupted = missing & (claims.keys() | history.keys())
     archived = sum(map(len, history.values()))
-    return claims, receipts, {
+    return claims, history, receipts, {
         "planned": len(planned), "published": len(seen), "missing": len(missing),
         "unlaunched": len(missing - interrupted), "interrupted": len(interrupted),
         "launch_attempts": len(claims) + archived, "archived_interruptions": archived,

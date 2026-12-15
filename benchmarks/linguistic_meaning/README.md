@@ -137,6 +137,10 @@ against the four EvalShot inventories, check
 [two-reader editorial review](EDITORIAL.md). Keep exposed examples as controls.
 Agreement alone cannot establish review independence or TEST isolation.
 
+The [Swedish study planner and report](../swedish_language/STUDY.md)
+connect review coverage to the model matrix and matched tokenizer
+diagnostics. The two root cohorts have separate support requirements.
+
 For fresh TEST material, [SVTEST001](../swedish_language/HIDDEN_TEST.md)
 uses the private cohort audit, separately authenticated disclosure scope
 and independent in-memory grading. Only fictional examples are supplied.
