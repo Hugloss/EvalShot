@@ -132,6 +132,10 @@ The [LING002 and SWLANG001 plan](../linguistic_meaning/SWEDISH_LANGUAGE_EVALUATI
 sets out the source dependencies, proposed pull requests and acceptance tests
 for the hidden cohort and real model comparison.
 
+For the newer 30-case development set, the [native trial guide](TRIALS.md)
+shows how to test the full admission, receipt, grading and comparison path
+offline. An independently operated host is required for real completions.
+
 - Independently review and adjudicate each ambiguous grammar,
   reference, pragmatic and idiom judgment. Record reviewer
   disagreement as such; `null` does not mean the language is
