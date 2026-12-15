@@ -188,6 +188,11 @@ bootstrap by exact EvalShot commit, local verification, and outcome comparisons.
 
 ## Model-free checks
 
+Code changes, new language fixtures and CI can exercise the
+[model completion adapter](benchmarks/adapters/README.md#model-completion-trials)
+offline. The tests use synthetic responses and disposable keys. Live evaluation
+requires an explicitly selected host and authenticated evidence for each answer.
+
 ```sh
 uv run --no-project python -m unittest discover -s benchmarks/tests -v
 uv run --locked --group test python -m pytest tests -q

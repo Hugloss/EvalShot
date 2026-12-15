@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from benchmarks.adapters.codex import CodexAgent
+from benchmarks.adapters.completion import ModelCompletion
 from benchmarks.adapters.oh_goon import OhGoonAgent
 from benchmarks.adapters.enola import EnolaSubject
 from benchmarks.adapters.hashmarks import HashmarksSubject
@@ -18,10 +19,32 @@ from benchmarks.adapters.oracles import (
     RepositoryLocationOracle,
 )
 from benchmarks.adapters.subjects import NoneSubject
+from benchmarks.harness.suite import SuiteDefinition
 
 
 class AdapterConfigurationError(ValueError):
     pass
+
+
+def _completion_type(adapter: str) -> type[ModelCompletion] | None:
+    if adapter == ModelCompletion.adapter:
+        return ModelCompletion
+    if adapter == "swlang001-completion":
+        from .swedish import SwedishCompletion
+
+        return SwedishCompletion
+    return None
+
+
+def completion_adapter(suite: SuiteDefinition) -> type[ModelCompletion] | None:
+    """Keep the frozen Swedish validator even if a participant was substituted."""
+    if (suite.experiment.get("id") == "swlang001-dev-trials"
+            or suite.experiment.get("suite") == "SWLANG001DEV001"):
+        return _completion_type("swlang001-completion")
+    for condition in suite.experiment.get("conditions", ()):
+        if adapter := _completion_type(suite.agents[condition["agent"]].get("adapter", "")):
+            return adapter
+    return None
 
 
 def build_subject(definition: dict[str, Any]):
@@ -41,12 +64,9 @@ def build_subject(definition: dict[str, Any]):
 def build_agent(definition: dict[str, Any], *, budgets: dict[str, Any], suite_root: Path | None = None):
     adapter = definition["adapter"]
     config = definition.get("configuration", {})
-    if adapter == "swlang001-completion":
-        from .swedish import SwedishCompletion
-        from benchmarks.swedish_language.trials import validate_model
-
-        validate_model(config)
-        return SwedishCompletion(definition["id"], config)
+    if completion := _completion_type(adapter):
+        completion.validate_config(config)
+        return completion(definition["id"], config)
 
     timeout_seconds = min(
         int(config.get("timeout_seconds", budgets["timeout_seconds"])),
@@ -182,7 +202,7 @@ def build_oracle(definition: dict[str, Any], *, timeout_seconds: int, suite_root
     adapter = definition["adapter"]
     identity = definition["identity"]
     config = definition["configuration"]
-    if adapter == "expected-json":
+    if adapter in ("expected-json", "expected-json-v2"):
         expected = config.get("expected")
         if not isinstance(expected, dict):
             raise AdapterConfigurationError(
@@ -192,6 +212,7 @@ def build_oracle(definition: dict[str, Any], *, timeout_seconds: int, suite_root
             str(identity["id"]),
             str(identity["version"]),
             expected,
+            strict=adapter == "expected-json-v2",
         )
     if adapter == "repository-location-json":
         expected = config.get("expected")
