@@ -145,6 +145,14 @@ Use the [Swedish study guide](STUDY.md) to plan collection before
 drafting, check reviewer agreement and family support, and compare
 reverified model or tokenizer outcomes. The planner runs offline.
 
+For an automated test of teaching software, the separate
+[SVTEACH001 contract](PROTOCOL_SVTEACH001.md) checks whether an example,
+contrast and practice prompt belong to the word and scene just answered.
+Only opaque numeric relations enter the checker. Run it locally with
+`python3 -I -S -B benchmarks/swedish_language/teaching.py < "$PRIVATE_INPUT"`.
+The [fictional controls](../tests/test_swedish_teaching.py) run without any
+external data using `python3 -B -m unittest benchmarks.tests.test_swedish_teaching`.
+
 - Independently review and adjudicate each ambiguous grammar,
   reference, pragmatic and idiom judgment. Record reviewer
   disagreement as such; `null` does not mean the language is
