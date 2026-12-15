@@ -41,6 +41,13 @@ def build_subject(definition: dict[str, Any]):
 def build_agent(definition: dict[str, Any], *, budgets: dict[str, Any], suite_root: Path | None = None):
     adapter = definition["adapter"]
     config = definition.get("configuration", {})
+    if adapter == "swlang001-completion":
+        from .swedish import SwedishCompletion
+        from benchmarks.swedish_language.trials import validate_model
+
+        validate_model(config)
+        return SwedishCompletion(definition["id"], config)
+
     timeout_seconds = min(
         int(config.get("timeout_seconds", budgets["timeout_seconds"])),
         int(budgets["timeout_seconds"]),
