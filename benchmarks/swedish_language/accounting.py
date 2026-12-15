@@ -100,10 +100,11 @@ def _gradeable(receipt: dict) -> bool:
     return True
 
 
-def _audit(suite: SuiteDefinition, root: Path, expected_campaign_id: str) -> dict:
+def _native_snapshot(suite: SuiteDefinition, root: Path, expected_campaign_id: str,
+                     planned: dict) -> tuple[dict, list, dict]:
+    """Verify a complete native selection and account before any suite-specific grading."""
     campaign = authority.read_campaign(root)
     authority.verify_campaign_suite_authority(suite=suite, campaign=campaign)
-    planned = _plan(suite)
     if (campaign["campaign_id"] != expected_campaign_id
             or campaign["contract"] not in ("benchmark-campaign-authority.v5",
                                             "benchmark-campaign-authority.v6")
@@ -117,8 +118,7 @@ def _audit(suite: SuiteDefinition, root: Path, expected_campaign_id: str) -> dic
     report.validate_comparability(receipts)
     outcomes = dict.fromkeys(STATUSES, 0)
     seen = set()
-    gradeable = Counter()
-    abstentions = timeouts = 0
+    timeouts = 0
     for receipt in receipts:
         key, execution = receipt["definition_id"], receipt["execution"]
         if (key in seen or key not in planned or key not in claims
@@ -132,8 +132,25 @@ def _audit(suite: SuiteDefinition, root: Path, expected_campaign_id: str) -> dic
         outcomes[status] += 1
         if status == "INCOMPLETE":
             timeouts += _agent_timeout(root, receipt)
+    missing = planned.keys() - seen
+    interrupted = missing & (claims.keys() | history.keys())
+    archived = sum(map(len, history.values()))
+    return claims, receipts, {
+        "planned": len(planned), "published": len(seen), "missing": len(missing),
+        "unlaunched": len(missing - interrupted), "interrupted": len(interrupted),
+        "launch_attempts": len(claims) + archived, "archived_interruptions": archived,
+        "outcomes": outcomes, "agent_timeouts": timeouts,
+    }
+
+
+def _audit(suite: SuiteDefinition, root: Path, expected_campaign_id: str) -> dict:
+    planned = _plan(suite)
+    _, receipts, summary = _native_snapshot(suite, root, expected_campaign_id, planned)
+    gradeable = Counter()
+    abstentions = 0
+    for receipt in receipts:
         if _gradeable(receipt):
-            gradeable[planned[key][:-1]] += 1
+            gradeable[planned[receipt["definition_id"]][:-1]] += 1
             abstentions += receipt["scoring"]["oracle_grade"]["normalized_actual"]["choice_id"] is None
 
     # Count one opportunity per unordered condition pair within a case and replicate.
@@ -142,17 +159,10 @@ def _audit(suite: SuiteDefinition, root: Path, expected_campaign_id: str) -> dic
     for track, case, replicate in {slot[:3] for slot in planned.values()}:
         opportunities[track]["planned_pairs"] += comb(len(suite.experiment["conditions"]), 2)
         opportunities[track]["gradeable_pairs"] += comb(complete_slots[track, case, replicate], 2)
-    missing = planned.keys() - seen
-    interrupted = missing & (claims.keys() | history.keys())
-    archived = sum(map(len, history.values()))
     return {
         "schema": "evalshot.swlang001-accounting.v1",
-        "planned": len(planned), "published": len(seen), "missing": len(missing),
-        "unlaunched": len(missing - interrupted), "interrupted": len(interrupted),
-        "launch_attempts": len(claims) + archived, "archived_interruptions": archived,
-        "outcomes": outcomes,
-        "agent_timeouts": timeouts, "explicit_abstentions": abstentions,
-        "gradeable": gradeable.total(), "ungradeable_published": len(seen) - gradeable.total(),
+        **summary, "explicit_abstentions": abstentions,
+        "gradeable": gradeable.total(), "ungradeable_published": len(receipts) - gradeable.total(),
         "by_track": {k: dict(v) for k, v in sorted(opportunities.items())},
         "campaign_qualification": "UNQUALIFIED", "model_inference_verified": False,
     }

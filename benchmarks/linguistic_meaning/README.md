@@ -129,6 +129,10 @@ SWLANG001DEV001 controls. Each form presents 52 items individually and
 collects 58 decisions. The custodian can reconcile the returns and find
 disagreements without changing the existing answer keys.
 
+For fresh TEST material, [SVTEST001](../swedish_language/HIDDEN_TEST.md)
+uses the private cohort audit, separately authenticated disclosure scope
+and independent in-memory grading. Only fictional examples are supplied.
+
 | Goal | Owner |
 | --- | --- |
 | Compound boundary precision/recall/F1 on CoDeRooMor | EvalShot grades approved gold; tokenizer-engine supplies boundaries; data-index/acquisition gate original rights/bytes |
