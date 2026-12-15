@@ -14,6 +14,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 import ssl
+from time import monotonic
 from typing import TYPE_CHECKING, Any, Callable, Mapping
 from urllib.parse import urlsplit
 from urllib.error import URLError
@@ -96,14 +97,22 @@ def validate_sse_response(body: bytes) -> bool:
     return saw_choice
 
 
+def _remaining_seconds(deadline: float) -> float:
+    remaining = deadline - monotonic()
+    if remaining <= 0:
+        raise TimeoutError("provider-submission-timed-out")
+    return remaining
+
+
 def _send_verified_https_chat(
     *,
     url: str,
     serialized_model_request: bytes,
     api_key: str,
-    timeout_seconds: int,
+    timeout_seconds: int | float,
     accept_sse: bool,
     distinguish_timeout: bool = False,
+    deadline: float | None = None,
 ) -> tuple[int, bytes]:
     """Shared single-attempt provider boundary; no retries or leaked bodies."""
     # The caller MUST mark its transport attempt before calling this helper.
@@ -121,6 +130,10 @@ def _send_verified_https_chat(
                 "Accept": "text/event-stream" if accept_sse else "application/json",
             },
         )
+        # TLS setup also consumes the Swedish exchange budget. A socket
+        # timeout alone cannot enforce the external host's hard deadline.
+        if deadline is not None:
+            timeout_seconds = min(timeout_seconds, _remaining_seconds(deadline))
         with opener.open(req, timeout=timeout_seconds) as response:
             status = response.status
             body = response.read(MAX_RESPONSE_BYTES + 1)
@@ -353,34 +366,49 @@ def swedish_completion_host(
     condition = suite.expanded_condition(next(
         c for c in suite.experiment["conditions"] if c["id"] == condition_id))
 
+    def require_active(expected: CompletionAttempt) -> None:
+        definition = expected.definition_id
+        if authority.read_campaign(results_root) != campaign:
+            raise ValueError("invalid Swedish campaign")
+        claims, _ = authority.read_launch_lineage(results_root, campaign, only_definition=definition)
+        claim = claims.get(definition)
+        active = authority.active_event_path(results_root, definition, expected.attempt)
+        final = results_root / expected.trial_id
+        if (not claim or claim["trial_id"] != expected.trial_id or claim["attempt"] != expected.attempt
+                or not active.is_file() or active.is_symlink() or final.exists() or final.is_symlink()):
+            raise ValueError("inactive Swedish launch")
+
     def exchange(expected: CompletionAttempt, request: bytes, timeout: int) -> Capture:
+        started = monotonic()
         if (type(expected) is not CompletionAttempt or expected.definition_id not in selected
                 or type(request) is not bytes or not 0 < len(request) <= MAX_RESPONSE_BYTES
-                or type(timeout) is not int or authority.read_campaign(results_root) != campaign):
+                or type(timeout) is not int):
             raise ValueError("invalid Swedish exchange")
         definition = expected.definition_id
         row = selected[definition]
         task = suite.tasks[row["task_id"]]
-        claims, _ = authority.read_launch_lineage(results_root, campaign, only_definition=definition)
-        claim = claims.get(definition)
-        active = authority.active_event_path(results_root, definition, expected.attempt)
-        if (not claim or not active.is_file() or active.is_symlink()
-                or (results_root / expected.trial_id).exists()
-                or timeout != task["budgets"]["timeout_seconds"]):
-            raise ValueError("inactive Swedish launch")
+        if timeout != task["budgets"]["timeout_seconds"]:
+            raise ValueError("invalid Swedish timeout")
+        deadline = started + timeout
+        require_active(expected)
         bound, payload = assignment(
             task=task, condition=condition, campaign_id=expected_campaign_id,
-            definition_id=definition, trial_id=claim["trial_id"], attempt=claim["attempt"],
+            definition_id=definition, trial_id=expected.trial_id, attempt=expected.attempt,
             replicate_id=row["replicate_id"],
         )
         if bound != expected or request != payload:
             raise ValueError("Swedish assignment drift")
         try:
-            if reserve(bound, payload, destination, timeout) is not True:
+            _remaining_seconds(deadline)
+            reserved = reserve(bound, payload, destination, timeout)
+            _remaining_seconds(deadline)
+            if reserved is not True:
                 raise ValueError("reservation denied")
+            require_active(bound)
             status, body = _send_verified_https_chat(
                 url=url, serialized_model_request=payload, api_key=api_key,
-                timeout_seconds=timeout, accept_sse=False, distinguish_timeout=True,
+                timeout_seconds=_remaining_seconds(deadline), deadline=deadline,
+                accept_sse=False, distinguish_timeout=True,
             )
             if status != 200:
                 raise ValueError("incomplete exchange")
