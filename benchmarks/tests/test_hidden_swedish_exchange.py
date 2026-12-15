@@ -16,7 +16,7 @@ from benchmarks.harness import report as native_report
 from benchmarks.harness import trusted_http_provider as provider
 from benchmarks.harness.identity import canonical_json, digest
 from benchmarks.harness.runner import TrialRunnerError, run_trial
-from benchmarks.swedish_language import hidden, hidden_oracle, hidden_report
+from benchmarks.swedish_language import hidden, hidden_oracle, hidden_report, study_report
 from benchmarks.tests.hidden_swedish_fixture import HiddenFixture, signed_fixture
 from benchmarks.tests.test_model_completion import fixture_repository
 from benchmarks.tests.test_swedish_exchange import signed_fixture as public_fixture
@@ -308,6 +308,10 @@ class HiddenExchangeTests(unittest.TestCase):
     def test_signed_native_matrix_failures_reuse_and_private_regrade(self):
         self.assertNotIn(b"PRIVATE", canonical_json(self.suite.tasks))
         self.assertNotIn(b"PRIVATE", canonical_json(self.campaign))
+        raw = canonical_json(self.f.cohort)
+        frozen = study_report.plan(
+            suite=self.suite, cohort_raw=raw, campaign_id=self.campaign["campaign_id"],
+            mode="matrix", evalshot_commit=self.pin["commit"], evalshot_dirty=False)
         for row in self.rows:
             result = self.execute(row, self.host(row["condition_id"]))
             attempt, request, timeout = self.calls[-1]
@@ -341,6 +345,17 @@ class HiddenExchangeTests(unittest.TestCase):
                 suite=audit_only, results_root=self.results, keys=self.f.keys, captures=self.captures,
                 expected_campaign_id=self.campaign["campaign_id"],
             )
+            study, receipt = study_report.compare(
+                suite=audit_only, cohort_raw=raw, results_root=self.results,
+                keys=self.f.keys, captures=self.captures, plan_raw=canonical_json(frozen),
+                expected_plan_sha256=digest(frozen))
+        self.assertEqual(receipt["report_sha256"], digest(study))
+        self.assertEqual(study["accounting"], report["accounting"])
+        self.assertEqual(study["multiplicity"], {"method": "HOLM", "planned": 12, "available": 0})
+        self.assertFalse(study["all_planned_presentations_gradeable"])
+        self.assertEqual(study["by_track"]["syntax"]["by_outcome"]["choice"]
+                         ["pairs"][0]["family"]["family_losses"], 1)
+        self.assertNotRegex(json.dumps(study), r"PRIVATE|[a-f0-9]{64}|fictional/")
         self.assertEqual(report["campaign_qualification"], "UNQUALIFIED")
         self.assertFalse(report["model_inference_verified"])
         self.assertNotIn("PRIVATE", json.dumps(report))

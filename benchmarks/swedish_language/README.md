@@ -141,6 +141,10 @@ cases across all eight tracks. It requires independently approved inputs,
 review evidence and provider scope. Its synthetic tests exercise the
 execution and grading contracts without conferring qualification.
 
+Use the [Swedish study guide](STUDY.md) to plan collection before
+drafting, check reviewer agreement and family support, and compare
+reverified model or tokenizer outcomes. The planner runs offline.
+
 - Independently review and adjudicate each ambiguous grammar,
   reference, pragmatic and idiom judgment. Record reviewer
   disagreement as such; `null` does not mean the language is

@@ -124,7 +124,8 @@ def _summary(axis, units, slots, observations):
     }
 
 
-def _compare(suite, root, campaign_id, captures, keys):
+def _verified_data(suite, root, campaign_id, captures, keys, *, for_study=False):
+    """Reconstruct once. Only internal study reporting needs the individual grades."""
     hidden.check_store(root)
     hidden.validate_suite(suite, for_report=True)
     hidden.verify_keys(suite, keys)
@@ -140,7 +141,7 @@ def _compare(suite, root, campaign_id, captures, keys):
         for axis in _outcomes(suite, task):
             units[ref["track"], axis].add(unit)
         plan[row["definition_id"]] = (row["condition_id"], unit, task)
-    claims, receipts, summary = accounting._native_snapshot(suite, root, campaign_id, plan)
+    claims, history, receipts, summary = accounting._native_evidence(suite, root, campaign_id, plan)
     current = {(c["trial_id"], c["attempt"]) for c in claims.values()}
     if (len(current) != len(claims) or type(captures) is not dict
             or any(type(k) is not tuple or len(k) != 2 or type(k[1]) is not int
@@ -148,7 +149,7 @@ def _compare(suite, root, campaign_id, captures, keys):
                    for k, v in captures.items())):
         raise ValueError("foreign capture")
 
-    observations = {}
+    observations, grades = {}, {}
     counts = Counter()
     for row in receipts:
         definition = row["definition_id"]
@@ -162,6 +163,8 @@ def _compare(suite, root, campaign_id, captures, keys):
         counts[state] += 1
         values = None
         if grade is not None:
+            if for_study:
+                grades[slot, *unit, ref["arm"]] = grade
             if ref["kind"] == "boundary":
                 axis, = _outcomes(suite, task)
                 values = {axis: ([grade["passed"]], grade["metrics"]["boundary"])}
@@ -175,6 +178,12 @@ def _compare(suite, root, campaign_id, captures, keys):
     summary.update({name: counts[name] for name in _GAPS})
     summary["gradeable"] = counts["matched_presentations"]
     summary["ungradeable_published"] = len(receipts) - summary["gradeable"]
+    snapshot = (claims, history, receipts) if for_study else None
+    return sorted(slots), units, observations, summary, grades, snapshot
+
+
+def _compare(suite, root, campaign_id, captures, keys):
+    slots, units, observations, summary, _, _ = _verified_data(suite, root, campaign_id, captures, keys)
     by_track = {}
     for track in sorted({t for t, _ in units}):
         group = {axis: items for (t, axis), items in units.items() if t == track}
