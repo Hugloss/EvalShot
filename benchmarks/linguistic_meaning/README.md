@@ -119,3 +119,22 @@ The existing tokenizer-engine SEM001/SEM002/SEM003 and WSD006–017
 receipts remain **historical implementation/regression diagnostics**;
 their publicly visible gold and publisher test labels are not quietly
 reclassified as new independent EvalShot heldout evidence.
+
+## Model-neutral multi-LLM comparison (LINGCMP001)
+
+LING001 is **not limited to tokenizer-engine**. Every LLM that can supply
+48 original/swapped Swedish decisions can be independently scored with
+the same frozen EvalShot oracle. The
+[model-comparison guide](MODEL_COMPARISON.md) documents a 2–12 model
+offline comparison with complete same-case gains/regressions, exact
+paired error evidence, category breakdowns and abstention risks.
+The [broader Swedish-language evaluation plan](SWEDISH_LANGUAGE_EVALUATION.md)
+covers grammar, negation, reference, idioms, compounds, synonyms and
+longer comprehension as distinct future evaluation tasks.
+
+Run `python3 -m benchmarks.linguistic_meaning.compare template`
+to generate a source-pinned operator manifest, then submit complete
+prediction files and use its `compare` mode. No model is run or
+trained by EvalShot. All model identities and runtime settings are
+caller-declared, the 24 source cases remain **PUBLIC_NONBLIND**, and
+even a matched descriptive comparison has no qualified winner.
