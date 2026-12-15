@@ -395,6 +395,14 @@ def run_trial(
             # Callbacks can retain the caller's mutable suite. Keep the approved
             # payload and model pins stable from admission through dispatch.
             suite, campaign = deepcopy(suite), deepcopy(campaign)
+            try:
+                if getattr(suite, "private_profile", None) == "SVTEST001":
+                    from benchmarks.swedish_language.hidden import check_store
+                    check_store(results_root)
+                completion.validate_target(suite, condition_id, completion_host.provider_sha256,
+                                           completion_host.key)
+            except ValueError:
+                raise TrialRunnerError("completion target outside approved scope") from None
             verify_campaign_suite_authority(suite=suite, campaign=campaign)
             if campaign["selected_definitions"] != sorted(
                     row["definition_id"] for row in suite.trial_definitions()):
@@ -585,6 +593,7 @@ def run_trial(
             diagnostic_detail: str | None = None
             agent_exception_traceback: str | None = None
             launch_attempt: int | None = None
+            private_trial = getattr(suite, "private_profile", None) == "SVTEST001"
             status, reason = admission.initial_outcome()
             if status is not None:
                 stage = "admission"
@@ -624,9 +633,11 @@ def run_trial(
                             agent_prepare.payload.get("mcp_exposure") is not None
                         ),
                         "mode": task["mode"],
-                        "prompt_sha256": hashlib.sha256(
-                            resolved_prompt.encode("utf-8")
-                        ).hexdigest(),
+                        # The private profile stores the digest in place of its prompt.
+                        "prompt_sha256": (
+                            resolved_prompt if private_trial
+                            else hashlib.sha256(resolved_prompt.encode("utf-8")).hexdigest()
+                        ),
                         "prompt_context": expanded_condition.get("context"),
                         **(
                             {"attempt": launch_attempt}
@@ -646,18 +657,18 @@ def run_trial(
                     else:
                         agent_observation = agent.run(context, resolved_prompt, subject)
                 except Exception as exc:
-                    agent_exception_traceback = traceback.format_exc()
+                    agent_exception_traceback = None if private_trial else traceback.format_exc()
                     agent_observation = Observation(
                         {
                             "terminal_event": {
                                 "type": "turn.failed",
-                                "reason": str(exc),
+                                "reason": "private exchange failed" if private_trial else str(exc),
                             },
                             "terminal_complete": False,
                             "final_message": None,
                             "process": {},
                         },
-                        repr(exc),
+                        "" if private_trial else repr(exc),
                     )
                 emit(
                     "agent.completed",
@@ -725,10 +736,11 @@ def run_trial(
                                 )
                 except Exception as exc:
                     status = TrialStatus.INCOMPLETE
-                    reason = f"post-execution observation failed: {exc}"
+                    reason = ("private observation failed" if private_trial
+                              else f"post-execution observation failed: {exc}")
                     stage = "post-execution-observation"
                     reason_code = "post-execution-observation-exception"
-                    diagnostic_detail = _bounded_diagnostic(traceback.format_exc())
+                    diagnostic_detail = None if private_trial else _bounded_diagnostic(traceback.format_exc())
                     emit("trial.observation_failed", {"reason": reason})
 
             emit_stage("verification")
@@ -913,7 +925,7 @@ def run_trial(
                 "diagnostic": {
                     "stage": stage,
                     "reason_code": reason_code,
-                    "detail": diagnostic_detail,
+                    "detail": None if private_trial else diagnostic_detail,
                 },
                 "measurements": {
                     "admission": dict(admission.admission_timings_ms),

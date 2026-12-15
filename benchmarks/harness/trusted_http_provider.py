@@ -114,6 +114,7 @@ def _send_verified_https_chat(
     distinguish_timeout: bool = False,
     deadline: float | None = None,
     max_response_bytes: int = MAX_RESPONSE_BYTES,
+    before_open: Callable[[], None] | None = None,
 ) -> tuple[int, bytes]:
     """Shared single-attempt provider boundary; no retries or leaked bodies."""
     # The caller MUST mark its transport attempt before calling this helper.
@@ -133,6 +134,8 @@ def _send_verified_https_chat(
         )
         # TLS setup also consumes the completion budget. A socket
         # timeout alone cannot enforce the external host's hard deadline.
+        if before_open is not None:
+            before_open()
         if deadline is not None:
             timeout_seconds = min(timeout_seconds, _remaining_seconds(deadline))
         with opener.open(req, timeout=timeout_seconds) as response:
@@ -345,7 +348,7 @@ def completion_host(
     from benchmarks.adapters.completion import Capture, CompletionHost, response_limit
     from benchmarks.adapters.registry import completion_adapter
     from . import campaign_authority as authority
-    from .admission import CompletionAttempt, ModelCompletionAttempt
+    from .admission import CompletionAttempt, HiddenCompletionAttempt, ModelCompletionAttempt
 
     url = _endpoint(endpoint, approved_origin=approved_origin)
     if (type(api_key) is not str or not 1 <= len(api_key) <= 4096
@@ -364,6 +367,7 @@ def completion_host(
         raise ValueError("unknown completion condition")
     condition = suite.expanded_condition(selected_condition)
     adapter.validate_suite(suite, condition=condition)
+    adapter.validate_target(suite, condition_id, destination, verification_key)
     campaign = authority.read_campaign(results_root)
     authority.verify_campaign_suite_authority(suite=suite, campaign=campaign)
     rows = suite.trial_definitions()
@@ -384,10 +388,11 @@ def completion_host(
         if (not claim or claim["trial_id"] != expected.trial_id or claim["attempt"] != expected.attempt
                 or not active.is_file() or active.is_symlink() or final.exists() or final.is_symlink()):
             raise ValueError("inactive completion launch")
+        adapter.validate_target(suite, condition_id, destination, verification_key)
 
     def exchange(expected: ModelCompletionAttempt, request: bytes, timeout: int) -> Capture:
         started = monotonic()
-        if (type(expected) not in (ModelCompletionAttempt, CompletionAttempt)
+        if (type(expected) not in (ModelCompletionAttempt, CompletionAttempt, HiddenCompletionAttempt)
                 or expected.definition_id not in selected
                 or type(request) is not bytes or not 0 < len(request) <= MAX_RESPONSE_BYTES
                 or type(timeout) is not int):
@@ -413,10 +418,13 @@ def completion_host(
             if reserved is not True:
                 raise ValueError("reservation denied")
             require_active(bound)
+            # Private disclosure can expire while the opener is being built.
+            guard = (lambda: require_active(bound)) if type(bound) is HiddenCompletionAttempt else None
             status, body = _send_verified_https_chat(
                 url=url, serialized_model_request=payload, api_key=api_key,
                 timeout_seconds=_remaining_seconds(deadline), deadline=deadline,
                 accept_sse=False, distinguish_timeout=True, max_response_bytes=response_limit(task),
+                before_open=guard,
             )
             if status != 200:
                 raise ValueError("incomplete exchange")
@@ -427,7 +435,7 @@ def completion_host(
         except Exception:
             raise ValueError("completion exchange unverified") from None
 
-    return CompletionHost(expected_campaign_id, condition_id, verification_key, exchange)
+    return CompletionHost(expected_campaign_id, condition_id, verification_key, exchange, destination)
 
 
 def swedish_completion_host(*, suite: SuiteDefinition, **options) -> CompletionHost:

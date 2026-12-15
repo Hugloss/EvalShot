@@ -280,6 +280,8 @@ COMPLETION_SCHEMA = "evalshot.swlang001-completion.v1"
 COMPLETION_DOMAIN = COMPLETION_SCHEMA.encode("ascii") + b"\x00"
 MODEL_COMPLETION_SCHEMA = "evalshot.model-completion.v1"
 MODEL_COMPLETION_DOMAIN = MODEL_COMPLETION_SCHEMA.encode("ascii") + b"\x00"
+HIDDEN_COMPLETION_SCHEMA = "evalshot.svtest001-completion.v1"
+HIDDEN_COMPLETION_DOMAIN = HIDDEN_COMPLETION_SCHEMA.encode("ascii") + b"\x00"
 MAX_COMPLETION_BYTES = 2_097_152
 
 
@@ -351,27 +353,30 @@ def verify_completion_receipt(
     response: bytes, key: bytes,
 ) -> dict[str, Any]:
     """Compare one private capture against independent inputs. No model or file I/O."""
-    from .admission import CompletionAttempt, ModelCompletionAttempt
+    from .admission import CompletionAttempt, HiddenCompletionAttempt, ModelCompletionAttempt
 
     # Select the protocol from the independent assignment, never from the receipt.
     # Unknown assignments retain the original rejection report and cannot match.
     general = type(expected) is ModelCompletionAttempt
+    hidden = type(expected) is HiddenCompletionAttempt
     report = {
-        "schema": ("evalshot.model-completion-check.v1" if general
+        "schema": ("evalshot.svtest001-completion-check.v1" if hidden
+                   else "evalshot.model-completion-check.v1" if general
                    else "evalshot.swlang001-completion-check.v1"),
         "status": "MISSING" if receipt is None else "REJECTED",
         "receipt_sha256": None, "campaign_qualification": "UNQUALIFIED",
         "trial_admitted": False, "model_identity_attested": False,
         "model_inference_verified": False,
     }
-    if ((not general and type(expected) is not CompletionAttempt) or type(key) is not bytes
+    if ((not general and not hidden and type(expected) is not CompletionAttempt) or type(key) is not bytes
             or not 32 <= len(key) <= 4096 or type(receipt) is not bytes
             or not 0 < len(receipt) <= 16_384
             or any(type(raw) is not bytes or not 0 < len(raw) <= MAX_COMPLETION_BYTES
                    for raw in (request, response))):
         return report
     try:
-        domain = MODEL_COMPLETION_DOMAIN if general else COMPLETION_DOMAIN
+        domain = (HIDDEN_COMPLETION_DOMAIN if hidden else
+                  MODEL_COMPLETION_DOMAIN if general else COMPLETION_DOMAIN)
         observed = _completion_object(receipt)
         mac = observed.pop("mac_sha256", None)
         # Reconstruct the entire authenticated record independently. Compare
