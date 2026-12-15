@@ -25,6 +25,44 @@ uv --offline run --no-project python -B -m unittest \
 
 ## Prepare a campaign
 
+For a two-model pilot use [the offline preparation command](PROTOCOL_SWLANG001_PILOT.md).
+The `smoke` profile covers one syntax contrast group in 12 presentations.
+The `full` profile covers five tracks in 120 presentations. They are
+independent campaigns. The command accepts no credentials, opens no model
+connection and never claims an attempt.
+
+The private store contains `runs/<run_id>/pilot.json`, `preflight.json` and
+the native campaign. Record the approved form digest **and** the campaign ID
+separately. The same trial definitions can have different price ceilings
+and observer requirements. Under the existing `exclusive_store` lock the
+operator can reopen a specific preparation for verification.
+
+```python
+from benchmarks.harness.run_store import exclusive_store, select_saved_run
+from benchmarks.swedish_language.pilot import private_store, reopen
+
+store = private_store(store, fixture_checkout)
+with exclusive_store(store):
+    suite, campaign = reopen(
+        profile="smoke", fixture=fixture_checkout, store=store, run_id=run_id,
+        expected_sha256=reviewed_form_sha256, expected_campaign_id=approved_campaign_id,
+    )
+    saved = select_saved_run(store, run_id)
+    rows = suite.trial_definitions()
+    paths = dict(harness_root=checkout, local_source=fixture_checkout,
+                 results_root=saved.root / "results", cache_root=saved.root / "cache",
+                 work_root=saved.root / "work")
+```
+
+Use the same lock through any separately authorized execution. The host
+operator must verify the observer configuration against the form and
+enforce its budget. A new numbered run can have the same campaign ID.
+Reservations must stay unique across stores and repeated preparations.
+Changing the checkout, form or scope requires a new
+preparation. Keep earlier records private.
+
+### Custom selections through the Python API
+
 1. Select the clean EvalShot checkout and an inert local fixture repository.
    Record the fixture URL, full Git commit and tree. The fixture exists for
    the native workspace checks and never enters a model request.
