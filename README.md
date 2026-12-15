@@ -233,3 +233,16 @@ boundary between the two repositories.
 ## License
 
 [MIT](LICENSE), retaining the original copyright notice.
+
+### Swedish LLM understanding — broader model-neutral development evaluation
+
+[SWLANGDEV001](benchmarks/swedish_language/README.md) adds 40
+public first-party Swedish language understanding questions beyond
+the original 24-case semantic benchmark, spanning negation,
+grammar, pronoun/reference resolution, pragmatic meaning and
+short reading comprehension. It independently scores complete
+original/swapped predictions from different LLMs, using the
+existing EvalShot source and paired error authority. This is
+a **model-free, PUBLIC_NONBLIND development diagnostic**:
+no model is invoked and no general Swedish proficiency winner is
+claimed.

@@ -97,14 +97,14 @@ def _jsonl(raw: bytes, *, max_bytes: int, max_rows: int) -> tuple[dict, ...]:
     return tuple(result)
 
 
-def _check_case(row: dict) -> tuple[int, int]:
+def _check_case(row: dict, *, allowed_phenomena: tuple[str, ...] = PHENOMENA, allowed_id_pattern: re.Pattern[str] = SOURCE_ID) -> tuple[int, int]:
     if set(row) != CASE_FIELDS:
         raise ValueError("unexpected frozen case schema")
     case_id = _text(row["id"], ceiling=64)
-    if not SOURCE_ID.fullmatch(case_id):
+    if not allowed_id_pattern.fullmatch(case_id):
         raise ValueError("case ID must have opaque LING001 form")
     _text(row["group"], ceiling=64)
-    if row["phenomenon"] not in PHENOMENA or row["language"] != "sv":
+    if row["phenomenon"] not in allowed_phenomena or row["language"] != "sv":
         raise ValueError("unexpected benchmark phenomenon or language")
     source = _text(row["text"], ceiling=2000)
     focus = _text(row["focus"], ceiling=128)
@@ -224,8 +224,10 @@ def model_inputs(cases: tuple[dict, ...]) -> tuple[dict, ...]:
     return tuple(inputs)
 
 
-def load_predictions(raw: bytes, cases: tuple[dict, ...]) -> dict[tuple[str, str], str | None]:
-    entries = _jsonl(raw, max_bytes=MAX_PREDICTIONS_BYTES, max_rows=48)
+def load_predictions(raw: bytes, cases: tuple[dict, ...], *, max_rows: int = 48) -> dict[tuple[str, str], str | None]:
+    if type(max_rows) is not int or not 1 <= max_rows <= 128:
+        raise ValueError("invalid bounded model-choice cohort size")
+    entries = _jsonl(raw, max_bytes=MAX_PREDICTIONS_BYTES, max_rows=max_rows)
     authorized = {(row["id"], arm) for row in cases for arm in ARMS}
     predicted: dict[tuple[str, str], str | None] = {}
     for entry in entries:

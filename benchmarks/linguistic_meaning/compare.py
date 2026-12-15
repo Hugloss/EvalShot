@@ -85,11 +85,12 @@ def _relative_file(directory: Path, name: object) -> Path:
 
 
 def _validated_manifest(
-    raw: bytes, *, source_sha256: str, input_sha256: str
+    raw: bytes, *, source_sha256: str, input_sha256: str,
+    expected_suite: str = SUITE,
 ) -> tuple[dict, tuple[dict, ...]]:
     data = _strict_object(raw, limit=MAX_MANIFEST_BYTES)
     if (set(data) != MANIFEST_KEYS or data["schema"] != INPUT_SCHEMA
-            or data["suite"] != SUITE
+            or data["suite"] != expected_suite
             or data["source_sha256"] != source_sha256):
         raise ValueError("wrong frozen evaluation suite or source identity")
     members = data["models"]
