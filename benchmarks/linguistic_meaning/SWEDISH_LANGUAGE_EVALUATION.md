@@ -1,102 +1,201 @@
-# Swedish language understanding — model-neutral EvalShot evaluation roadmap
+# Swedish language evaluation plan for LING002 and SWLANG001
 
-**Scope:** Compare Swedish linguistic competence across different LLMs,
-not merely tokenizers. EvalShot owns independent task/oracle/score
-authority; LLM providers and local runtimes own inference; tokenizer-engine
-is one optional research subject. The currently merged
-[LING001](README.md) is a small **public authored semantic diagnostic**
-and [LINGCMP001](PROTOCOL_LINGCMP001.md) compares 2–12 model outputs on
-those exact 24 cases without running models.
+**Start with one offline source-readiness check.** [LING002 #83](https://github.com/Hugloss/EvalShot/issues/83)
+owns the shared source, split and independent review work. [SWLANG001 #85](https://github.com/Hugloss/EvalShot/issues/85)
+uses those decisions for a broader comparison of Swedish language models.
+The model comparison can proceed without waiting for a tokenizer experiment.
 
-A language model can tokenize byte-perfectly and still misunderstand a
-sentence. It can also understand Swedish well even if its tokenizer
-does not split Swedish compound morphemes linguistically. We must not
-conflate the two outcomes.
+This plan reflects the issues on 15 December 2026. Preregister each new
+protocol, scoring rules and stop conditions before creating cases or
+collecting predictions. Version any subsequent changes.
 
-## Distinct future evaluation tasks
+## What already works
 
-| Separate task family | Swedish examples of phenomena | Required evidence |
+At [EvalShot db3e2c7](https://github.com/Hugloss/EvalShot/commit/db3e2c764439b36a8e6db4eeed54768c3ad81225),
+[LING001](README.md) has 24 public meaning cases and
+[SWLANGDEV001](../swedish_language/README.md) has 40 broader public cases.
+[LINGCMP001](PROTOCOL_LINGCMP001.md) and the [cross-suite matrix](../swedish_language/MATRIX.md)
+compare complete predictions for 2–12 models across eight dimensions.
+Both sources have provisional author labels. The matrix relies on declared
+model identities and always reports `UNQUALIFIED`. Preserve the two sources,
+their separate denominators, scorers, controls and historical receipts.
+Keep them as development (DEV) regressions. Build a fresh hidden test (TEST) cohort.
+
+## Proposed pull requests and dependencies
+
+| PR | Deliverable | Can start when |
 | --- | --- | --- |
-| Compound form and segmentation | linking s, alternate roots, unseen combinations, lexicalized compounds | reviewed gold boundaries; exact codepoint/UTF-8 offsets and morphologic F1 |
-| Compound meaning | lexicalized meanings vs composition, semantic heads, specialized terms | reviewer-adjudicated contextual senses and hard negative explanations |
-| Word senses/synonyms | `bila` travel vs demolition, `fil`, `stämma`, `krona` | contextual sense labels, equivalence vs related/broader, false substitutions |
-| Idioms and metaphor | figurative expression vs physical use; shifted word order | full expression span and independently annotated literal/figurative interpretation |
-| Syntax and morphology | definite/indefinite articles, verb tense, noun gender, adjective agreement | unambiguous syntactic entailment/meaning difference with error taxonomy |
-| Negation and logical scope | `inte`, `ingen`, double scope, quantifier and conditionals | controlled minimal pairs, negation reversals, confidence and abstention |
-| Coreference and discourse | `den`, `det`, `de`, `sin`, document-level reference | source-annotated antecedent IDs, boundary cases and underspecification |
-| Pragmatics and register | colloquial Swedish, polite indirect requests, regional vocabulary | reviewed human intent, context/risk labels and dialect-aware representation |
-| Reading comprehension | short/long Swedish documents, implied causal/temporal relationships | rights-cleared original text, independent extractive and inferential gold |
-| Paraphrase/translation | grammatically and semantically faithful rewrites | independent human review, entailment preservation, Swedish fluency distinct from style |
+| 1 · #83 | [Offline source readiness check](PROTOCOL_LING002_READINESS.md) for both issues | Available for each edition and intended use |
+| 2 · #83 | Independent review records, split checks and a private TEST manifest | After PR 1 defines the required evidence. Test on authored fixtures while rights review proceeds |
+| 3 · #83 | Four separately graded linguistic tasks | Design in parallel with PR 2 using new public DEV controls |
+| 4 · #85 | Eight-track task specification and the five broader sets of controls | In parallel with PR 3. Reference the shared linguistic tasks by version |
+| 5 · #85 | Host evidence for real completions through the existing harness | Design alongside PRs 2–4 using simulated transport only |
+| 6 · Both | Reconcile planned attempts, verify receipts, score and produce a safe aggregate report | Integrate PRs 2–5 using synthetic inputs before any real run |
 
-Do **not** create one universal Swedish proficiency percentage by
-combining incompatible source types, stages or sample sizes. Report a
-per-dimension scorecard and macro/micro summaries only where
-denominators and labels are genuinely comparable.
+PRs 1–6 can be tested without publisher files, inference or GPU time.
+Arrange independent Swedish reviewers and an authorized private storage channel
+in parallel. Those are prerequisites for freezing TEST.
 
-## Versioned benchmark design
+## PR 1 · Record source readiness
 
-1. **Rights and origin.** Use the canonical data-index source/edition
-   review and data-acquisition original-byte receipts for external gold.
-   Public source documents or CC BY advertisements alone are not verified
-   model-use permission. Do not copy private learning-bank questions or
-   publisher originals into a public benchmark Git tree.
-2. **Independence.** Labelers and test-case reviewers must not rely
-   exclusively on the same model being evaluated. Track disagreement,
-   multiple valid readings, ambiguous contexts, lexicalized meanings,
-   and source exposure. Do not turn provisional gold into a fact.
-3. **Clean splitting.** Construct train/dev/test by document,
-   lemma, shared roots, expression/idiom and source family where the
-   question demands unseen linguistic generalization. Detect graph
-   giant components rather than silently dropping difficult cases.
-   Maintain separate known-roots/unseen-word and unseen-root cohorts.
-4. **Positive and hard negative pairs.** Every idiom, homonym,
-   compound and synonym task needs literal distractors, near-neighbor
-   senses, reversal and abstention controls. Swapping answer positions
-   must not change the underlying chosen meaning.
-5. **No reward for guessing.** Keep all abstentions and wrong
-   equivalence declarations in denominators. Score selected precision
-   with coverage, recall and specificity/false-positive cost separately.
-   A model that always abstains must not become the leader.
-6. **Matched model conditions.** Freeze exact question bytes,
-   prompt version, decoding settings, language instructions, tool
-   access and output limits; record actual host model revision and
-   effective configuration independently where possible. If token
-   budgets differ by tokenizer, report actual constraints instead of
-   assuming equal semantic capacity.
-7. **Paired comparison.** Score every model on identical cases,
-   record gains, regressions, McNemar discordance, per-task categories,
-   option invariance, ambiguous unsafe guesses and uncertainty.
-   Correct for multiple comparisons if a formal superiority claim is
-   eventually attempted; do not rank small public test controls.
-8. **Tokenization causal attribution.** For a tokenizer change,
-   downstream model architecture, weights/training tokens,
-   supervised labels and evaluation split need a controlled
-   tokenizer-only intervention; if multiple components change,
-   label the result as complete-language-system performance.
+Both candidates have discovery records. **Publisher data use remains blocked.**
+The [source check](readiness.py) reports missing evidence separately for each
+source. Work on first-party controls and the harness can proceed independently.
+Require a reviewed, pinned data-index entry and intended-use approval
+before data-acquisition retrieves originals. Then verify the immutable external
+receipt against the edition and return the evidence reference to data-index.
+A publisher license listing alone leaves the source blocked.
 
-## Milestones
+| Candidate and potential use | Rights and provenance owner | Original bytes and verification owner |
+| --- | --- | --- |
+| SweFN 2.0 for contextual senses | [data-index #447](https://github.com/Hugloss/data-index/issues/447) reviews example sentences, SALDO and Berkeley FrameNet dependencies and derived annotation rights | [data-acquisition #563](https://github.com/Hugloss/data-acquisition/issues/563) verifies JSON and TSV archives, member hashes, schemas and record counts |
+| CoDeRooMor v.01 for morphology | [data-index #446](https://github.com/Hugloss/data-index/issues/446) reviews learner essays, coursebooks and permitted outputs | [data-acquisition #562](https://github.com/Hugloss/data-acquisition/issues/562) verifies both CSV views, hashes, headers and annotation alignment |
 
-**LINGCMP001: now.** Build independent model-to-model comparison
-from complete, source-frozen LING001 prediction files; model-free tests
-only. A report remains **UNQUALIFIED** without actual host attestation,
-and the public 24 cases cannot establish overall Swedish competence.
+The private reference form binds one edition and use to the index commit,
+rights decision and acquisition references. The report lists blockers and
+the responsible owner. Check evaluation, provider
+disclosure, training and publication separately. Review first-party material
+under its own provenance and permissions. Neither publisher dataset supplies
+automatic semantic gold.
 
-**Next corpus series.** Independent reviewers build new
-rights-cleared grammar, coreference, idiom, compound and synonym
-cohorts. Preserve a public development collection but keep approved
-test gold and source originals out of model-facing channels. Do not
-reuse already viewed WSD006/WSD014 publisher TEST as a new blind test.
+**Acceptance test.** With today's evidence, both publisher entries list the
+missing approvals and receipts. An edition mismatch, a stale digest or missing
+permission for the selected provider blocks that use. A synthetic valid receipt
+exercises the positive path without admitting a real source or starting a model.
 
-**Later production campaign.** Use EvalShot's existing observed
-execution and oracle contracts (not an invented second process runner)
-for declared local vLLM and other model providers. Compare a frozen
-selection of at least two models with independently verified host
-identity and full matched-case results, then publish only source-safe
-aggregates and auditable model-condition statements.
+## PR 2 · Freeze the reviewed cohort
 
-The relevant readiness work is tracked in
-[EvalShot LING002 issue #83](https://github.com/Hugloss/EvalShot/issues/83),
-[data-index SweFN intake #447](https://github.com/Hugloss/data-index/issues/447)
-and [data-acquisition SweFN gate #563](https://github.com/Hugloss/data-acquisition/issues/563).
-No new unpublished semantic dataset or original publisher annotation
-is being admitted by this roadmap.
+- Extend [oracle review](../harness/oracle_reviews.py) to bind private review
+  evidence to the exact case, source, gold and rubric versions. Propose two
+  independent Swedish reviewers per item, blind to model outputs. Record
+  agreement, alternatives and reasons. A designated editor resolves disputes
+  through revision and fresh review or retires the item. An agreed expectation
+  to abstain is a valid label. Unresolved disagreement blocks the item.
+- Group connected cases across training, DEV and TEST by source family,
+  document, lemma, expression, contrast group and shared compound roots.
+  Keep each component together. Allow declared root overlap only in a separate
+  known-root/unseen-word cohort. Require disjoint roots in the unseen-root cohort.
+  Track prior exposure, including WSD006/WSD014 TEST and public controls.
+  Keep previously exposed items out of blind TEST and disclose unknown training exposure.
+- Before splitting, set minimum independent families per track, coverage targets
+  and a maximum component size based on the planned precision. If a giant
+  component prevents coverage, report the counts and block that cohort.
+  Acquire more independent material or version a narrower claim.
+- Freeze a private case inventory, review record, split audit, gold and model
+  input digests. Share rubrics across campaigns. Reserve separate TEST families
+  if results from one campaign could inform the other. Keep labels, answer keys,
+  rationales and grouping metadata outside the subject. Exclude all TEST content
+  from tuning and model selection. For paired LING002 contexts, reverse the
+  context order and grade each response against the same private rubric
+  without revealing candidate answers. For SWLANG001 choice tasks, reverse
+  the alternatives at inference and keep the correct mapping private.
+
+**Acceptance test.** Detect transitive overlap, duplicate reviewers, revised
+gold with stale reviews, prior exposure and insufficient coverage. Verify that
+the model-facing export contains only fields approved for that task.
+
+## PRs 3 and 4 · Specify independent oracles
+
+The [current scorer](score.py) expects a single-word focus and complete
+two-choice predictions. Give spans, boundaries and substitutions new versioned
+contracts. Reuse paired scoring where the answer format matches. Freeze the
+following eight tracks for #85, with four distinct #83 outcomes in the first
+three tracks. Report every outcome with its own denominator.
+
+| Track | Evidence and regression controls |
+| --- | --- |
+| 1. Compounds and morphology | **Boundary** precision, recall and F1 at exact codepoint and UTF-8 gaps. Test multibyte words, linkers and alternative analyses. Split compounds from derivations. **Meaning** gets a separate contextual head and lexicalized sense grade, including a correct split with a wrong meaning. |
+| 2. Polysemy and synonyms | Distinguish travel and demolition senses of `bilade`. Measure true and false equivalence, recall, abstention and grammatical substitution separately. Include related, broader, derivational and wrongly inflected alternatives. |
+| 3. Figurative and literal language | Review complete and discontinuous idiom spans, negation, reversal and nearby literal decoys. Count false figurative readings and missed idioms. |
+| 4. Syntax and inflection | Minimal pairs for gender, definiteness, tense, agreement and word order that change entailment. |
+| 5. Coreference and discourse | Annotated antecedents for `den`, `det`, `de` and `sin`, with long-distance and underspecified contexts. |
+| 6. Logic and contextual reasoning | Negation, quantifiers, time and conditions with small edits that reverse implications. |
+| 7. Pragmatics and register | Indirect requests, colloquial meanings and regional or non-native variation with appropriate reviewers. |
+| 8. Reading and faithful paraphrase | Longer rights-cleared passages, grounded inference and unsupported claims. Grade preservation of meaning separately from fluency. |
+
+**Acceptance test.** Add versioned first-party DEV positives, near misses and
+abstentions per track. Test original and reversed orders in fresh sessions
+with identical content. Always-A, always-B, abstain-all and gold-copy controls
+exercise scorer arithmetic only. Keep the existing public suites and their
+rejection tests intact.
+
+## PR 5 · Verify actual model execution
+
+The [task schema](../schema/task.schema.json) assumes a repository and the
+[adapter registry](../adapters/registry.py) has no direct vLLM adapter.
+Add a narrowly scoped input-only task mode and completion adapter through
+[trial admission](../harness/admission.py) and the [trial runner](../harness/runner.py).
+Reuse the [bounded process owner](../../scripts/agent_economics/bounded_process.py)
+and [trusted transport](../harness/trusted_http_provider.py) where supported.
+The selected host runs inference. Unsupported hosts stay unqualified.
+
+Extend [host capture](../harness/trusted_host_capture.py) and
+[verification](../harness/host_input_attestation.py) with a versioned completion
+receipt. Existing tool-packet evidence cannot establish which weights generated
+an answer. An independent host must authenticate the campaign, attempt, model,
+case, presentation and replicate together with the actual request and response
+digests, resolved model revision or weights, runtime build, effective settings
+and terminal status. Verify the original completion bytes before grading.
+
+**Acceptance test.** Reject a caller-declared model alone, a replay under a
+different arm, a changed prompt, mismatched weights, a modified completion
+or an unverified host. Ensure preflight never calls a model.
+
+## PR 6 · Account for every attempt
+
+Freeze the assignments before execution. Add a versioned [report](../harness/report.py)
+that reconciles each model × case × presentation × replicate with
+[verified bundles](../harness/bundle.py). Leave the public matrix unchanged.
+Keep failures, timeouts, missing responses and invalid or contaminated attempts
+in the planned totals with their status. Show gradeable pairs separately.
+Only an explicit abstention counts as abstention. Preserve all retry history.
+
+For paired tasks, report accuracy in each order and the fraction correct
+in both orders. Show answer consistency, precision with coverage, unsafe
+guesses, confusion and contrast groups, and per-phenomenon macro metrics.
+Show all model pairs, gains, regressions and McNemar discordances. Predeclare
+how to combine replicates. Estimate uncertainty by resampling independent
+families or documents with orders and replicates kept together. Prespecify
+the comparison family and correction, such as Holm, for formal tests.
+Report low support as inconclusive. Keep the eight dimensions separate.
+
+[Trial receipts](../harness/runner.py) may contain prompts, answers, grades
+and diagnostics. Keep raw bundles, publisher rows and private gold in authorized
+storage outside public Git, CI and issues. Publish only reviewed, allowlisted
+aggregates and safe references. Set retention and redaction before capture.
+
+**Acceptance test.** For two fictitious models, two cases, two orders and one
+replicate, simulate one timeout. Retain all eight assignments, seven gradeable
+responses and one fully comparable case out of two. Withhold a complete-cohort
+claim. Check that private test strings never appear in public exports or errors.
+
+## Campaigns and completion criteria
+
+After the offline checks, estimate the number of requests and the cost ceiling
+from the assignments, generation budgets and allowed retries. Obtain explicit
+runtime, data-use and cost approval. Pilot on DEV first. Before opening TEST
+to models, freeze the clean EvalShot and subject revisions, oracle, cohort,
+input manifest, Swedish instructions, decoding and generation budgets,
+tool policy, replicates, retries and stopping rules.
+Record observed host conditions. Use two CPU cores for comparable scoring
+and report GPU serving separately. Keep unavailable cost, latency and usage
+unknown. Use new campaign IDs for changes after the freeze.
+
+- **#85 · Whole-model comparison.** Start with two explicitly selected models
+  on identical reviewed cases and contexts. Support self-hosted vLLM and other
+  approved providers through the same admission checks. Deliver the eight-track
+  report with original completions linked to independent receipts. Describe
+  differences in hosts as part of the systems compared.
+- **#83 · Meaning and tokenizer experiment.** Pin the exact `tokenizer-engine`
+  commit and both tokenizer artifacts. Have the subject owner run matched
+  baseline and candidate training with the same model architecture, starting
+  conditions, data, training budget, seed policy and inference settings.
+  Pin the resulting weights for each arm. Document vocabulary and embedding
+  handling and measure actual text exposure. Verify that only the tokenizer
+  intervention varies. Report source and word statistics, tokenization costs
+  and paired linguistic outcomes separately. If matching cannot be demonstrated,
+  report semantic pipeline quality and leave tokenizer causality unresolved.
+
+A source assessment and plan can satisfy the initial milestones. Reserve
+`QUALIFIED` for evidence that passes rights, review, isolation, execution and
+receipt checks. Retain negative and inconclusive results in both campaigns.
