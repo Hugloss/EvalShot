@@ -129,6 +129,11 @@ SWLANG001DEV001 controls. Each form presents 52 items individually and
 collects 58 decisions. The custodian can reconcile the returns and find
 disagreements without changing the existing answer keys.
 
+For private first-party drafts, [screen individual texts](PROTOCOL_SV_EXPOSURE.md)
+against all four public inventories, then run a separate
+[two-reader editorial review](EDITORIAL.md). Keep exposed examples as controls.
+Agreement alone cannot establish review independence or TEST isolation.
+
 For fresh TEST material, [SVTEST001](../swedish_language/HIDDEN_TEST.md)
 uses the private cohort audit, separately authenticated disclosure scope
 and independent in-memory grading. Only fictional examples are supplied.

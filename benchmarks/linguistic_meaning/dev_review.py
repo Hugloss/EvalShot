@@ -62,11 +62,16 @@ def _public_items():
 
 
 def _packet(nonce: bytes, slot: int):
+    return _order(nonce, slot, _public_items(), 52, "evalshot.sv-review-packet.v1")
+
+
+def _order(nonce, slot, units, count, schema):
+    """Shuffle a fresh projection, keeping siblings apart and reversing choices by slot."""
     def token(*parts):
         return hmac.new(nonce, canonical_json(parts), sha256).hexdigest()
 
     items, index, groups = [], {}, {}
-    for unit, group, item in _public_items():
+    for unit, group, item in units:
         key = token("id", slot, unit)[:24]
         reverse = item["kind"] == "choice" and int(token("order", unit)[0], 16) % 2 == slot - 1
         if reverse:
@@ -74,7 +79,7 @@ def _packet(nonce: bytes, slot: int):
         index[key] = (unit, reverse)
         groups[key] = group
         items.append({"id": key, **item})
-    if len(index) != 52 or len(items) != len(index):
+    if len(index) != count or len(items) != len(index):
         raise ValueError("unexpected review inventory")
     # Keep four unrelated items between siblings. If only siblings remain,
     # insert one earlier where it cannot prime either of its neighbours.
@@ -93,7 +98,7 @@ def _packet(nonce: bytes, slot: int):
                 break
         else:
             raise ValueError("review group spacing failed")
-    packet = {"schema": "evalshot.sv-review-packet.v1", "slot": slot, "items": ordered}
+    packet = {"schema": schema, "slot": slot, "items": ordered}
     return {**packet, "packet_sha256": digest(packet)}, index
 
 
@@ -155,30 +160,30 @@ def _analyses(word, decision):
     return frozenset(alternatives)
 
 
-def _normalize(item, value, reverse):
+def _normalize(item, value, reverse, *, extra=()):
     kind = item["kind"]
     if kind == "boundary":
         return {kind: _analyses(item["text"], value)}
     if kind == "choice":
-        if value not in CHOICES:
+        if value not in CHOICES + extra:
             raise ValueError("invalid interpretation")
         if reverse and value in ("a", "b"):
             value = "b" if value == "a" else "a"
         return {kind: value}
     if kind == "synonym":
         if (type(value) is not dict or set(value) != {"meaning", "grammar"}
-                or any(v not in JUDGMENTS for v in value.values())):
+                or any(v not in JUDGMENTS + extra for v in value.values())):
             raise ValueError("two substitution decisions required")
         return value
-    if value not in JUDGMENTS:
+    if value not in JUDGMENTS + extra:
         raise ValueError("invalid judgment")
     return {kind: value}
 
 
-def _answers(raw, packet, index):
+def _answers(raw, packet, index, *, schema="evalshot.sv-review-return.v1", extra=()):
     data = _strict_object(raw, limit=LIMIT)
     if (set(data) != {"schema", "slot", "packet_sha256", "complete", "answers"}
-            or data["schema"] != "evalshot.sv-review-return.v1"
+            or data["schema"] != schema
             or type(data["slot"]) is not int or data["slot"] != packet["slot"]
             or data["packet_sha256"] != packet["packet_sha256"] or data["complete"] is not True
             or type(data["answers"]) is not list or len(data["answers"]) != len(index)):
@@ -196,7 +201,7 @@ def _answers(raw, packet, index):
         _text(answer["reason"])
         _text(answer["reading"], required=item["kind"] == "choice")
         unit, reverse = index[key]
-        for axis, value in _normalize(item, answer["decision"], reverse).items():
+        for axis, value in _normalize(item, answer["decision"], reverse, extra=extra).items():
             results[(*unit, axis)] = (value, answer["flag"])
     return results
 
@@ -224,9 +229,13 @@ def _provisional():
 
 
 def _compare(first, second, positions):
+    return _compare_decisions(first, second, positions, _provisional())
+
+
+def _compare_decisions(first, second, positions, references):
     counts = defaultdict(Counter)
     queue = []
-    for key, track, reference in _provisional():
+    for key, track, reference in references:
         (a, flag_a), (b, flag_b) = first[key], second[key]
         case, n, axis = key
         row = counts[(track, axis)]
@@ -247,7 +256,7 @@ def _compare(first, second, positions):
             queue.append({"case_id": case, "item": n, "axis": axis, "issues": issues,
                           "questions_by_slot": [order[case, n] for order in positions]})
     return {
-        "items": 52, "decisions": sum(r["decisions"] for r in counts.values()),
+        "items": len(positions[0]), "decisions": sum(r["decisions"] for r in counts.values()),
         "agreement": sum(r["agreement"] for r in counts.values()),
         "by_decision": [{"track": t, "axis": a, **v} for (t, a), v in sorted(counts.items())],
         "queue": queue,
