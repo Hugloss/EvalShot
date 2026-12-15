@@ -8,6 +8,10 @@ Keep every draft, control, answer and report private.
 
 ## Before preparing a batch
 
+Use the [offline author worksheet and intake guide](AUTHORING.md) to
+convert private human submissions and partition the entire inventory
+into reviewer batches. Never share an author's download with a reviewer.
+
 1. Set the study's support, coverage and component limits before splitting.
    Record provenance and exposure honestly. Include public controls and
    the complete private exposure inventory using the same family keys.
@@ -133,6 +137,8 @@ or permits inference.
 
 ```sh
 uv --offline run --no-project python -B -m unittest \
+  benchmarks.tests.test_swedish_authoring \
+  benchmarks.tests.test_swedish_review_batches \
   benchmarks.tests.test_swedish_public_exposure \
   benchmarks.tests.test_swedish_prior_controls \
   benchmarks.tests.test_swedish_prior_exposure \

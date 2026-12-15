@@ -1,7 +1,7 @@
 """Prepare and reconcile two independent editorial reviews of public Swedish DEV."""
 
 import argparse
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from hashlib import sha256
 import hmac
 import json
@@ -65,6 +65,26 @@ def _packet(nonce: bytes, slot: int):
     return _order(nonce, slot, _public_items(), 52, "evalshot.sv-review-packet.v1")
 
 
+def _spaced_positions(groups):
+    """Schedule the largest eligible contrast first, breaking ties in seeded order."""
+    queues = defaultdict(deque)
+    for pos, group in enumerate(groups):
+        queues[group].append(pos)
+    recent = deque(maxlen=4)
+    order = []
+    while queues:
+        eligible = (group for group in queues if group not in recent)
+        try:
+            group = max(eligible, key=lambda g: len(queues[g]))
+        except ValueError:
+            raise ValueError("review group spacing failed") from None
+        order.append(queues[group].popleft())
+        recent.append(group)
+        if not queues[group]:
+            del queues[group]
+    return order
+
+
 def _order(nonce, slot, units, count, schema):
     """Shuffle a fresh projection, keeping siblings apart and reversing choices by slot."""
     def token(*parts):
@@ -84,7 +104,8 @@ def _order(nonce, slot, units, count, schema):
     # Keep four unrelated items between siblings. If only siblings remain,
     # insert one earlier where it cannot prime either of its neighbours.
     ordered = []
-    remaining = sorted(items, key=lambda x: token("shuffle", slot, x["id"]))
+    seeded = sorted(items, key=lambda x: token("shuffle", slot, x["id"]))
+    remaining = seeded.copy()
     while remaining:
         recent = {groups[x["id"]] for x in ordered[-4:]}
         pos = next((i for i, x in enumerate(remaining) if groups[x["id"]] not in recent), None)
@@ -97,7 +118,11 @@ def _order(nonce, slot, units, count, schema):
                 ordered.insert(i, item)
                 break
         else:
-            raise ValueError("review group spacing failed")
+            # Keep every previously successful ordering byte-identical. Only
+            # restart if the greedy insertion would have rejected the packet.
+            order = _spaced_positions(groups[x["id"]] for x in seeded)
+            ordered = [seeded[i] for i in order]
+            break
     packet = {"schema": schema, "slot": slot, "items": ordered}
     return {**packet, "packet_sha256": digest(packet)}, index
 

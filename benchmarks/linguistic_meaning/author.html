@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>Svenska uppgifter · EvalShot</title>
+<style>
+:root {--ink:#1d3331; --pine:#145b4e; --muted:#526563; --line:#ccd7d2; --paper:#fffefa;
+  --serif:Georgia,serif; font:16px/1.48 system-ui,sans-serif; color:var(--ink); background:#f3f5ef}
+* {box-sizing:border-box}
+[hidden] {display:none!important}
+body,h1,h2,h3,p,fieldset {padding:0; margin:0}
+header {background:#143c36; color:white}
+.bar,main {width:min(70rem,94%); margin:auto}
+.bar,.row,.actions {display:flex; align-items:center; gap:.75rem; flex-wrap:wrap}
+.bar,.row {justify-content:space-between}
+.bar {padding:1rem 0}
+.brand {display:flex; align-items:center; gap:.85rem; font:1.55rem var(--serif)}
+.brand span {font:600 .8rem system-ui; border-left:1px solid #90b8a9; padding-left:.85rem; color:#d5ede4}
+button,input,textarea,select {font:inherit; border:1px solid #aebfb7; border-radius:.4rem; color:inherit; background:white}
+button {cursor:pointer; font-weight:600; padding:.54rem .95rem; min-height:2.65rem; color:var(--pine)}
+button:hover {background:#e2eee7}
+button:disabled {opacity:.55; cursor:default}
+.primary {background:var(--pine); color:white; border-color:var(--pine)}
+.primary:hover {background:#0b453b}
+.ghost {background:transparent; color:white; border-color:#83a99b}
+.ghost:hover {background:#305950}
+:focus-visible {outline:3px solid #b87219; outline-offset:3px}
+main {padding:1.6rem 0 3rem}
+h1 {font:clamp(2rem,4vw,2.7rem)/1.14 var(--serif); letter-spacing:-.03em}
+h2 {font:1.45rem var(--serif)}
+h3 {font-size:1.03rem}
+p,small {color:var(--muted)}
+p {margin-top:.45rem}
+small {display:block; font-size:.84rem; line-height:1.45; margin-top:.3rem}
+.intro {max-width:49rem}
+nav {display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; margin-top:1.25rem}
+nav label,.counter {font-size:.92rem; font-weight:630}
+nav select {width:min(20rem,100%); margin:0}
+.counter {color:var(--pine); margin-right:auto}
+#status {position:sticky; top:0; z-index:1; margin:.85rem 0; padding:.6rem 1rem; border-radius:.4rem;
+  font-size:.91rem; background:#deece5; color:#124d42; overflow-wrap:anywhere}
+#status.error {color:#852d1f; background:#fbe2d7; border-left:4px solid currentColor}
+.layout {display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:1.2rem; align-items:start}
+section,aside {border:1px solid var(--line); background:var(--paper); padding:1.35rem; border-radius:.8rem; min-width:0}
+section+section {margin-top:1rem}
+fieldset {border:0; min-width:0}
+legend {font-size:1.03rem; font-weight:650; padding:0}
+fieldset,.ruled {border-top:1px solid var(--line); margin-top:1rem; padding-top:.9rem}
+.columns {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 1rem}
+label {display:block; font-size:.92rem; font-weight:630; margin-top:.9rem}
+input,textarea,select {display:block; width:100%; min-width:0; padding:.52rem .6rem; margin-top:.33rem; scroll-margin-top:6rem}
+textarea {resize:vertical; min-height:4.3rem}
+.story {font:1.16rem/1.5 var(--serif)}
+[aria-invalid=true] {border-color:#a33920; background:#fff6f1}
+.number {font:650 .76rem system-ui; color:var(--pine); margin-right:.55rem; vertical-align:middle}
+.key {background:#fcf8ee; border-color:#e2d9bf}
+footer {margin-top:1rem}
+footer .actions {justify-content:flex-end}
+@media (max-width:48rem) {
+  .layout {grid-template-columns:100%; gap:1rem}
+  main {padding-top:1rem}
+  .bar,nav {gap:.6rem}
+  nav select {order:4; flex:1 0 100%}
+  nav label {margin:0}
+  .counter {font-size:.83rem}
+  section,aside {padding:1rem}
+  footer .actions {justify-content:start}
+}
+@media (max-width:32rem) {
+  .columns {grid-template-columns:100%}
+  .bar .actions,.bar button {flex:1}
+  .actions {gap:.4rem}
+  button {padding:.48rem .6rem; font-size:.92rem}
+  #status {position:static}
+}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand">EvalShot <span>Privat arbetsblad</span></div>
+  <div class="actions">
+    <input id="file" type="file" accept=".json,application/json" hidden>
+    <button id="open" class="ghost" disabled>Öppna fil</button>
+    <button id="download" disabled>Ladda ner JSON</button>
+  </div>
+</div></header>
+<main>
+<h1>Skriv svenska uppgifter</h1>
+<p class="intro">Skriv eget material i godkänd privat lagring. Lämna filen enbart till redaktören.
+Utelämna namn, personuppgifter och behörighetsuppgifter. Filen innehåller också ditt preliminära facit.</p>
+<noscript>Aktivera JavaScript för att använda formuläret lokalt.</noscript>
+<nav aria-label="Uppgifter i filen">
+  <label for="jump">Uppgift</label><select id="jump"></select>
+  <span id="counter" class="counter"></span>
+  <button id="restore">Återställ</button>
+  <button id="new">+ Ny uppgift</button>
+</nav>
+<div id="status" role="status" aria-live="polite">Öppna bara en betrodd författarfil. Använd en separat flik för varje fil.</div>
+<form autocomplete="off" spellcheck="false" novalidate>
+<div class="layout">
+  <div>
+    <section>
+      <h2><span class="number">01</span>Uppgiften</h2>
+      <p>En text per stycke. Skriv utan radbrytningar i löpande text.</p>
+      <div class="columns">
+        <div>
+          <label for="track">Delområde</label>
+          <select id="track">
+            <option value="">Välj delområde</option>
+            <option value="compounds">Sammansättningar och orddelar</option>
+            <option value="synonyms">Synonymer</option>
+            <option value="figurative">Bildspråk</option>
+            <option value="syntax">Syntax</option>
+            <option value="reference">Referens</option>
+            <option value="logic">Logik</option>
+            <option value="pragmatics">Pragmatik</option>
+            <option value="reading">Läsförståelse</option>
+          </select>
+        </div>
+        <div id="compound" hidden>
+          <label for="kind">Uppgiftstyp</label>
+          <select id="kind">
+            <option value="">Välj typ</option>
+            <option value="boundary">Morfemgränser</option>
+            <option value="compound_meaning">Betydelse i sammanhang</option>
+          </select>
+        </div>
+      </div>
+      <div id="boundary" hidden>
+        <label for="word">Odelad ordform</label><input id="word">
+        <label for="stratum">Ordbildning</label>
+        <select id="stratum">
+          <option value="">Välj ordbildning</option>
+          <option value="compound">Sammansättning</option>
+          <option value="derivation">Avledning</option>
+          <option value="stem">Odelad stam</option>
+        </select>
+      </div>
+      <div id="choiceFields" hidden>
+        <label for="text">Text</label><textarea class="story" id="text" rows="5"></textarea>
+        <label for="a">Tolkning A</label><textarea id="a" rows="2"></textarea>
+        <label for="b">Tolkning B</label><textarea id="b" rows="2"></textarea>
+      </div>
+      <div id="contexts" hidden>
+        <p>Markera uttrycket genom att skriva av varje del exakt, i läsordning. Använd en rad per sammanhängande del.</p>
+      </div>
+    </section>
+    <section class="key">
+      <h2><span class="number">02</span>Preliminärt facit</h2>
+      <p>Endast för redaktören. Ange uttryckligen när texten inte räcker för ett avgörande.</p>
+      <div id="segments" hidden>
+        <label for="analyses">Fullständiga analyser</label>
+        <textarea id="analyses" rows="3" maxlength="500" aria-describedby="segmentHelp"></textarea>
+        <small id="segmentHelp">Skriv hela ordet med | mellan delarna. Skriv en analys per rad, högst 16. Behåll alla bokstäver. Skriv en odelad stam utan streck.</small>
+      </div>
+      <div id="choiceKey" hidden>
+        <label for="choice">Vilken tolkning stöds?</label>
+        <select id="choice"><option value="">Välj svar</option><option value="a">Tolkning A</option>
+          <option value="b">Tolkning B</option><option value="null">Underlaget räcker inte</option></select>
+      </div>
+      <div id="answers" hidden></div>
+      <label for="reason">Motivering</label><textarea id="reason" rows="3" maxlength="1000"></textarea>
+      <small>Förklara vilka ledtrådar som avgör saken, möjliga alternativ och vad som behöver granskas.</small>
+    </section>
+  </div>
+  <aside>
+    <h2><span class="number">03</span>Ursprung och samband</h2>
+    <p>Använd redaktörens koder. Behåll samma gruppkoder för besläktade uppgifter.</p>
+    <small id="codes">Börja med en bokstav eller siffra. Använd bara A–Z, a–z, 0–9, punkt, bindestreck och understreck. Högst 64 tecken.</small>
+    <div class="columns">
+      <div><label for="reference">Uppgiftskod</label><input id="reference" aria-describedby="codes"></div>
+      <div><label for="revision">Version</label><input id="revision" inputmode="numeric" value="1"></div>
+    </div>
+    <label for="source_family">Ursprungsfamilj</label><input id="source_family" aria-describedby="codes">
+    <label for="document">Dokumentkod</label><input id="document" aria-describedby="codes">
+    <label for="contrast">Kontrastgrupp</label><input id="contrast" aria-describedby="codes">
+    <label for="exposure">Tidigare exponering för utvärdering</label>
+    <select id="exposure"><option value="unknown">Okänd</option><option value="viewed">Redan visad</option></select>
+    <small>Redaktören kontrollerar exponeringen separat. Behåll uppgiften som visad om den redan har använts.</small>
+    <h3 class="ruled">Språkliga samband</h3>
+    <small>Ange en form per rad, högst 32 rader per fält.</small>
+    <label for="lemmas">Grundformer</label><textarea id="lemmas" rows="2"></textarea>
+    <label for="roots">Ordrötter<span id="rootHint"> (valfritt)</span></label><textarea id="roots" rows="2"></textarea>
+    <label for="expressions">Fasta uttryck<span id="exprHint"> (valfritt)</span></label><textarea id="expressions" rows="2"></textarea>
+  </aside>
+</div>
+<footer>
+  <div class="actions">
+    <button type="button" id="remove">Ta bort uppgift</button>
+    <button type="submit" class="primary" id="save">Spara i fliken</button>
+  </div>
+  <p class="small">Inget sparas automatiskt på datorn. Ladda ner JSON innan du stänger fliken.
+  Den aktuella uppgiften följer med vid nedladdning. Bevara tidigare versioner separat.</p>
+</footer>
+</form>
+</main>
+<script>
+"use strict";
+(() => {
+  const get = id => document.getElementById(id);
+  const form = document.querySelector("form");
+  const schema = "evalshot.sv-author.v1", limit = 4 * 1024 * 1024;
+  const codeFields = ["reference", "source_family", "document", "contrast"];
+  const lists = ["lemmas", "roots", "expressions"];
+  const fields = [...codeFields, ...lists, "revision", "track", "exposure", "rubric", "original", "provisional", "reason"];
+  const choices = ["syntax", "reference", "logic", "pragmatics", "reading"];
+  const pairKinds = ["compound_meaning", "figurative", "synonym"];
+  const nil = "Underlaget räcker inte";
+  const binary = [["", "Välj svar"], ["true", "Ja"], ["false", "Nej"], ["null", nil]];
+  function field(parent, id, label, options) {
+    const node = document.createElement(options ? "select" : "textarea");
+    const title = document.createElement("label");
+    title.htmlFor = node.id = id;
+    title.textContent = label;
+    if (options) for (const [v, text] of options) node.add(new Option(text,v));
+    else node.rows = id.startsWith("text") ? 3 : 2;
+    parent.append(title, node);
+  }
+  for (const n of [1,2]) {
+    const context = document.createElement("div");
+    const title = document.createElement("h3");
+    title.textContent = "Sammanhang " + n;
+    title.className = "ruled";
+    context.append(title);
+    field(context, "text"+n, "Text " + n);
+    field(context, "focus"+n, "Markerade delar " + n);
+    field(context, "probe"+n, "");
+    get("contexts").append(context);
+    get("text"+n).className = "story";
+    field(get("answers"), "answer"+n, "", binary);
+    field(get("answers"), "grammar"+n, "Sammanhang " + n + " · Passar ersättningen grammatiskt utan ändring?", binary);
+  }
+  const value = id => get(id).value;
+  const lines = id => value(id) ? value(id).split("\n") : [];
+  function kind(track, subtype) {
+    if (track === "compounds") return ["boundary","compound_meaning"].includes(subtype) ? subtype : "";
+    if (track === "synonyms") return "synonym";
+    if (track === "figurative") return "figurative";
+    return choices.includes(track) ? "choice" : "";
+  }
+  function showField(id, visible, label) {
+    const node = get(id);
+    node.hidden = node.labels[0].hidden = !visible;
+    if (label) node.labels[0].textContent = label;
+  }
+  function displayType() {
+    const track = value("track"), k = kind(track, value("kind"));
+    get("compound").hidden = track !== "compounds";
+    get("boundary").hidden = get("segments").hidden = k !== "boundary";
+    get("choiceFields").hidden = get("choiceKey").hidden = k !== "choice";
+    get("contexts").hidden = get("answers").hidden = !pairKinds.includes(k);
+    get("exprHint").hidden = track === "figurative";
+    get("rootHint").hidden = track === "compounds";
+    for (const n of [1,2]) {
+      showField("probe"+n, k !== "figurative", (k === "synonym" ? "Föreslagen ersättning " : "Påstående ") + n);
+      const question = k === "synonym" ? "Samma betydelse, oavsett böjning?" :
+                       k === "figurative" ? "Används uttrycket bildligt?" : "Stämmer påståendet?";
+      showField("answer"+n, true, "Sammanhang " + n + " · " + question);
+      showField("grammar"+n, k === "synonym");
+    }
+  }
+
+  // Read only the active format. Unanswered choices stay blank until explicitly set.
+  function decision(id) {
+    const v = value(id);
+    return v === "null" ? null : v === "true" ? true : v === "false" ? false : v;
+  }
+  function current() {
+    const track = value("track"), k = kind(track, value("kind"));
+    const row = {track, revision:/^[0-9]{1,7}$/.test(value("revision")) ? Number(value("revision")) : 0,
+                 exposure:value("exposure"), reason:value("reason"), rubric:{kind:k}};
+    for (const id of codeFields) row[id] = value(id);
+    for (const id of lists) row[id] = lines(id);
+    if (k === "boundary") {
+      row.rubric.stratum = value("stratum");
+      row.original = {word:value("word")};
+      row.provisional = {analyses:lines("analyses")};
+    } else if (k === "choice") {
+      row.original = {text:value("text"), options:[value("a"), value("b")]};
+      row.provisional = {choice_id:decision("choice")};
+    } else {
+      row.original = {items:[1,2].map(n => {
+        const item = {text:value("text"+n), focus:lines("focus"+n)};
+        if (k !== "figurative") item.probe = value("probe"+n);
+        return item;
+      })};
+      row.provisional = {answers:[1,2].map(n => k === "synonym" ?
+        {equivalent:decision("answer"+n), grammatical:decision("grammar"+n)} : decision("answer"+n))};
+    }
+    return row;
+  }
+
+  // Validate both locally entered cases and imported data before updating the collection.
+  class Invalid extends Error {
+    constructor(id, message) { super(message); this.id = id; }
+  }
+  function check(ok, id = "", message = "Kontrollera filens format och fält.") {
+    if (!ok) throw new Invalid(id, message);
+  }
+  function shape(obj, names) {
+    check(obj && typeof obj === "object" && !Array.isArray(obj) &&
+          Object.keys(obj).length === names.length && names.every(k => Object.hasOwn(obj,k)));
+  }
+  const normalized = text => text.replace(/ +/g," ").toUpperCase().toLowerCase().normalize("NFC");
+  function text(s, max, id) {
+    check(typeof s === "string" && s.length && s.trim() === s && [...s].length <= max &&
+          !/[\p{C}\p{Z}]/u.test(s.replaceAll(" ","")) && s.normalize("NFC") === s,
+          id, "Ange 1–" + max + " synliga tecken på en rad utan inledande eller avslutande blanksteg.");
+  }
+  const answer = (v, id) => check([true,false,null].includes(v), id, "Välj en bedömning för varje fråga.");
+  function validate(row) {
+    shape(row,fields);
+    const {track, rubric, original, provisional} = row;
+    check(typeof track === "string" && track, "track", "Välj ett delområde.");
+    const k = kind(track,rubric?.kind);
+    check(k && k === rubric.kind, "kind", "Välj en uppgiftstyp som passar delområdet.");
+    shape(rubric,k === "boundary" ? ["kind","stratum"] : ["kind"]);
+    if (k === "boundary") {
+      shape(original,["word"]);
+      text(original.word,512,"word");
+      check(/^\p{L}+$/u.test(original.word) && !["invalid","uncertain"].includes(original.word),
+            "word","Ange ett ord med enbart bokstäver som kan granskas i formuläret.");
+      check(["compound","derivation","stem"].includes(rubric.stratum),"stratum","Välj ordbildning.");
+      shape(provisional,["analyses"]);
+      const a = provisional.analyses;
+      check(Array.isArray(a) && a.length && a.length <= 16 && a.every(s => typeof s === "string") &&
+            a.join("\n").length <= 500 && new Set(a).size === a.length && a.every(s =>
+            s.replaceAll("|","") === original.word && s.split("|").every(Boolean) &&
+            (s.includes("|") === (rubric.stratum !== "stem"))),
+            "analyses","Behåll hela ordet. Ange en unik analys per rad med | mellan delarna, utan streck för stam.");
+    } else if (k === "choice") {
+      shape(original,["text","options"]);
+      text(original.text,24000,"text");
+      check(Array.isArray(original.options) && original.options.length === 2);
+      text(original.options[0],2000,"a");
+      text(original.options[1],2000,"b");
+      check(normalized(original.options[0]) !== normalized(original.options[1]),"b","Tolkningarna måste skilja sig åt.");
+      shape(provisional,["choice_id"]);
+      check(["a","b",null].includes(provisional.choice_id),"choice","Välj en tolkning eller otillräckligt underlag.");
+    } else {
+      shape(original,["items"]);
+      shape(provisional,["answers"]);
+      const items = original.items, replies = provisional.answers;
+      check(Array.isArray(items) && items.length === 2 && Array.isArray(replies) && replies.length === 2);
+      items.forEach((item,i) => {
+        const n = i+1, id = "focus"+n;
+        shape(item,k === "figurative" ? ["text","focus"] : ["text","focus","probe"]);
+        text(item.text,8000,"text"+n);
+        check(Array.isArray(item.focus) && item.focus.length && item.focus.length <= 16,
+              id,"Ange 1–16 markerade delar i läsordning.");
+        let end = 0;
+        for (const part of item.focus) {
+          text(part,256,id);
+          const literal = part.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+          const re = new RegExp("(?<![\\p{L}\\p{N}_])"+literal+"(?![\\p{L}\\p{N}_])","gu");
+          re.lastIndex = end;
+          check(/^[\p{L}\p{N}].*[\p{L}\p{N}]$|^[\p{L}\p{N}]$/u.test(part) && re.test(item.text),
+                id,"Skriv av hela ord eller fraser exakt, i rätt ordning och på var sin rad.");
+          end = re.lastIndex;
+        }
+        if (k !== "figurative") text(item.probe,2000,"probe"+n);
+        if (k === "synonym") {
+          shape(replies[i],["equivalent","grammatical"]);
+          answer(replies[i].equivalent,"answer"+n);
+          answer(replies[i].grammatical,"grammar"+n);
+        } else answer(replies[i],"answer"+n);
+      });
+      check(items[0].text !== items[1].text,"text2","Ange två olika sammanhang.");
+    }
+    text(row.reason,1000,"reason");
+    for (const id of codeFields) check(typeof row[id] === "string" && /^[a-z0-9][a-z0-9._-]{0,63}$/i.test(row[id]),
+      id,"Kontrollera koden. Börja med en bokstav eller siffra och använd högst 64 tillåtna tecken.");
+    check(Number.isInteger(row.revision) && row.revision >= 1 && row.revision <= 1000000,
+          "revision","Ange en heltalsversion från 1 till 1 000 000.");
+    check(["unknown","viewed"].includes(row.exposure),"exposure","Kontrollera tidigare exponering.");
+    for (const id of lists) {
+      const required = id === "lemmas" || (id === "roots" && track === "compounds") ||
+                       (id === "expressions" && track === "figurative");
+      const a = row[id];
+      check(Array.isArray(a) && a.length <= 32 && (!required || a.length),id,"Ange högst 32 former. Fältet får inte vara tomt när det krävs.");
+      for (const entry of a) text(entry,128,id);
+      check(new Set(a.map(normalized)).size === a.length,id,"Ta bort upprepade former.");
+    }
+  }
+  function collection(data) {
+    shape(data,["schema","cases"]);
+    check(data.schema === schema && Array.isArray(data.cases) && data.cases.length >= 1 && data.cases.length <= 64,
+          "","Använd en författarfil med 1–64 fullständiga uppgifter.");
+    const ids = new Set();
+    for (const row of data.cases) {
+      validate(row);
+      const key = row.reference.toLowerCase();
+      check(!ids.has(key),"reference","Uppgiftskoden används redan. Behåll bara en version av varje uppgift i filen.");
+      ids.add(key);
+    }
+  }
+  function parse(raw) {
+    const data = JSON.parse(raw);
+    // JSON.parse alone keeps only the last occurrence of a repeated key.
+    const objectKeys = [];
+    for (const [token,colon] of raw.matchAll(/"(?:\\.|[^"\\])*"(\s*:)?|[{}]|[-0-9][0-9eE+.-]*/gu)) {
+      if (token === "{") objectKeys.push(new Set());
+      else if (token === "}") objectKeys.pop();
+      else if (colon) {
+        const key = JSON.parse(token.slice(0,-colon.length)), set = objectKeys.at(-1);
+        check(!set.has(key),"","Filen innehåller ett upprepat fält.");
+        set.add(key);
+      } else if (token[0] !== '"') check(/^[0-9]+$/.test(token));
+    }
+    collection(data);
+    return data.cases;
+  }
+
+  let rows = [], index = 0, editing = false, unsaved = false;
+  function notice(message, problem=false) {
+    get("status").classList.toggle("error",problem);
+    get("status").textContent = message;
+  }
+  function clearIssue() {
+    form.querySelector("[aria-invalid]")?.removeAttribute("aria-invalid");
+  }
+  function showError(err) {
+    const field = err instanceof Invalid && err.id ? get(err.id) : null;
+    const label = field ? field.labels[0].textContent + ". " : "";
+    notice(label + (err instanceof Invalid ? err.message : "Kontrollera innehållet och försök igen."),true);
+    if (field) {
+      field.setAttribute("aria-invalid","true");
+      field.focus();
+    }
+  }
+  function updateList() {
+    const menu = get("jump");
+    menu.replaceChildren();
+    rows.forEach((row,i) => menu.add(new Option((i+1)+" · "+row.reference+" · v"+row.revision,i)));
+    if (index === rows.length) menu.add(new Option("Ny uppgift",index));
+    menu.value = String(index);
+    get("counter").textContent = rows.length + " av 64 sparade i fliken";
+    get("new").disabled = rows.length >= 64;
+    get("remove").disabled = !rows[index];
+  }
+  function load(i) {
+    index = i;
+    form.reset();
+    clearIssue();
+    const row = rows[i];
+    if (row) {
+      for (const id of [...codeFields,"track","revision","exposure","reason"]) get(id).value = row[id];
+      for (const id of lists) get(id).value = row[id].join("\n");
+      const {rubric,original,provisional} = row;
+      if (row.track === "compounds") get("kind").value = rubric.kind;
+      if (rubric.kind === "boundary") {
+        get("stratum").value = rubric.stratum;
+        get("word").value = original.word;
+        get("analyses").value = provisional.analyses.join("\n");
+      } else if (rubric.kind === "choice") {
+        get("text").value = original.text;
+        get("a").value = original.options[0];
+        get("b").value = original.options[1];
+        get("choice").value = String(provisional.choice_id);
+      } else original.items.forEach((item,i) => {
+        const n = i+1, reply = provisional.answers[i];
+        get("text"+n).value = item.text;
+        get("focus"+n).value = item.focus.join("\n");
+        if (rubric.kind !== "figurative") get("probe"+n).value = item.probe;
+        get("answer"+n).value = String(rubric.kind === "synonym" ? reply.equivalent : reply);
+        if (rubric.kind === "synonym") get("grammar"+n).value = String(reply.grammatical);
+      });
+    }
+    editing = false;
+    displayType();
+    updateList();
+  }
+  function save() {
+    clearIssue();
+    const next = rows.slice();
+    next[index] = current();
+    const data = {schema,cases:next};
+    collection(data);
+    const blob = new Blob([JSON.stringify(data)+"\n"],{type:"application/json"});
+    check(blob.size <= limit,"","Filen överskrider 4 MiB. Dela upp arbetet i mindre filer.");
+    unsaved ||= editing || !rows[index];
+    rows = next;
+    editing = false;
+    updateList();
+    return blob;
+  }
+  function start(i) {
+    clearIssue();
+    try {
+      if (editing) save();
+      if (i >= 64) return notice("Filen är full. Spara den på datorn och öppna en ny flik.");
+      load(i);
+      notice("Sparat i fliken. Ladda ner filen innan du stänger.");
+      get("track").focus();
+    } catch (e) { updateList(); showError(e); }
+  }
+  function warn() {
+    return !(editing || unsaved) || confirm("Vill du ersätta osparade ändringar med den öppnade filen?");
+  }
+  form.oninput = () => {
+    editing = true;
+    clearIssue();
+    notice("Osparade ändringar. Ladda ner filen innan du stänger fliken.");
+  };
+  get("track").onchange = get("kind").onchange = () => {
+    // The same controls can ask different questions in another task type.
+    for (const id of ["choice","answer1","answer2","grammar1","grammar2"]) get(id).value = "";
+    displayType();
+  };
+  get("jump").onchange = () => start(Number(value("jump")));
+  get("new").onclick = () => start(rows.length + Number(editing && !rows[index]));
+  get("restore").onclick = () => {
+    if (!editing || confirm("Vill du återställa uppgiften och förlora ändringarna i den?")) {
+      load(index);
+      notice("Uppgiften är återställd.");
+    }
+  };
+  get("remove").onclick = () => {
+    if (rows[index] && confirm("Ta bort den aktuella uppgiften ur filen?")) {
+      rows.splice(index,1);
+      unsaved = true;
+      load(Math.max(0,index-1));
+      notice("Uppgiften togs bort ur fliken.");
+    }
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    try { save(); notice("Sparat i fliken. Ladda ner filen innan du stänger."); }
+    catch (e) { showError(e); }
+  };
+  get("download").onclick = () => {
+    try {
+      if (!editing && !rows[index] && rows.length) load(0);
+      const blob = save();
+      const link = document.createElement("a");
+      link.download = "svenska-uppgifter.json";
+      link.href = URL.createObjectURL(blob);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href),5000);
+      unsaved = false;
+      notice("Kontrollera att filen med " + rows.length + " uppgifter sparades. Ge den bara till redaktören.");
+    } catch (e) { showError(e); }
+  };
+  get("open").onclick = () => get("file").click();
+  get("file").onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      check(file.size > 0 && file.size <= limit,"","Använd en fil upp till 4 MiB.");
+      const next = parse(new TextDecoder("utf-8",{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer()));
+      if (!warn()) return;
+      rows = next;
+      unsaved = false;
+      load(0);
+      notice("Filen är inläst. Bevara originalet och spara ändringar separat.");
+    } catch (err) {
+      notice("Filen kunde inte öppnas. " + (err instanceof Invalid ? err.message : "Kontrollera att det är en giltig JSON-fil i UTF-8."),true);
+    }
+  };
+  window.addEventListener("beforeunload",e => {
+    if (editing || unsaved) { e.preventDefault(); e.returnValue = true; }
+  });
+  get("open").disabled = get("download").disabled = false;
+  load(0);
+})();
+</script>
+</body>
+</html>
