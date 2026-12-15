@@ -614,3 +614,21 @@ establish an unseen Swedish proficiency winner. The
 [broader Swedish capability matrix](linguistic_meaning/SWEDISH_LANGUAGE_EVALUATION.md)
 lists necessary future independent grammar, reference, idiom,
 pragmatic and reading-comprehension suites.
+
+## SWLANGDEV001 — Broader Swedish-language model evaluation
+
+[SWLANGDEV001](swedish_language/README.md) is a new,
+source-frozen **model-neutral Swedish development diagnostic** with
+40 *new* public authored cases across negation, grammar, reference
+resolution, pragmatics/register and short reading comprehension.
+It requires 80 original/swapped model decisions, retains complete
+abstention and false-guess denominators, and reuses the established
+LING001 paired semantic scoring and LINGCMP001 exact model-pair
+arithmetic. It supports explicit offline comparison of 2–12
+different LLMs, with all source IDs, 5 dimensions and 15
+contrast groups reported separately. It does NOT run models or
+claim independent Swedish proficiency from public provisional gold.
+
+This version is distinct from the original 24-case LING001
+compound/figurative/synonym-sense source: **no cases, gold or
+historic receipts were rewritten or silently aggregated**.
