@@ -8,6 +8,12 @@ EvalShot owns [measurement of runtime-reported model context usage](../docs/mode
 
 The harness is the experiment authority. A product under test never grades itself.
 
+The [sustained coding pilot](sustained_coding/README.md) freezes a paired
+60-minute progress test. Replay its controls offline with
+`uv run --no-project python -m benchmarks.sustained_coding examples`.
+Oh-Goon supplies execution facts. EvalShot checks the independent captures
+and classifies each trial. The controls supply no live performance evidence.
+
 The explicit [native availability study](../docs/native-availability-study.md)
 measures optional Hashmarks exposure, including valid zero invocation, from an
 existing frozen native campaign. It keeps all assigned trials in its primary

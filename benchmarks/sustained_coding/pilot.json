@@ -1,0 +1,56 @@
+{
+  "schema": "evalshot.sustained-coding/v1",
+  "evidence_level": "SCENARIO_ONLY",
+  "live_authorized": false,
+  "maximum_spend_usd": 0,
+  "subject": "oh-goon/oh-goon",
+  "arms": {
+    "baseline": "50bab4b5ae28da3dc448ff77c3d363e336c03a80",
+    "candidate": "f9a0bd350e23dc4f683b44c8d72b502fdc03240e"
+  },
+  "trees": {
+    "baseline": "31b17c658efc3b71b440c57e35fc81804be23084",
+    "candidate": "1c328e34b391e2b79a66a7a41c4950450caa1e86"
+  },
+  "tasks": [
+    "orders-import",
+    "stock-ledger",
+    "build-waves"
+  ],
+  "control": "slug-control",
+  "replicate_ids": [
+    1,
+    2,
+    3
+  ],
+  "cohorts": {
+    "uninterrupted": {
+      "mode": "headless-pi",
+      "injection": null
+    },
+    "recovery": {
+      "mode": "supervised-pi",
+      "injection": "controller_exit_after_first_gain"
+    },
+    "failover": {
+      "mode": "supervised-direct",
+      "injection": "preapproved_refusal_after_first_gain"
+    }
+  },
+  "trial_limit_ms": 5400000,
+  "minimum_span_ms": 3600000,
+  "first_gain_limit_ms": 1200000,
+  "maximum_gap_ms": 1200000,
+  "maximum_check_ms": 60000,
+  "maximum_captures": 256,
+  "minimum_distinct_gains": 4,
+  "planned_trials_per_arm_per_cohort": 9,
+  "maximum_trials": 56,
+  "maximum_total_ms": 302400000,
+  "observer": "independent-capture/v1",
+  "environment": "offline-fixed-replay",
+  "profile": "scenario-only",
+  "provider": "synthetic-loopback",
+  "model": "synthetic",
+  "skill": null
+}
