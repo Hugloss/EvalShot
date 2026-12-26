@@ -1,9 +1,14 @@
-# Sustained coding pilot v1
+# Sustained coding pilot v2
 
 Can one uninterrupted headless coding session deliver a verified change with
 at least an hour of independently observed progress and zero interventions?
 This version freezes the question and exercises its decision rules offline.
 Every result is **SCENARIO_ONLY**. It permits no model calls and no spend.
+
+Revision 2 changes the replay and score identities. It keeps the tasks,
+oracle and 56 planned slots from [revision 1](https://github.com/Hugloss/EvalShot/tree/2d4f04261b612f61c1bf1b53fe68f5adb6a47308/benchmarks/sustained_coding).
+Use that revision to reproduce earlier assignments and results. The
+Oh-Goon execution format and independent capture format remain at v1.
 
 ## Reproduce the controls
 
@@ -71,8 +76,9 @@ development controls cannot establish a blinded evaluation.
   The matrix ceiling is 84 hours and USD 0. No automatic replacement trial,
   extension, paid run or cost estimate is authorized. Stop at success.
 * Observe every changed candidate in order, at most 256 captures. Run all
-  preregistered case checks at each capture. One capture must settle within
-  60 seconds and before the next capture. A missing capture or incomplete
+  preregistered case checks at each capture. Each capture, including final
+  verification, must settle within 60,000 ms. A later settlement is
+  `UNVERIFIED`. Captures must not overlap. A missing capture or incomplete
   observation invalidates a continuous coverage claim. Check the baseline
   first, then independently rerun the entire oracle on the final candidate.
 * For recovery interrupt the controller once at the first settled gain
@@ -106,6 +112,18 @@ At least four distinct retained checks must pass. The first must settle
 within 20 minutes of admission. At least 60 minutes must separate the
 first and last retained gains. No gap may exceed 20 minutes, including
 the gap to final settlement. Setup and reporting cannot extend that span.
+
+For recovery and failover, the interrupted Run and its immediate successor
+must both show physical agent work. Each agent Step needs one settled,
+successful attempt except the linked provider refusal. That refusal must
+match the recorded switch and the [Oh-Goon refusal contract](https://github.com/oh-goon/oh-goon/blob/fe0c8ffe7dd9ef3f5a9200b45f7705c0380697e2/backend/src/oh_goon/core/agent_provider_failover.py)
+with a failed first Step and observed exit code 2.
+
+Follow the recorded workspace from the observer's baseline through every
+attempt to the final snapshot. Each attempt starts where its predecessor
+finished. Every final verification command must preserve that workspace
+and have one accepted exit, code zero and no provider failure. A successful
+Run label alone cannot establish those facts.
 
 Record instructions, approvals, manual edits, credential repairs, restarts
 and manual retries with elapsed time and a private reason reference. Passive

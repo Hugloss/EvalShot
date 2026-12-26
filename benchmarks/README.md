@@ -8,7 +8,7 @@ EvalShot owns [measurement of runtime-reported model context usage](../docs/mode
 
 The harness is the experiment authority. A product under test never grades itself.
 
-The [sustained coding pilot](sustained_coding/README.md) freezes a paired
+The [sustained coding pilot v2](sustained_coding/README.md) freezes a paired
 60-minute progress test. Replay its controls offline with
 `uv run --no-project python -m benchmarks.sustained_coding examples`.
 Oh-Goon supplies execution facts. EvalShot checks the independent captures

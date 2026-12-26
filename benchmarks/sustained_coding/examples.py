@@ -47,7 +47,7 @@ def example(row: dict) -> tuple[dict, dict]:
         deepcopy(samples[-1]),
         captured_ms=finish + 10_000,
         settled_ms=finish + 20_000,
-        state_sha256=digest([trial, 1]),
+        state_sha256=digest([trial, 2 if campaign else 1]),
     )
     runs, sessions = [], []
     windows = (
@@ -92,9 +92,11 @@ def example(row: dict) -> tuple[dict, dict]:
         }
         if i == 2:
             step.update(kind="command", headless=None, native_agent=None)
+            # The independent verifier reads the last candidate without editing it.
+            step["attempts"][0]["after_sha256"] = step["attempts"][0]["before_sha256"]
         if direct and i == 0:
             step["attempts"][0]["provider_failure"] = "transient_refusal"
-            step["attempts"][0]["observed_returncode"] = 1
+            step["attempts"][0]["observed_returncode"] = 2
             step.update(
                 status="FAILED",
                 settlement={"outcome": "FAILED", "cleanup": "VERIFIED", "reason": "FAILED_EXIT"},

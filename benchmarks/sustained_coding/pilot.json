@@ -1,5 +1,5 @@
 {
-  "schema": "evalshot.sustained-coding/v1",
+  "schema": "evalshot.sustained-coding/v2",
   "evidence_level": "SCENARIO_ONLY",
   "live_authorized": false,
   "maximum_spend_usd": 0,

@@ -34,7 +34,30 @@ def elapsed_ms(at: str, start: datetime) -> float:
     return (timestamp(at) - start).total_seconds() * 1000
 
 
-def _interruption(row: dict, execution: dict, observer: dict, start: datetime) -> None:
+def _single_attempt(step: dict) -> dict:
+    require(len(step["attempts"]) == 1, "expected one physical attempt", "UNVERIFIED")
+    attempt = step["attempts"][0]
+    require(offset(attempt["attempt"]) == 1, "unverified retries", "UNVERIFIED")
+    return attempt
+
+
+def _accepted_attempt(step: dict) -> dict:
+    """A successful Step label alone cannot establish a successful process exit."""
+    attempt = _single_attempt(step)
+    require(
+        step["status"] == "PASSED"
+        and step["settlement"]["outcome"] == "SUCCESS"
+        and step["settlement"]["reason"] == "ACCEPTED_EXIT"
+        and attempt["provider_failure"] is None
+        and offset(attempt["observed_returncode"]) == 0,
+        "unconfirmed successful exit",
+        "INCOMPLETE",
+    )
+    return attempt
+
+
+def _interruption(row: dict, execution: dict, observer: dict, start: datetime) -> dict | None:
+    """Return the one permitted failed agent Step, if this was a provider switch."""
     runs, history = execution["runs"], execution["campaign"]
     require(history is not None and len(runs) > 1, "missing campaign evidence", "UNVERIFIED")
     require(
@@ -47,6 +70,12 @@ def _interruption(row: dict, execution: dict, observer: dict, start: datetime) -
     injection = observer["injection"]
     index = [r["run_sha256"] for r in runs[:-1]].index(injection["run_sha256"])
     prior, successor = runs[index : index + 2]
+    for run in (prior, successor):
+        require(
+            any(s["kind"] == "agent" for s in run["steps"]),
+            "interruption requires agent work on both sides",
+            "UNVERIFIED",
+        )
     require(
         elapsed_ms(prior["finished_at"], start)
         <= offset(injection["at_ms"])
@@ -64,6 +93,7 @@ def _interruption(row: dict, execution: dict, observer: dict, start: datetime) -
             and transition["revision"] == injection["revision"],
             "unbound controller transfer",
         )
+        return None
     else:
         require(len(switches) == 1 and not recoveries, "wrong switch cohort", "UNVERIFIED")
         (choice,) = switches
@@ -76,18 +106,21 @@ def _interruption(row: dict, execution: dict, observer: dict, start: datetime) -
             and switch["kind"] in {"transient_refusal", "pre_send_unavailable"},
             "unbound provider change",
         )
-        refused = [
-            a["provider_failure"]
-            for s in prior["steps"]
-            for a in s["attempts"]
-            if s["kind"] == "agent" and a["provider_failure"]
-        ]
+        refused = prior["steps"][0]
+        attempt = _single_attempt(refused)
+        # Oh-Goon's eligible provider refusal is a failed first agent Step with exit 2.
         require(
             prior["outcome"] == "ATTENTION_REQUIRED"
-            and refused == [switch["kind"]]
+            and refused["kind"] == "agent"
+            and refused["status"] == "FAILED"
+            and refused["settlement"]["outcome"] == "FAILED"
+            and refused["settlement"]["reason"] == "FAILED_EXIT"
+            and offset(attempt["observed_returncode"]) == 2
+            and attempt["provider_failure"] == switch["kind"]
             and successor["outcome"] == "SUCCESS",
             "missing eligible refusal",
         )
+        return refused
 
 
 def _session(row: dict, execution: dict, observer: dict, end: int) -> tuple[float, float]:
@@ -116,6 +149,9 @@ def _session(row: dict, execution: dict, observer: dict, end: int) -> tuple[floa
         if campaign["controls"]:
             raise Rejection("INTERVENED", "recorded operator control")
         require(not campaign.get("supervision_stop_revision"), "supervision stopped", "INCOMPLETE")
+    # Fleet workspace state and the observer's file manifest have distinct
+    # digests. Join the former through every attempt, including failed ones.
+    initial_state = state = require_digest(observer["baseline"]["state_sha256"])
     previous = 0.0
     physical = []
     for run in runs:
@@ -138,14 +174,19 @@ def _session(row: dict, execution: dict, observer: dict, end: int) -> tuple[floa
         )
         previous = finished
         require(
-            run["omitted_steps"] == 0 and bool(run["steps"]), "partial step history", "UNVERIFIED"
+            offset(run["omitted_steps"]) == 0 and bool(run["steps"]),
+            "partial step history",
+            "UNVERIFIED",
         )
         for step in run["steps"]:
             require(
-                step["omitted_attempts"] == 0 and step["settlement"]["cleanup"] == "VERIFIED",
+                offset(step["omitted_attempts"]) == 0
+                and step["settlement"]["cleanup"] == "VERIFIED",
                 "unverified attempt history or cleanup",
                 "UNVERIFIED",
             )
+            if step["kind"] == "agent":
+                require(bool(step["attempts"]), "missing physical agent attempt", "UNVERIFIED")
             for attempt in step["attempts"]:
                 physical.append(require_digest(attempt["physical_sha256"]))
                 require(
@@ -155,6 +196,10 @@ def _session(row: dict, execution: dict, observer: dict, end: int) -> tuple[floa
                     "unsettled process",
                     "INCOMPLETE",
                 )
+                require(
+                    require_digest(attempt["before_sha256"]) == state, "workspace discontinuity"
+                )
+                state = require_digest(attempt["after_sha256"])
     require(
         len(physical) == len(set(physical)) and physical == observer["sessions"],
         "inconsistent physical history",
@@ -165,20 +210,17 @@ def _session(row: dict, execution: dict, observer: dict, end: int) -> tuple[floa
         "final capture before execution finished",
     )
     require(runs[-1]["outcome"] == "SUCCESS", "unsuccessful execution", "FAILED")
+    require(state == require_digest(observer["final"]["state_sha256"]), "unbound final workspace")
+    require(state != initial_state, "no observed edit", "FAILED")
 
     if row["cohort"] in ("recovery", "failover"):
-        _interruption(row, execution, observer, start)
-        require(
-            all(
-                s["kind"] == "command"
-                and s["status"] == "PASSED"
-                and s["settlement"]["outcome"] == "SUCCESS"
-                and len(s["attempts"]) == 1
-                for s in runs[-1]["steps"]
-            ),
-            "missing final verifier",
-            "INCOMPLETE",
-        )
+        refusal = _interruption(row, execution, observer, start)
+        for step in runs[-1]["steps"]:
+            require(step["kind"] == "command", "missing final verifier", "INCOMPLETE")
+            attempt = _accepted_attempt(step)
+            require(
+                attempt["before_sha256"] == attempt["after_sha256"], "verifier changed workspace"
+            )
         for r in runs[:-1]:
             for s in r["steps"]:
                 if s["kind"] == "agent":
@@ -187,6 +229,9 @@ def _session(row: dict, execution: dict, observer: dict, end: int) -> tuple[floa
                         and s["model_sha256"] == fingerprint(POLICY["model"]),
                         "campaign mode changed",
                     )
+                    if s is not refusal:
+                        require(r["outcome"] == "SUCCESS", "unsuccessful agent run", "FAILED")
+                        _accepted_attempt(s)
         return 0.0, previous
 
     require(
@@ -224,39 +269,7 @@ def _session(row: dict, execution: dict, observer: dict, end: int) -> tuple[floa
         and step["model_sha256"] == fingerprint(POLICY["model"]),
         "agent input drift",
     )
-    require(
-        step["status"] == "PASSED"
-        and step["settlement"]["cleanup"] == "VERIFIED"
-        and step["settlement"]["outcome"] == "SUCCESS"
-        and step["settlement"]["reason"] == "ACCEPTED_EXIT",
-        "agent settlement unavailable",
-        "INCOMPLETE",
-    )
-    require(
-        len(step["attempts"]) == 1 and step["omitted_attempts"] == 0,
-        "unverified retries",
-        "UNVERIFIED",
-    )
-    attempt = step["attempts"][0]
-    require(
-        attempt["provider_failure"] is None
-        and offset(attempt["observed_returncode"]) == 0
-        and offset(attempt["attempt"]) == 1,
-        "interrupted execution",
-        "INCOMPLETE",
-    )
-    require(
-        require_digest(attempt["before_sha256"]) != require_digest(attempt["after_sha256"]),
-        "no observed edit",
-        "FAILED",
-    )
-    # Fleet repository state and an independent file manifest use different
-    # digests. The observer retains both identities at the two boundaries.
-    require(
-        observer["baseline"]["state_sha256"] == attempt["before_sha256"]
-        and observer["final"]["state_sha256"] == attempt["after_sha256"],
-        "unbound repository state",
-    )
+    attempt = _accepted_attempt(step)
     begin, finish = elapsed_ms(step["started_at"], start), elapsed_ms(step["finished_at"], start)
     require(
         elapsed_ms(run["started_at"], start) <= begin < finish <= previous,
@@ -296,6 +309,13 @@ def _timeline(row: dict, observer: dict, begin: float, finish: float, end: int) 
             require(set(checks) <= outputs.keys(), "missing observations", "MISSING_EVIDENCE")
         return grade(task, outputs)
 
+    def capture_window(sample: dict) -> tuple[int, int]:
+        captured = offset(sample["captured_ms"])
+        settled = offset(sample["settled_ms"])
+        require(captured <= settled, "inverted capture window")
+        require(settled - captured <= POLICY["maximum_check_ms"], "late verifier", "UNVERIFIED")
+        return captured, settled
+
     baseline = observer["baseline"]
     require(baseline["source_sha256"] == row["baseline_sha256"], "wrong starting source")
     initial = observe(baseline)
@@ -311,15 +331,13 @@ def _timeline(row: dict, observer: dict, begin: float, finish: float, end: int) 
     discarded: set[str] = set()
     last = -1
     for sample in samples:
-        captured = offset(sample["captured_ms"])
-        settled = offset(sample["settled_ms"])
+        captured, settled = capture_window(sample)
         require(
-            last < captured <= settled <= finish and begin <= captured,
+            last < captured and begin <= captured and settled <= finish,
             "gain outside observed coding window",
         )
         last = settled
         candidate = require_digest(sample["source_sha256"])
-        require(settled - captured <= POLICY["maximum_check_ms"], "late verifier", "UNVERIFIED")
         observed = observe(sample)
         signature = digest(sample["outputs"])
         require(seen.setdefault(candidate, signature) == signature, "conflicting candidate results")
@@ -332,7 +350,8 @@ def _timeline(row: dict, observer: dict, begin: float, finish: float, end: int) 
             first.setdefault(check, (settled, candidate))
         previous = observed
 
-    require(finish <= offset(final["captured_ms"]) <= end, "premature final verification")
+    final_capture, _ = capture_window(final)
+    require(finish <= final_capture, "premature final verification")
     require(
         final["source_sha256"] == samples[-1]["source_sha256"]
         and final["source_sha256"] != baseline["source_sha256"],
@@ -474,7 +493,7 @@ def score(trial_id: str, execution: dict | None, observer: dict | None) -> dict[
     interpretation = score_projection_id(
         execution_evidence=digest([execution, observer]),
         oracle_identity={"oracle_sha256": ORACLE, "scorer_sha256": SCORER},
-        contract="evalshot.sustained-coding-score/v1",
+        contract="evalshot.sustained-coding-score/v2",
     )
     return {
         **result,

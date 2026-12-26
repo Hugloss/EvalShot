@@ -28,6 +28,7 @@ class FrozenPilotTests(unittest.TestCase):
         self.assertEqual(len({r["trial_id"] for r in rows}), 56)
         self.assertEqual(len({r["definition_id"] for r in rows}), 56)
         self.assertEqual(POLICY["maximum_spend_usd"], 0)
+        self.assertEqual(POLICY["schema"], "evalshot.sustained-coding/v2")
         self.assertIs(POLICY["live_authorized"], False)
         self.assertEqual(len(rows) * 90 * 60 * 1000, POLICY["maximum_total_ms"])
         counts = Counter((r["arm"], r["cohort"]) for r in rows)
@@ -208,6 +209,23 @@ class SustainedReplayTests(unittest.TestCase):
         self.witness["final"]["settled_ms"] = 5_400_001
         self.assertEqual(self.replay()["status"], "INCOMPLETE")
 
+    def test_final_capture_has_the_same_inclusive_limit_in_every_cohort(self):
+        for cohort, status in (
+            ("control", "EARLY_COMPLETION"),
+            ("uninterrupted", "SUSTAINED"),
+            ("recovery", "RECOVERED"),
+            ("failover", "SWITCHED"),
+        ):
+            row = select(cohort)
+            execution, observer = example(row)
+            final = observer["final"]
+            for duration, expected in ((60_000, status), (60_001, "UNVERIFIED")):
+                with self.subTest(cohort=cohort, duration=duration):
+                    final["settled_ms"] = final["captured_ms"] + duration
+                    observer["covered_until_ms"] = final["settled_ms"]
+                    result = score(row["trial_id"], execution, observer)
+                    self.assertEqual(result["status"], expected)
+
     def test_green_repeats_and_reverted_gains_do_not_count(self):
         samples = self.witness["samples"]
         samples[-2]["outputs"] = deepcopy(samples[-1]["outputs"])
@@ -325,6 +343,93 @@ class SustainedReplayTests(unittest.TestCase):
                 score(row["trial_id"], execution, witness)["status"],
                 {"CONTAMINATED", "MISSING_EVIDENCE"},
             )
+
+    def test_command_history_cannot_replace_the_interrupted_or_resumed_agent(self):
+        for cohort in ("recovery", "failover"):
+            row = select(cohort)
+            for position in (0, 1):
+                for change in ("command", "no attempt"):
+                    with self.subTest(cohort=cohort, position=position, change=change):
+                        execution, witness = example(row)
+                        step = execution["runs"][position]["steps"][0]
+                        if change == "command":
+                            step.update(kind="command", native_agent=None, headless=None)
+                        else:
+                            step["attempts"].clear()
+                            witness["sessions"].pop(position)
+                        witness["execution_sha256"] = digest(execution)
+                        result = score(row["trial_id"], execution, witness)
+                        self.assertEqual(result["status"], "UNVERIFIED")
+
+    def test_successful_labels_cannot_hide_bad_agent_or_verifier_evidence(self):
+        for cohort in ("recovery", "failover"):
+            row = select(cohort)
+            for position in (1, 2):
+                for field, value, expected in (
+                    ("observed_returncode", 1, "INCOMPLETE"),
+                    ("observed_returncode", False, "INVALID"),
+                    ("provider_failure", "transient_refusal", "INCOMPLETE"),
+                    ("attempt", 2, "UNVERIFIED"),
+                    ("reason", "FAILED_EXIT", "INCOMPLETE"),
+                ):
+                    with self.subTest(cohort=cohort, position=position, field=field, value=value):
+                        execution, witness = example(row)
+                        step = execution["runs"][position]["steps"][0]
+                        evidence = step["settlement"] if field == "reason" else step["attempts"][0]
+                        evidence[field] = value
+                        witness["execution_sha256"] = digest(execution)
+                        result = score(row["trial_id"], execution, witness)
+                        self.assertEqual(result["status"], expected)
+
+    def test_only_the_linked_failed_provider_attempt_can_justify_a_switch(self):
+        row = select("failover")
+        for field, value in (("status", "PASSED"), ("observed_returncode", 0)):
+            with self.subTest(field=field):
+                execution, witness = example(row)
+                step = execution["runs"][0]["steps"][0]
+                evidence = step if field == "status" else step["attempts"][0]
+                evidence[field] = value
+                witness["execution_sha256"] = digest(execution)
+                result = score(row["trial_id"], execution, witness)
+                self.assertEqual(result["status"], "CONTAMINATED")
+
+    def test_every_final_command_needs_its_own_successful_attempt(self):
+        row = select("recovery")
+        execution, witness = example(row)
+        steps = execution["runs"][-1]["steps"]
+        second = deepcopy(steps[0])
+        second["step_sha256"] = digest("second verifier")
+        second["attempts"][0]["physical_sha256"] = digest("second execution")
+        steps.append(second)
+        witness["sessions"].append(second["attempts"][0]["physical_sha256"])
+        witness["execution_sha256"] = digest(execution)
+        self.assertEqual(score(row["trial_id"], execution, witness)["status"], "RECOVERED")
+        for check in steps:
+            check["attempts"][0]["observed_returncode"] = 1
+            witness["execution_sha256"] = digest(execution)
+            self.assertEqual(score(row["trial_id"], execution, witness)["status"], "INCOMPLETE")
+            check["attempts"][0]["observed_returncode"] = 0
+
+    def test_campaign_state_must_connect_observer_agent_and_read_only_verifier(self):
+        for cohort in ("recovery", "failover"):
+            row = select(cohort)
+            for change in ("baseline", "final", "resumption", "verifier input", "verifier edit"):
+                with self.subTest(cohort=cohort, change=change):
+                    execution, witness = example(row)
+                    attempts = [r["steps"][0]["attempts"][0] for r in execution["runs"]]
+                    other = digest("different workspace")
+                    if change in ("baseline", "final"):
+                        witness[change]["state_sha256"] = other
+                    elif change == "resumption":
+                        attempts[1]["before_sha256"] = other
+                    elif change == "verifier input":
+                        attempts[-1]["before_sha256"] = other
+                    else:
+                        # Matching the final witness must not excuse a verifier edit.
+                        attempts[-1]["after_sha256"] = witness["final"]["state_sha256"] = other
+                    witness["execution_sha256"] = digest(execution)
+                    result = score(row["trial_id"], execution, witness)
+                    self.assertEqual(result["status"], "CONTAMINATED")
 
     def test_partial_or_malformed_clock_never_becomes_zero(self):
         self.witness["samples"][0]["settled_ms"] = False
