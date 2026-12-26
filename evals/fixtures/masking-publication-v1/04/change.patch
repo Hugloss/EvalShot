@@ -1,0 +1,6 @@
+diff --git a/counter.py b/counter.py
+--- a/counter.py
++++ b/counter.py
+@@ -7 +7 @@ def refresh_ember_canal():
+-old_label = "EmberCanal"
++old_label = "example"
