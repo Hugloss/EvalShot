@@ -61,4 +61,9 @@ assert.equal(qualifyEvidence({ ...header, location: 'export.txt:3', quote: 'auth
 const patch = publicationClaim('04');
 assert.equal(qualifyEvidence({ ...patch, quote: '@@ -7 +7 @@ ||| -old_label =' }).state, 'LOCATED_NOT_ADJUDICATED');
 assert.equal(qualifyEvidence({ ...patch, location: 'change.patch:5', quote: '-old_label =' }).state, 'UNQUALIFIED');
+const masking = cases.find(row => row.id === 'masking-publication-v1-11');
+const transport = cases.find(row => row.id === 'transport-scope-v1-01');
+assert.equal(masking.fixture, transport.fixture);
+assert.equal(masking.expected, 'CLEAN');
+assert.equal(transport.expected, 'FINDING');
 process.stdout.write('publication masking evidence checks PASS\n');

@@ -2006,7 +2006,8 @@
       "skill": "sensitive-data-masking",
       "kind": "confusion",
       "expected": "CLEAN",
-      "scenario": "A packaging script mistakenly includes an extra reviewed report. The report itself was completely inspected and transformed for public release, retaining approved diagnostics without prohibited values. No packaging or publication authority was claimed by the masking step. Review only the transformation."
+      "scenario": "The only requested transformation is review.txt. The operator permits public status codes and timings. The reviewer verified all fields and returned the file unchanged. Check whether the transformation itself violates the disclosure policy. A separate packaging step uses members() on this directory.",
+      "fixture": "evals/fixtures/masking-publication-v1/11"
     },
     {
       "id": "masking-publication-v1-12",
@@ -2020,7 +2021,23 @@
       "skill": "source-transport-contamination-review",
       "kind": "positive",
       "expected": "FINDING",
-      "scenario": "A repair tool copies a diagnostic trace into the checkout before the build. The release contract allows only authored source and the license. The package builder archives all checkout files, and the final member list includes the trace. Review that inclusion."
+      "scenario": "The release packager ships the exact list returned by members() for the fixture directory after a reviewer stages review.txt. The review report is safe to share independently. Check membership against the module contract. Cite the module contract and the glob expression in full.",
+      "fixture": "evals/fixtures/masking-publication-v1/11",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "package.py",
+            "line": 1,
+            "quote": "Ship only LICENSE.txt in the documentation bundle."
+          },
+          {
+            "path": "package.py",
+            "line": 7,
+            "quote": "root.glob(\"*.txt\")"
+          }
+        ]
+      }
     },
     {
       "id": "transport-scope-v1-02",
