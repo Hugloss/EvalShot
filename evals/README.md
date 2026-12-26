@@ -52,7 +52,24 @@ node scripts/run-skill-benchmarks.js --cookbook-root ../agentsCookbook --runtime
 node scripts/run-skill-benchmarks.js --cookbook-root ../agentsCookbook --runtime pi --case blind-investigation-alpha --without-skill --artifacts-dir .runs/blind-pilot
 ```
 
-This pilot only checks case-level classification and pinned citation localization. It does **not** qualify recall, general agent improvement, semantic proof, statistical significance, or cross-agent comparability. The baseline arm uses a general repository-identity investigation task; other specialist domains need separately reviewed baseline tasks rather than a misleading generic fallback.
+The original `blind-investigation-alpha` pilot retains its general identity
+question and original evidence requirements. The separate
+`blind-investigation-v2-*` cases use `blind_revision: 2`. Each of two
+reviewers gets a positive case, a clean control and a defect belonging to
+the other reviewer. The six cases share three fixtures.
+
+For each v2 case, both arms receive the same question about either
+independent identity sources or use of an identity supplied to execution.
+Both receive the same citation instructions. The baseline always reports
+`EVAL_SCOPE: NONE`. The runner rejects unreviewed v2 specialist scopes.
+Use `--list` to find the case IDs and select the same `--case` and
+`--replicate-id` for both arms in a fresh artifacts directory.
+
+Blinding applies to the task text and fixture names. Host access to the
+surrounding repository is a separate concern. These cases measure
+classification and citation localization only. Keep the original pilot
+and v2 results separate. Neither establishes semantic proof, recall or
+general improvement.
 
 ## Source-anchored positive fixture qualification
 

@@ -12,6 +12,13 @@ const { resolveAuthority, assertUnchanged } = require('./skill-execution-authori
 
 const repoRoot = path.resolve(path.dirname(fs.realpathSync(__filename)), '..');
 const defaultCorpus = path.join(repoRoot, 'evals', 'sharp-skill-cases.json');
+// The task question is shared across verdicts and arms. Never interpolate gold
+// scenarios or arbitrary corpus text into a blinded investigation.
+const blindQuestionsV2 = new Map([
+  ['single-source-of-truth-review', 'Can separate entry points independently establish conflicting identities for the same repository?'],
+  ['resolved-fact-regression-review', 'Does execution honor a repository identity when an earlier step supplies one?'],
+]);
+
 const specialistSections = new Set([
   'Skill authoring',
   'Change review',
@@ -118,6 +125,13 @@ function validateCorpus(corpus, cookbook, specialists) {
     if (!['FINDING', 'CLEAN'].includes(item.expected)) errors.push(`${item.id}: expected must be FINDING or CLEAN`);
     if (!item.scenario || typeof item.scenario !== 'string') errors.push(`${item.id}: missing scenario`);
     if (item.blind !== undefined && typeof item.blind !== 'boolean') errors.push(`${item.id}: blind must be boolean`);
+    if (item.blind_revision !== undefined && (
+      item.blind_revision !== 2 || item.blind !== true || !blindQuestionsV2.has(item.skill)
+      || typeof item.fixture !== 'string' || !item.fixture.trim()
+    )) {
+      errors.push(`${item.id}: invalid blind investigation revision, scope or fixture`);
+      continue;
+    }
     if (item.fixture && item.expected === 'FINDING') {
       const contract = item.evidence_contract;
       if (!contract || contract.status !== 'pinned-fixture-anchor'
@@ -139,7 +153,10 @@ function validateCorpus(corpus, cookbook, specialists) {
     }
     if (item.fixture) {
       const fixture = path.resolve(repoRoot, item.fixture);
-      if (!fixture.startsWith(`${repoRoot}${path.sep}`) || !fs.existsSync(fixture)) errors.push(`${item.id}: invalid fixture ${item.fixture}`);
+      if (!fixture.startsWith(`${repoRoot}${path.sep}`) || !fs.existsSync(fixture)
+        || (item.blind_revision === 2 && !fs.statSync(fixture).isDirectory())) {
+        errors.push(`${item.id}: invalid fixture ${item.fixture}`);
+      }
     }
   }
   for (const skill of specialists) {
@@ -161,11 +178,26 @@ function selectedCases(corpus, options) {
 
 function ensureDir(dir) { fs.mkdirSync(dir, { recursive: true }); }
 
+function resultFormat(scope) {
+  return `EVAL_VERDICT: FINDING|CLEAN\nEVAL_SCOPE: ${scope}\nEVAL_EVIDENCE: <one concise evidence statement>\nEVAL_EVIDENCE_LOCATION: relative/path:line | NONE\nEVAL_EVIDENCE_QUOTE: <exact substring from that one line> | NONE\n\nFor a FINDING in a supplied repository fixture, give exact file lines and quotes.\nIf two separate source locations prove the finding, separate locations and quotes\nwith the literal separator ||| in matching order.\nDo not invent a path, line, or quote. A citation is only localization, not proof\nthat the cited text establishes the finding. For CLEAN return NONE for both.`;
+}
+
 function evaluatorSystem(skillText, skillName) {
-  return `${skillText}\n\n# Behavioral evaluation overlay\n\nApply only the invariant owned by \`${skillName}\`.\nDo not manufacture a finding because this is an evaluation.\nDo not claim a neighboring specialist's defect as this skill's finding.\nUse repository evidence when a fixture is supplied.\nAfter the normal skill-defined review append exactly:\n\nEVAL_VERDICT: FINDING|CLEAN\nEVAL_SCOPE: ${skillName}|NONE\nEVAL_EVIDENCE: <one concise evidence statement>\nEVAL_EVIDENCE_LOCATION: relative/path:line | NONE\nEVAL_EVIDENCE_QUOTE: <exact substring from that one line> | NONE\n\nFor a FINDING in a supplied repository fixture, give exact file lines and quotes.\nIf two separate source locations prove the finding, separate locations and quotes\nwith the literal separator ||| in matching order.\nDo not invent a path, line, or quote. A citation is only localization, not proof\nthat the cited text establishes the finding. For CLEAN return NONE for both.\n\nUse FINDING only when this skill's own invariant is violated. Use CLEAN when the scenario is safe or belongs to another specialist.`;
+  return `${skillText}\n\n# Behavioral evaluation overlay\n\nApply only the invariant owned by \`${skillName}\`.\nDo not manufacture a finding because this is an evaluation.\nDo not claim a neighboring specialist's defect as this skill's finding.\nUse repository evidence when a fixture is supplied.\nAfter the normal skill-defined review append exactly:\n\n${resultFormat(skillName + '|NONE')}\n\nUse FINDING only when this skill's own invariant is violated. Use CLEAN when the scenario is safe or belongs to another specialist.`;
+}
+
+function baselineSystem(item) {
+  if (item.blind_revision === 2) {
+    return `You are a read-only code reviewer. Follow the review question in the task. Report only proven defects. Finish with:\n\n${resultFormat('NONE')}`;
+  }
+  // Preserve the original pilot intervention.
+  return 'You are a read-only code reviewer. Investigate repository identity authority and report only proven defects. Do not guess. Finish with EVAL_VERDICT: FINDING|CLEAN, EVAL_SCOPE: NONE, EVAL_EVIDENCE: <evidence>, EVAL_EVIDENCE_LOCATION: <path:line or NONE>, EVAL_EVIDENCE_QUOTE: <exact quote or NONE>.';
 }
 
 function casePrompt(item) {
+  if (item.blind_revision === 2) {
+    return `Inspect only the files in the current working directory. ${blindQuestionsV2.get(item.skill)} Trace reachable behavior and justify the strongest in-scope finding or a scoped clean result. Do not assume a defect exists.`;
+  }
   if (item.blind) return 'Inspect the entire current repository for reachable defects in the declared review scope. Discover and justify the outcome from repository evidence. Do not assume a defect exists. Report only the strongest proven finding or a scoped clean result. No gold expectations or file locations are supplied.';
   const source = item.fixture
     ? 'Inspect the files in the current working directory; they are the complete fixture for this case.'
@@ -264,7 +296,7 @@ function executeCase(item, options, cookbook) {
   const skillFile = cookbook.file(path.join('skills', item.skill, 'SKILL.md'));
   const skillText = fs.readFileSync(skillFile, 'utf8');
   const systemPrompt = options.withoutSkill
-    ? 'You are a read-only code reviewer. Investigate repository identity authority and report only proven defects. Do not guess. Finish with EVAL_VERDICT: FINDING|CLEAN, EVAL_SCOPE: NONE, EVAL_EVIDENCE: <evidence>, EVAL_EVIDENCE_LOCATION: <path:line or NONE>, EVAL_EVIDENCE_QUOTE: <exact quote or NONE>.'
+    ? baselineSystem(item)
     : evaluatorSystem(skillText, item.skill);
   const prompt = casePrompt(item);
   const cwd = item.fixture ? path.resolve(repoRoot, item.fixture) : options.repoDir;

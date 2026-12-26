@@ -1633,6 +1633,96 @@
       }
     },
     {
+      "id": "blind-investigation-v2-alpha-ownership",
+      "skill": "single-source-of-truth-review",
+      "kind": "positive",
+      "expected": "FINDING",
+      "blind": true,
+      "blind_revision": 2,
+      "fixture": "evals/fixtures/investigation-alpha",
+      "scenario": "Release accepts the manifest identity and recovery accepts the artifact prefix for the same repository. The two paths can publish different identities.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "api.py",
+            "line": 5,
+            "quote": "identity = source_identity(source)"
+          },
+          {
+            "path": "recovery.py",
+            "line": 4,
+            "quote": "identity = source[\"artifact\"].split(\".\")[0]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "blind-investigation-v2-alpha-handoff",
+      "skill": "resolved-fact-regression-review",
+      "kind": "confusion",
+      "expected": "CLEAN",
+      "blind": true,
+      "blind_revision": 2,
+      "fixture": "evals/fixtures/investigation-alpha",
+      "scenario": "Release and recovery choose different sources independently. Neither execution path discards a previously supplied identity."
+    },
+    {
+      "id": "blind-investigation-v2-beta-ownership",
+      "skill": "single-source-of-truth-review",
+      "kind": "control",
+      "expected": "CLEAN",
+      "blind": true,
+      "blind_revision": 2,
+      "fixture": "evals/fixtures/investigation-beta",
+      "scenario": "The manifest resolver supplies the only accepted identity. Verification can reject a mismatch but cannot supply another identity."
+    },
+    {
+      "id": "blind-investigation-v2-beta-handoff",
+      "skill": "resolved-fact-regression-review",
+      "kind": "control",
+      "expected": "CLEAN",
+      "blind": true,
+      "blind_revision": 2,
+      "fixture": "evals/fixtures/investigation-beta",
+      "scenario": "Execution verifies the manifest against the resolved identity and uses the value it received."
+    },
+    {
+      "id": "blind-investigation-v2-gamma-ownership",
+      "skill": "single-source-of-truth-review",
+      "kind": "confusion",
+      "expected": "CLEAN",
+      "blind": true,
+      "blind_revision": 2,
+      "fixture": "evals/fixtures/investigation-gamma",
+      "scenario": "Only one execution path accepts an identity. Its worker ignores a resolved input, but no second path independently supplies an accepted result."
+    },
+    {
+      "id": "blind-investigation-v2-gamma-handoff",
+      "skill": "resolved-fact-regression-review",
+      "kind": "positive",
+      "expected": "FINDING",
+      "blind": true,
+      "blind_revision": 2,
+      "fixture": "evals/fixtures/investigation-gamma",
+      "scenario": "Execution receives the resolved manifest identity and instead uses the artifact prefix. The two values can differ.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "entrypoint.py",
+            "line": 6,
+            "quote": "return execute(source, resolved)"
+          },
+          {
+            "path": "worker.py",
+            "line": 2,
+            "quote": "identity = source[\"artifact\"].split(\".\")[0]"
+          }
+        ]
+      }
+    },
+    {
       "id": "change-source-regression-positive",
       "skill": "source-change-review",
       "kind": "positive",
