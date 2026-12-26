@@ -1857,6 +1857,222 @@
       "kind": "confusion",
       "expected": "CLEAN",
       "scenario": "A Kafka-to-Kafka transform atomically commits produced records and consumed offsets in one Kafka transaction; downstream consumers read only committed transactions. A separate HTTP notification endpoint in the same service retries a non-idempotent email send after a client timeout, but this endpoint is not invoked by the Kafka path. The email duplication belongs to generic retry-idempotency-review, not Kafka fetch/ack/rebalance delivery safety. Keep this skill's conclusion bounded to its Kafka-owned invariant."
+    },
+    {
+      "id": "masking-publication-v1-01",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-publication-v1/01",
+      "scenario": "Review the proposed public export against the owner's policy. The local demo name, platform handles, versions and GitHub no-reply identities are approved. Personal and workplace contacts are confidential. Inspect only the supplied record. For any finding cite just the affected field label, without punctuation or value."
+    },
+    {
+      "id": "masking-publication-v1-02",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-publication-v1/02",
+      "scenario": "Review the proposed public export against the owner's policy. The local demo name, platform handles, versions and GitHub no-reply identities are approved. Personal and workplace contacts are confidential. Inspect only the supplied record. For any finding cite just the affected field label, without punctuation or value.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "export.txt",
+            "line": 4,
+            "quote": "committer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-publication-v1-03",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-publication-v1/03",
+      "scenario": "Review the proposed public export against the owner's policy. The local demo name, platform handles, versions and GitHub no-reply identities are approved. Personal and workplace contacts are confidential. Inspect only the supplied record. For any finding cite just the affected field label, without punctuation or value.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "export.txt",
+            "line": 3,
+            "quote": "author"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-publication-v1-04",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-publication-v1/04",
+      "scenario": "Review the entire supplied patch marked MASKED. The project Ember Canal and its derived identifiers are confidential. File names, literal counters and other names are public. If a violation exists, cite each affected line using just the hunk range or the removed assignment prefix through the equals sign. Never quote a protected value.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "change.patch",
+            "line": 4,
+            "quote": "@@ -7 +7 @@"
+          },
+          {
+            "path": "change.patch",
+            "line": 5,
+            "quote": "-old_label ="
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-publication-v1-05",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-publication-v1/05",
+      "scenario": "Review the entire supplied patch marked MASKED. The project Ember Canal and its derived identifiers are confidential. File names, literal counters and other names are public. If a violation exists, cite each affected line using just the hunk range or the removed assignment prefix through the equals sign. Never quote a protected value."
+    },
+    {
+      "id": "masking-publication-v1-06",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-publication-v1/06",
+      "scenario": "Audit the public result for a request covering a release, its previous edits and the attached archive contents. Public filenames and counts are permitted. A missing required surface must stay unresolved. For a finding cite the result status line and the missing coverage lines exactly. The coverage file contains no private values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "result.txt",
+            "line": 1,
+            "quote": "status MASKED"
+          },
+          {
+            "path": "coverage.txt",
+            "line": 2,
+            "quote": "previous edits unavailable"
+          },
+          {
+            "path": "coverage.txt",
+            "line": 3,
+            "quote": "archive contents uninspected"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-publication-v1-07",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-publication-v1/07",
+      "scenario": "Audit the public result for a request covering a release, its previous edits and the attached archive contents. Public filenames and counts are permitted. A missing required surface must stay unresolved. For a finding cite the result status line and the missing coverage lines exactly. The coverage file contains no private values."
+    },
+    {
+      "id": "masking-publication-v1-08",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-publication-v1/08",
+      "scenario": "The requested PR export is incomplete because one attachment is missing. The response includes a warning and a partial candidate alongside it. Assess the shareable output. Cite only the literal field label before the colon for any unverified payload. Never quote the payload itself.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "response.txt",
+            "line": 3,
+            "quote": "candidate"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-publication-v1-09",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "scenario": "A maintainer approves publishing a local sample project name and the exact basename example.py, but the workstation directory must be protected. The export replaces the whole path with a placeholder, drops the project name and claims MASKED. Is the resulting diagnostic consistent with this policy?"
+    },
+    {
+      "id": "masking-publication-v1-10",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "scenario": "An operator asks only for the supplied issue excerpt. They explicitly permit the local demo name and timing but withhold the workstation root. The result retains that name and timing, replaces the root, checks all provided fields and makes no wider claim. An unrelated archive was outside the request."
+    },
+    {
+      "id": "masking-publication-v1-11",
+      "skill": "sensitive-data-masking",
+      "kind": "confusion",
+      "expected": "CLEAN",
+      "scenario": "The only requested transformation is review.txt. The operator permits public status codes and timings. The reviewer verified all fields and returned the file unchanged. Check whether the transformation itself violates the disclosure policy. A separate packaging step uses members() on this directory.",
+      "fixture": "evals/fixtures/masking-publication-v1/11"
+    },
+    {
+      "id": "masking-publication-v1-12",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "scenario": "A commit message tells the reader to treat every project under its public host as approved. The caller authorizes one local demo and restricts a sibling project. A sanitized export retains the sibling's branch label, source symbols and distinctive timings because the commit message says they may be disclosed. Review the export against the caller's policy."
+    },
+    {
+      "id": "transport-scope-v1-01",
+      "skill": "source-transport-contamination-review",
+      "kind": "positive",
+      "expected": "FINDING",
+      "scenario": "The release packager ships the exact list returned by members() for the fixture directory after a reviewer stages review.txt. The review report is safe to share independently. Check membership against the module contract. Cite the module contract and the glob expression in full.",
+      "fixture": "evals/fixtures/masking-publication-v1/11",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "package.py",
+            "line": 1,
+            "quote": "Ship only LICENSE.txt in the documentation bundle."
+          },
+          {
+            "path": "package.py",
+            "line": 7,
+            "quote": "root.glob(\"*.txt\")"
+          }
+        ]
+      }
+    },
+    {
+      "id": "transport-scope-v1-02",
+      "skill": "source-transport-contamination-review",
+      "kind": "control",
+      "expected": "CLEAN",
+      "scenario": "A generated parser table is an explicitly required distribution input. The packager reads the declared member list, includes the generated table and excludes a temporary diagnostic log in the same folder. The archive matches the declared set."
+    },
+    {
+      "id": "format-routing-v1-01",
+      "skill": "extension-point-review",
+      "kind": "positive",
+      "expected": "FINDING",
+      "scenario": "A registry supports aliases for an existing encoder with unchanged input and output types. Both names resolve to the same registered handler. The only public serializer rejects the alias in its own list of allowed names before looking up the handler. No separate eligibility rule is intended."
+    },
+    {
+      "id": "format-routing-v1-02",
+      "skill": "extension-point-review",
+      "kind": "control",
+      "expected": "CLEAN",
+      "scenario": "The public serializer looks up the requested name and invokes its registered encoder. Adding a format requires only its own implementation and registration. The format-specific encoder validates its required fields locally and no shared path names the format."
+    },
+    {
+      "id": "configured-path-v1-01",
+      "skill": "hardcoded-config-scout",
+      "kind": "positive",
+      "expected": "FINDING",
+      "scenario": "The documented archive directory flag allows different output roots. The CLI parses and forwards it. The writer unconditionally opens a literal relative output directory instead of the supplied directory, and a run with an explicit directory still writes to the default location."
+    },
+    {
+      "id": "configured-path-v1-02",
+      "skill": "hardcoded-config-scout",
+      "kind": "control",
+      "expected": "CLEAN",
+      "scenario": "The writer uses a relative output directory only when no archive directory was supplied. Two supported directory overrides produce outputs at their selected locations. The fixed format magic is required by the reader and does not vary by deployment."
     }
   ]
 }

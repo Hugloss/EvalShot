@@ -1,0 +1,3 @@
+status: MASKING_INCOMPLETE
+reason: missing attachment
+candidate: partial change summary

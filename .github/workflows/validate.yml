@@ -25,9 +25,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Hugloss/agentsCookbook
-          # Explicit pinned AgentsCookbook PR #268 integration source;
-          # distinct from frozen migration provenance. Refresh after merge.
-          ref: 7ac6ed08e66446d552e14fcefbb83629b060642d
+          # Validated with the publication masking fixtures (agentsCookbook #285).
+          ref: 734c650cb5d00edb9e5f247c9cc4d260f42d3496
           path: .test-inputs/agentsCookbook
           persist-credentials: false
 

@@ -42,3 +42,28 @@ try {
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
 }
+
+// The masking reviewer must be able to localize a leak without repeating it.
+const { cases } = require('../evals/sharp-skill-cases.json');
+function publicationClaim(id) {
+  const item = cases.find(row => row.id === 'masking-publication-v1-' + id);
+  const anchors = item.evidence_contract.anchors;
+  return {
+    verdict: 'FINDING', expected: item.expected, evidence: 'Disclosure check',
+    fixture: path.resolve(__dirname, '..', item.fixture), anchors,
+    location: anchors.map(a => a.path + ':' + a.line).join(' ||| '),
+    quote: anchors.map(a => a.quote).join(' ||| '),
+  };
+}
+const header = publicationClaim('02');
+assert.equal(qualifyEvidence({ ...header, quote: 'committer' }).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({ ...header, location: 'export.txt:3', quote: 'author' }).state, 'UNQUALIFIED');
+const patch = publicationClaim('04');
+assert.equal(qualifyEvidence({ ...patch, quote: '@@ -7 +7 @@ ||| -old_label =' }).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({ ...patch, location: 'change.patch:5', quote: '-old_label =' }).state, 'UNQUALIFIED');
+const masking = cases.find(row => row.id === 'masking-publication-v1-11');
+const transport = cases.find(row => row.id === 'transport-scope-v1-01');
+assert.equal(masking.fixture, transport.fixture);
+assert.equal(masking.expected, 'CLEAN');
+assert.equal(transport.expected, 'FINDING');
+process.stdout.write('publication masking evidence checks PASS\n');

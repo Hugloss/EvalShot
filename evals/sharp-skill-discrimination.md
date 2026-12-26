@@ -10,6 +10,23 @@ The corpus tests the narrow repository-review skills on three case classes:
 
 A useful skill must therefore do more than find plausible smells. It must identify its own failure class, cite evidence, and reject nearby false positives.
 
+## Publication masking fixtures
+
+The `masking-publication-v1` cases review synthetic exports for disclosure
+and diagnostic preservation. Run them with the existing skill selector
+`--skill sensitive-data-masking`. The inputs include a local demo explicitly
+cleared for publication, a separate committer identity, two approved no-reply
+formats, a lookalike address, patch metadata, and incomplete release coverage.
+
+The cases grade a review of the proposed output. A correctly withheld export
+can earn `CLEAN` even though the export itself remains incomplete. Returning
+unverified bytes alongside a warning violates the disclosure contract.
+Positive fixtures use non-sensitive field labels and diff prefixes for
+localization. Do not copy protected values into quotes or reports.
+
+Corpus validation checks the pinned locations. It does not measure whether
+an agent can produce a safe transformation or verify GitHub history.
+
 ## Runner
 
 Run these commands from EvalShot. `--cookbook-root` selects the external

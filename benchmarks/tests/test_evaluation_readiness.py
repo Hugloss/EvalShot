@@ -28,7 +28,13 @@ class EvaluationReadinessTests(unittest.TestCase):
                 {case["kind"] for case in skill_cases if case["skill"] == name}
             ))
         self.assertEqual(result["skill_corpus"]["skills"], len(evaluated_skills))
-        self.assertEqual(result["qualification_blockers"]["skills_without_confusion_case"], 54)
+        with_confusion = {case["skill"] for case in skill_cases if case["kind"] == "confusion"}
+        self.assertIn("sensitive-data-masking", with_confusion)
+        missing = evaluated_skills - with_confusion
+        self.assertCountEqual(result["skill_corpus"]["skills_missing_confusion"], missing)
+        self.assertEqual(
+            result["qualification_blockers"]["skills_without_confusion_case"], len(missing),
+        )
         self.assertEqual(result["qualification_blockers"]["fixture_positive_without_pinned_anchor"], 0)
         self.assertFalse(result["qualification_blockers"]["host_model_input_delivery_attested"])
         self.assertFalse(result["qualification_blockers"]["factorial_model_run_qualified"])

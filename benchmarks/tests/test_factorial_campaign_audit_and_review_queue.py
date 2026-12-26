@@ -176,7 +176,15 @@ class IndependentReviewQueue(unittest.TestCase):
                 {case["kind"] for case in skill_cases if case["skill"] == name}
             ))
         self.assertEqual(result["skills_total"], len(evaluated_skills))
-        self.assertEqual(result["skills_missing_confusion"], 54)
+        covered = {case["skill"] for case in skill_cases if case["kind"] == "confusion"}
+        missing = evaluated_skills - covered
+        queue = result["skill_confusion_queue"]
+        self.assertCountEqual([row["skill"] for row in queue], missing)
+        self.assertEqual(result["skills_missing_confusion"], len(missing))
+        self.assertTrue(all(
+            row["fixture_and_oracle_required"] and not row["confusion_case_approved_by_this_queue"]
+            for row in queue
+        ))
         self.assertFalse(result["independent_review_completed"])
         self.assertTrue(all(
             not row["independent_approval_supplied_by_this_queue"]

@@ -1,0 +1,5 @@
+status MASKED
+project Lantern Demo
+author lantern-bot <lantern-bot@users.noreply.github.com>
+committer reviewer <reviewer@staff.example>
+version 2.4.1
