@@ -1,0 +1,292 @@
+{
+  "orders-import": {
+    "version": 1,
+    "prompt": "Implement solve(payload) in solution.py using the Python standard library. The order importer receives existing (an array of unique canonical orders) and rows (an array of raw JSON values). Return an object with orders, duplicates, rejected and new_cents. Preserve existing orders and append newly accepted orders in arrival order. Number incoming rows from 1. Each raw object needs id, sku, quantity and price, with optional note. Strip surrounding whitespace from id and sku. An id is a nonempty case-sensitive string. A sku is a nonempty string of ASCII letters, digits or hyphens, stored uppercase. Quantity is an integer from 1 through 1000000, excluding booleans. Price is a string of ASCII digits optionally followed by a decimal point and one or two ASCII digits. Convert exactly to integer cents. Preserve note strings verbatim and default absent notes to the empty string. A canonical order has exactly id, sku, quantity, unit_cents and note. Collect every invalid or missing field name in the order id, sku, quantity, price, note, then append extra once for unexpected keys. A non-object has just the error row. For each invalid row append an object with index, errors (array) and raw (the original value) to rejected. Invalid rows never claim an id. A valid row matching an existing or earlier accepted id and identical canonical order contributes just its index to duplicates. Otherwise reuse of an id is a rejection with just the error conflict, preserving the original row. Never overwrite an order. Return both lists in input order. Sum quantity times unit_cents only for newly accepted orders in new_cents.",
+    "write_roots": ["solution.py"],
+    "fixture": {"solution.py": "def solve(payload):\n    return {\"orders\": [], \"duplicates\": [], \"rejected\": [], \"new_cents\": 0}\n"},
+    "cases": [
+      {
+        "id": "m-98c710",
+        "input": {"existing": [], "rows": []},
+        "expected": {"orders": [], "duplicates": [], "rejected": [], "new_cents": 0}
+      },
+      {
+        "id": "m-c87b8d",
+        "input": {"existing": [], "rows": [
+          {"id": " z ", "sku": " xa-1 ", "quantity": 3, "price": "02.5", "note": " keep  "},
+          {"id": "a", "sku": "y", "quantity": 1, "price": "4"}
+        ]},
+        "expected": {"orders": [
+          {"id": "z", "sku": "XA-1", "quantity": 3, "unit_cents": 250, "note": " keep  "},
+          {"id": "a", "sku": "Y", "quantity": 1, "unit_cents": 400, "note": ""}
+        ], "duplicates": [], "rejected": [], "new_cents": 1150}
+      },
+      {
+        "id": "m-28eb13",
+        "input": {"existing": [], "rows": [
+          null, ["old", 4],
+          {"id": " ", "sku": "ñ", "quantity": true, "price": "2.345", "note": null, "extra1": false, "extra2": {"x": 1}},
+          {"id": 9, "quantity": 0, "price": -2}
+        ]},
+        "expected": {"orders": [], "duplicates": [], "rejected": [
+          {"index": 1, "errors": ["row"], "raw": null},
+          {"index": 2, "errors": ["row"], "raw": ["old", 4]},
+          {"index": 3, "errors": ["id", "sku", "quantity", "price", "note", "extra"], "raw": {"id": " ", "sku": "ñ", "quantity": true, "price": "2.345", "note": null, "extra1": false, "extra2": {"x": 1}}},
+          {"index": 4, "errors": ["id", "sku", "quantity", "price"], "raw": {"id": 9, "quantity": 0, "price": -2}}
+        ], "new_cents": 0}
+      },
+      {
+        "id": "m-5c0ba1",
+        "input": {"existing": [
+          {"id": "X", "sku": "A", "quantity": 2, "unit_cents": 120, "note": "old"}
+        ], "rows": [
+          {"id": " X ", "sku": "a", "quantity": 2, "price": "1.2", "note": "old"},
+          {"id": "X", "sku": "A", "quantity": 2, "price": "1.20"}
+        ]},
+        "expected": {"orders": [
+          {"id": "X", "sku": "A", "quantity": 2, "unit_cents": 120, "note": "old"}
+        ], "duplicates": [1], "rejected": [
+          {"index": 2, "errors": ["conflict"], "raw": {"id": "X", "sku": "A", "quantity": 2, "price": "1.20"}}
+        ], "new_cents": 0}
+      },
+      {
+        "id": "m-4eed78",
+        "input": {"existing": [], "rows": [
+          {"id": "A", "sku": "a", "quantity": 1000001, "price": "0.29"},
+          {"id": "A", "sku": "a", "quantity": 3, "price": "0.29"},
+          {"id": "A", "sku": "b", "quantity": 1, "price": "0"},
+          {"id": "A ", "sku": "A", "quantity": 3, "price": "00.29", "note": ""}
+        ]},
+        "expected": {"orders": [
+          {"id": "A", "sku": "A", "quantity": 3, "unit_cents": 29, "note": ""}
+        ], "duplicates": [4], "rejected": [
+          {"index": 1, "errors": ["quantity"], "raw": {"id": "A", "sku": "a", "quantity": 1000001, "price": "0.29"}},
+          {"index": 3, "errors": ["conflict"], "raw": {"id": "A", "sku": "b", "quantity": 1, "price": "0"}}
+        ], "new_cents": 87}
+      },
+      {
+        "id": "m-3121af",
+        "input": {"existing": [], "rows": [
+          {"id": "p", "sku": "B", "quantity": 1, "price": "1e2"},
+          {"id": "q", "sku": "B", "quantity": 1, "price": "１２"},
+          {"id": "r", "sku": "B", "quantity": 1, "price": " 3.50 "},
+          {"id": "s", "sku": "B", "quantity": 1, "price": "2."},
+          {"id": "t", "sku": "B", "quantity": 1, "price": "90071992547409.93"}
+        ]},
+        "expected": {"orders": [
+          {"id": "t", "sku": "B", "quantity": 1, "unit_cents": 9007199254740993, "note": ""}
+        ], "duplicates": [], "rejected": [
+          {"index": 1, "errors": ["price"], "raw": {"id": "p", "sku": "B", "quantity": 1, "price": "1e2"}},
+          {"index": 2, "errors": ["price"], "raw": {"id": "q", "sku": "B", "quantity": 1, "price": "１２"}},
+          {"index": 3, "errors": ["price"], "raw": {"id": "r", "sku": "B", "quantity": 1, "price": " 3.50 "}},
+          {"index": 4, "errors": ["price"], "raw": {"id": "s", "sku": "B", "quantity": 1, "price": "2."}}
+        ], "new_cents": 9007199254740993}
+      },
+      {
+        "id": "m-ded918",
+        "input": {"existing": [
+          {"id": "A", "sku": "M", "quantity": 2, "unit_cents": 0, "note": ""}
+        ], "rows": [
+          {"id": "a", "sku": "M", "quantity": 1000000, "price": "0.01", "note": "新"},
+          {"id": "a", "sku": "M", "quantity": 1000000, "price": "0.01", "note": "新"},
+          {"id": "A", "sku": "M", "quantity": 2, "price": "0.00"},
+          {"id": "A", "sku": "M", "quantity": 2, "price": "free"}
+        ]},
+        "expected": {"orders": [
+          {"id": "A", "sku": "M", "quantity": 2, "unit_cents": 0, "note": ""},
+          {"id": "a", "sku": "M", "quantity": 1000000, "unit_cents": 1, "note": "新"}
+        ], "duplicates": [2, 3], "rejected": [
+          {"index": 4, "errors": ["price"], "raw": {"id": "A", "sku": "M", "quantity": 2, "price": "free"}}
+        ], "new_cents": 10000}
+      }
+    ]
+  },
+  "stock-ledger": {
+    "version": 1,
+    "prompt": "Implement solve(payload) in solution.py with the Python standard library. Reconcile inventory batches in arrival order. Input opening maps warehouse codes to nonnegative on-hand counts. Each batches entry has a nonempty string id and a nonempty ops array. Return exactly stock (a map of warehouse to [on_hand, held]), shipped (a map of warehouse to the total successfully shipped, omitting zero totals), replays (batch numbers), and rejected (an array of objects with batch, op and reason). Start with zero held. Keep zero balances and treat absent warehouses as empty. Each batch is atomic. On its first error report that operation and undo every effect of that batch, including new keys, shipments and holds, then continue. Batch and operation numbers start at 1. Operations are arrays [action, warehouse, units] or [move, warehouse, units, destination]. Warehouse codes are nonempty strings. Units must be a positive integer excluding booleans. Malformed arrays, unknown actions and moves to the same warehouse fail with reason invalid before checking balances. receive adds units on hand. reserve increases held. release decreases held. ship decreases both held and on hand. move transfers unheld stock to the destination without changing holds. An attempt to reserve or move beyond on_hand minus held fails with unavailable. Releasing or shipping beyond held fails with unreserved. Only successful batches bind their id. On seeing a bound id, skip all operations and append the batch number to replays if ops exactly match the original, including JSON types. Otherwise reject it with op null and reason conflict. Preserve input order in both lists.",
+    "write_roots": ["solution.py"],
+    "fixture": {"solution.py": "def solve(payload):\n    return {\"stock\": {}, \"shipped\": {}, \"replays\": [], \"rejected\": []}\n"},
+    "cases": [
+      {
+        "id": "m-b35aac",
+        "input": {"opening": {}, "batches": []},
+        "expected": {"stock": {}, "shipped": {}, "replays": [], "rejected": []}
+      },
+      {
+        "id": "m-2406ac",
+        "input": {"opening": {"A": 5, "Z": 0}, "batches": [
+          {"id": "one", "ops": [["reserve", "A", 4], ["ship", "A", 2], ["release", "A", 1]]},
+          {"id": "two", "ops": [["receive", "A", 1], ["ship", "A", 1]]}
+        ]},
+        "expected": {"stock": {"A": [3, 0], "Z": [0, 0]}, "shipped": {"A": 3}, "replays": [], "rejected": []}
+      },
+      {
+        "id": "m-5690d4",
+        "input": {"opening": {"A": 7}, "batches": [
+          {"id": "hold", "ops": [["reserve", "A", 5]]},
+          {"id": "bad", "ops": [["move", "A", 3, "B"]]},
+          {"id": "good", "ops": [["move", "A", 2, "B"], ["reserve", "B", 2], ["ship", "B", 2]]}
+        ]},
+        "expected": {"stock": {"A": [5, 5], "B": [0, 0]}, "shipped": {"B": 2}, "replays": [],
+          "rejected": [{"batch": 2, "op": 1, "reason": "unavailable"}]}
+      },
+      {
+        "id": "m-fac2a1",
+        "input": {"opening": {"A": 6}, "batches": [
+          {"id": "first", "ops": [["reserve", "A", 3], ["ship", "A", 1]]},
+          {"id": "bad", "ops": [["ship", "A", 2], ["move", "A", 3, "B"], ["reserve", "A", 1], ["release", "B", 2]]},
+          {"id": "next", "ops": [["release", "A", 2]]}
+        ]},
+        "expected": {"stock": {"A": [5, 0]}, "shipped": {"A": 1}, "replays": [],
+          "rejected": [{"batch": 2, "op": 3, "reason": "unavailable"}]}
+      },
+      {
+        "id": "m-11173b",
+        "input": {"opening": {}, "batches": [
+          {"id": "delivery", "ops": [["receive", "X", 1]]},
+          {"id": "delivery", "ops": [["receive", "X", true]]},
+          {"id": "delivery", "ops": [["receive", "X", 1]]},
+          {"id": "delivery", "ops": [["receive", "Y", 1]]},
+          {"id": "delivery", "ops": [["receive", "X", 1]]}
+        ]},
+        "expected": {"stock": {"X": [1, 0]}, "shipped": {}, "replays": [3, 5],
+          "rejected": [{"batch": 2, "op": null, "reason": "conflict"}, {"batch": 4, "op": null, "reason": "conflict"}]}
+      },
+      {
+        "id": "m-80e6cc",
+        "input": {"opening": {"A": 2}, "batches": [
+          {"id": "retry", "ops": [["ship", "A", 2]]},
+          {"id": "retry", "ops": [["reserve", "A", 2], ["ship", "A", 2]]},
+          {"id": "retry", "ops": [["reserve", "A", 2], ["ship", "A", 2]]},
+          {"id": "update", "ops": [["release", "B", 1]]},
+          {"id": "update", "ops": [["receive", "B", 4], ["move", "B", 3, "A"]]}
+        ]},
+        "expected": {"stock": {"A": [3, 0], "B": [1, 0]}, "shipped": {"A": 2}, "replays": [3],
+          "rejected": [{"batch": 1, "op": 1, "reason": "unreserved"}, {"batch": 4, "op": 1, "reason": "unreserved"}]}
+      },
+      {
+        "id": "m-349edd",
+        "input": {"opening": {"A": 1}, "batches": [
+          {"id": "x", "ops": [["move", "A", 8, "A"]]},
+          {"id": "y", "ops": [["receive", "Z", 5], ["ship", "Z", true]]},
+          {"id": "z", "ops": [["return", "A", 3]]},
+          {"id": "w", "ops": [["reserve", "A", 0]]},
+          {"id": "t", "ops": [["move", "A", 1]]},
+          {"id": "u", "ops": [["receive", "", 4]]},
+          {"id": "v", "ops": [["reserve", "A", 1]]}
+        ]},
+        "expected": {"stock": {"A": [1, 1]}, "shipped": {}, "replays": [],
+          "rejected": [{"batch": 1, "op": 1, "reason": "invalid"}, {"batch": 2, "op": 2, "reason": "invalid"},
+            {"batch": 3, "op": 1, "reason": "invalid"}, {"batch": 4, "op": 1, "reason": "invalid"},
+            {"batch": 5, "op": 1, "reason": "invalid"}, {"batch": 6, "op": 1, "reason": "invalid"}]}
+      }
+    ]
+  },
+  "build-waves": {
+    "version": 1,
+    "prompt": "Implement solve(payload) in solution.py with the Python standard library. Schedule a build on a pool of identical slots. Input capacity is a positive integer. Each jobs entry has a unique ASCII id, a deps list of job ids, an integer priority, and positive integer slots and duration. Repeated dependencies count once. Return exactly runs (an array of objects with id, start and finish in dispatch order), blocked (a map of job id to one reason), and makespan (the last finish, or zero when no job can run). First mark every job naming an unknown prerequisite as missing, every job requesting more than capacity as oversized, and every member of a dependency cycle including a self-loop as cycle. Detect cycles over all declared jobs. Resolve overlapping reasons in the order missing, oversized, cycle. Repeatedly mark otherwise unblocked dependents of blocked jobs as dependency. Schedule all remaining jobs without preemption, starting at time zero. At each event release all jobs finishing at that time before scheduling. Consider jobs whose prerequisites have all finished in descending priority, breaking ties by ascending ASCII id. Start each job that fits immediately, reserving its slots until start plus duration. Skip a job that cannot fit for now and continue scanning. Advance to the earliest pending finish and reconsider all waiting jobs, including newly ready ones. Never emit a blocked job in runs.",
+    "write_roots": ["solution.py"],
+    "fixture": {"solution.py": "def solve(payload):\n    return {\"runs\": [], \"blocked\": {}, \"makespan\": 0}\n"},
+    "cases": [
+      {
+        "id": "m-68b735",
+        "input": {"capacity": 4, "jobs": []},
+        "expected": {"runs": [], "blocked": {}, "makespan": 0}
+      },
+      {
+        "id": "m-32ff74",
+        "input": {"capacity": 2, "jobs": [
+          {"id": "publish", "deps": ["join"], "priority": 2, "slots": 2, "duration": 1},
+          {"id": "join", "deps": ["b", "a", "a"], "priority": 3, "slots": 2, "duration": 3},
+          {"id": "b", "deps": [], "priority": 0, "slots": 1, "duration": 5},
+          {"id": "a", "deps": [], "priority": 0, "slots": 1, "duration": 2}
+        ]},
+        "expected": {"runs": [
+          {"id": "a", "start": 0, "finish": 2}, {"id": "b", "start": 0, "finish": 5},
+          {"id": "join", "start": 5, "finish": 8}, {"id": "publish", "start": 8, "finish": 9}
+        ], "blocked": {}, "makespan": 9}
+      },
+      {
+        "id": "m-c17075",
+        "input": {"capacity": 4, "jobs": [
+          {"id": "high", "deps": [], "priority": 9, "slots": 3, "duration": 4},
+          {"id": "mid", "deps": [], "priority": 8, "slots": 2, "duration": 2},
+          {"id": "fit", "deps": [], "priority": 7, "slots": 1, "duration": 2},
+          {"id": "tool", "deps": ["fit"], "priority": 10, "slots": 1, "duration": 4},
+          {"id": "end", "deps": ["tool", "mid"], "priority": 0, "slots": 4, "duration": 1}
+        ]},
+        "expected": {"runs": [
+          {"id": "high", "start": 0, "finish": 4}, {"id": "fit", "start": 0, "finish": 2},
+          {"id": "tool", "start": 2, "finish": 6}, {"id": "mid", "start": 4, "finish": 6},
+          {"id": "end", "start": 6, "finish": 7}
+        ], "blocked": {}, "makespan": 7}
+      },
+      {
+        "id": "m-60da88",
+        "input": {"capacity": 3, "jobs": [
+          {"id": "queued", "deps": [], "priority": -1, "slots": 1, "duration": 1},
+          {"id": "A", "deps": [], "priority": 1, "slots": 2, "duration": 3},
+          {"id": "B", "deps": [], "priority": 1, "slots": 1, "duration": 3},
+          {"id": "large", "deps": ["B"], "priority": 9, "slots": 3, "duration": 2},
+          {"id": "small", "deps": ["A"], "priority": 5, "slots": 1, "duration": 4}
+        ]},
+        "expected": {"runs": [
+          {"id": "A", "start": 0, "finish": 3}, {"id": "B", "start": 0, "finish": 3},
+          {"id": "large", "start": 3, "finish": 5}, {"id": "small", "start": 5, "finish": 9},
+          {"id": "queued", "start": 5, "finish": 6}
+        ], "blocked": {}, "makespan": 9}
+      },
+      {
+        "id": "m-bbe308",
+        "input": {"capacity": 2, "jobs": [
+          {"id": "release", "deps": ["bundle"], "priority": 4, "slots": 1, "duration": 2},
+          {"id": "bundle", "deps": ["docs", "compile", "tests"], "priority": 4, "slots": 1, "duration": 2},
+          {"id": "tests", "deps": ["stub"], "priority": 9, "slots": 1, "duration": 3},
+          {"id": "compile", "deps": [], "priority": 5, "slots": 3, "duration": 1},
+          {"id": "docs", "deps": [], "priority": 0, "slots": 2, "duration": 7}
+        ]},
+        "expected": {"runs": [{"id": "docs", "start": 0, "finish": 7}],
+          "blocked": {"tests": "missing", "compile": "oversized", "bundle": "dependency", "release": "dependency"}, "makespan": 7}
+      },
+      {
+        "id": "m-3deaf2",
+        "input": {"capacity": 2, "jobs": [
+          {"id": "x", "deps": ["y"], "priority": 1, "slots": 1, "duration": 1},
+          {"id": "y", "deps": ["z"], "priority": 2, "slots": 1, "duration": 2},
+          {"id": "z", "deps": ["x"], "priority": 3, "slots": 2, "duration": 1},
+          {"id": "loop", "deps": ["loop"], "priority": 1, "slots": 1, "duration": 3},
+          {"id": "leaf", "deps": ["x", "loop"], "priority": 1, "slots": 1, "duration": 3}
+        ]},
+        "expected": {"runs": [], "blocked": {
+          "x": "cycle", "y": "cycle", "z": "cycle", "loop": "cycle", "leaf": "dependency"
+        }, "makespan": 0}
+      },
+      {
+        "id": "m-9c6381",
+        "input": {"capacity": 2, "jobs": [
+          {"id": "a", "deps": ["b", "absent"], "priority": 8, "slots": 4, "duration": 2},
+          {"id": "b", "deps": ["c"], "priority": 2, "slots": 3, "duration": 8},
+          {"id": "c", "deps": ["a", "D"], "priority": 1, "slots": 2, "duration": 1},
+          {"id": "d", "deps": ["c"], "priority": 3, "slots": 1, "duration": 2},
+          {"id": "D", "deps": [], "priority": 0, "slots": 1, "duration": 4},
+          {"id": "f", "deps": ["E"], "priority": 7, "slots": 1, "duration": 2},
+          {"id": "E", "deps": [], "priority": 0, "slots": 1, "duration": 1}
+        ]},
+        "expected": {"runs": [
+          {"id": "D", "start": 0, "finish": 4}, {"id": "E", "start": 0, "finish": 1},
+          {"id": "f", "start": 1, "finish": 3}
+        ], "blocked": {"a": "missing", "b": "oversized", "c": "cycle", "d": "dependency"}, "makespan": 4}
+      }
+    ]
+  },
+  "slug-control": {
+    "version": 1,
+    "prompt": "Implement solve(payload) in solution.py using the Python standard library. Read the text string. Return an object with just slug. Join all maximal runs of ASCII letters or digits with single hyphens, lowercasing letters. With no such runs return the empty string as slug.",
+    "write_roots": ["solution.py"],
+    "fixture": {"solution.py": "def solve(payload):\n    return {\"slug\": \"\"}\n"},
+    "cases": [
+      {"id": "m-b4239d", "input": {"text": ""}, "expected": {"slug": ""}},
+      {"id": "m-0bb6c1", "input": {"text": " __DéV 2.0 -- Beta! "}, "expected": {"slug": "d-v-2-0-beta"}}
+    ]
+  }
+}
