@@ -11,6 +11,10 @@ This extraction starts from agentsCookbook commit
 The original history and attribution remain available there. The original
 MIT license is included in EvalShot.
 
+The [historical benchmark branch review](import-review-cookbook-benchmark-branches.md)
+matches 17 branch names to the squash merges that preceded extraction and
+explains how to check for unpublished local changes.
+
 The move includes 658 original files:
 
 | Group | Files |
