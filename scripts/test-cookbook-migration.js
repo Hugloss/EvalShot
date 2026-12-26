@@ -176,6 +176,77 @@ process.stdout.write(${JSON.stringify(output)});
 `, true);
 }
 
+function blindFixture(t) {
+  const context = fixture(t);
+  const cases = realCorpus.cases.filter(item => item.blind_revision === 2);
+  const skills = [...new Set(cases.map(item => item.skill))];
+  write(path.join(context.cookbook, 'skills/README.md'),
+    '## Semantic authority\n' + skills.map(name => '- `' + name + '` — Fixture.').join('\n'));
+  for (const name of skills) {
+    write(path.join(context.cookbook, 'skills', name, 'SKILL.md'), 'SELECTED_SKILL ' + name);
+  }
+  write(context.corpus, JSON.stringify({ schema_version: 1, cases }));
+  return { context, cases };
+}
+
+test('blind investigation pairs deliver one task per scope and keep the oracle out of both arms', (t) => {
+  const { context, cases } = blindFixture(t);
+  const questions = new Map();
+  for (const item of cases) {
+    const receipts = [];
+    for (const arm of ['skill', 'baseline']) {
+      const baseline = arm === 'baseline';
+      skillStub(context, baseline ? { ...item, skill: 'NONE' } : item);
+      write(context.log, '');
+      const args = ['--cookbook-root', context.cookbook, '--corpus', context.corpus,
+        '--runtime', 'pi', '--case', item.id, '--artifacts-dir', context.artifacts];
+      if (baseline) args.push('--without-skill');
+      pass(run('run-skill-benchmarks.js', args, context));
+      const { cwd, argv } = JSON.parse(fs.readFileSync(context.log, 'utf8'));
+      assert.equal(cwd, path.join(repoRoot, item.fixture));
+      const system = argv[argv.indexOf('--system-prompt') + 1];
+      const prompt = argv[argv.indexOf('-p') + 1];
+      assert.equal(system.includes('SELECTED_SKILL ' + item.skill), !baseline);
+      if (baseline) assert.ok(!system.includes(item.skill));
+      assert.ok(system.includes('|||'));
+      assert.ok(!prompt.includes(item.skill));
+      for (const hidden of [item.id, item.scenario, ...fs.readdirSync(cwd),
+        ...(item.evidence_contract?.anchors || []).map(a => a.quote)]) {
+        assert.ok(!system.includes(hidden) && !prompt.includes(hidden), item.id + ': exposed ' + hidden);
+      }
+      if (!questions.has(item.skill)) questions.set(item.skill, prompt);
+      assert.equal(prompt, questions.get(item.skill));
+      const receipt = JSON.parse(fs.readFileSync(
+        path.join(context.artifacts, 'pi', arm, item.id, 'result.json'), 'utf8'));
+      assert.equal(receipt.qualification.semanticProof, 'NOT_ADJUDICATED');
+      assert.equal(receipt.evidenceQualification,
+        item.expected === 'FINDING' ? 'LOCATED_NOT_ADJUDICATED' : 'NOT_APPLICABLE');
+      receipts.push(receipt.experimentalAuthority);
+    }
+    assert.equal(receipts[0].task_sha256, receipts[1].task_sha256);
+    assert.equal(receipts[0].repository_sha256, receipts[1].repository_sha256);
+    assert.notEqual(receipts[0].intervention, receipts[1].intervention);
+  }
+  assert.match(questions.get('single-source-of-truth-review'), /entry points/);
+  assert.match(questions.get('resolved-fact-regression-review'), /execution/);
+  assert.equal(new Set(questions.values()).size, 2);
+});
+
+test('unreviewed blind revisions, scopes and missing fixtures fail before launch', (t) => {
+  const { context, cases } = blindFixture(t);
+  for (const invalid of [{ blind_revision: 3 }, { blind: false }, { fixture: null },
+    { skill: 'stale-work-race-review' }]) {
+    write(context.corpus, JSON.stringify({ schema_version: 1, cases: [
+      ...cases, { ...cases[0], id: 'invalid-blind', ...invalid },
+    ] }));
+    const result = run('run-skill-benchmarks.js', ['--cookbook-root', context.cookbook,
+      '--corpus', context.corpus, '--runtime', 'pi', '--case', 'invalid-blind'], context);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /CORPUS_ERROR invalid-blind: invalid blind investigation/);
+    untouched(context);
+  }
+});
+
 test('skill execution reads selected skill bytes and defaults prompt-only work to that checkout', (t) => {
   const context = fixture(t);
   skillStub(context, { expected: 'CLEAN' });
