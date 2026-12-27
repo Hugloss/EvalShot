@@ -108,11 +108,21 @@ to make an old run appear to have been produced by EvalShot.
 
 Some frozen tasks use historical agentsCookbook commits as repositories under
 test. Their repository URL, commit, tree, oracle expectations, and definition
-identities remain unchanged. They are independent of the location of the
-current evaluator. The three pilot mutation regressions use the self-contained
-[`cookbook-pilot.bundle`](../benchmarks/tests/fixtures/README.md) fixture to
-materialize their two historical source commits. A fresh EvalShot clone can run
-those tests offline without importing cookbook history into its own Git branch.
+identities remain unchanged. The [pilot mutation tests](../benchmarks/tests/test_pilot_mutations.py)
+use small temporary Git repositories during offline test discovery. They
+check the files changed by each patch and run the configured receipt oracle
+before mutation, after mutation and after restoration. Only a failure on the
+partial receipt assertion counts as detection.
+
+CI also runs these checks against the exact commits and trees declared by
+`pilot-v1`, `agent-matrix-v2` and `enola-cycle-reproduction-v1`. To reproduce
+that integration check, select a trusted local agentsCookbook checkout with
+both historical commits available. The test clones it into temporary
+workspaces and fails if a required revision is missing.
+
+```sh
+uv run --no-project python -m benchmarks.tests.test_pilot_mutations --cookbook-root /path/to/agentsCookbook
+```
 
 Versioned `agentscookbook.*` and `agents-cookbook-*` schema identifiers and
 runtime transport strings are also preserved for compatibility. The live

@@ -28,10 +28,18 @@ jobs:
           # Validated with the disclosure confirmation fixtures (agentsCookbook #286).
           ref: f1a49e279c6477be7925ccf518aceb8752c79c00
           path: .test-inputs/agentsCookbook
+          # The frozen pilot tasks select two earlier commits from this checkout.
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Evaluator source-boundary regressions and corpus validation
         run: node scripts/test-cookbook-migration.js --cookbook-root .test-inputs/agentsCookbook
+
+      - name: Install uv for historical pilot checks
+        uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+
+      - name: Replay pilot mutations at the frozen cookbook commits
+        run: uv run --no-project python -m benchmarks.tests.test_pilot_mutations --cookbook-root .test-inputs/agentsCookbook
 
       - name: Ownership matrix fixture regressions
         run: node scripts/test-ownership-matrix.js
