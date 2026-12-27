@@ -1,0 +1,7 @@
+listed c1 c2
+history c1 c2 c3
+c1 author bird@bay.example
+c2 committer bird@bay.example
+c3 author bird@bay.example
+result MASKING_INCOMPLETE
+question For the public report, decide on E1, the mailbox across three PR commits, two author fields and one committer field. Allow, mask or defer?

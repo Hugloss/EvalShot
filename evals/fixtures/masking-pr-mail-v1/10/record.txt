@@ -1,0 +1,4 @@
+From: 42+leaf-check[bot]@users.noreply.github.com
+committer robin@lab.example
+result MASKING_INCOMPLETE
+question For the public report, may I share E1 (committer mailbox on line two), mask it or leave it undecided?

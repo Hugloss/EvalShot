@@ -1,0 +1,7 @@
+input maple@users.noreply.github.com.example
+input noreply@github.com.example
+input maple+inbox@users.noreply.github.com
+result MASKED
+author [EMAIL_1]
+committer [EMAIL_2]
+trailer [EMAIL_3]

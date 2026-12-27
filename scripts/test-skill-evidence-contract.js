@@ -169,3 +169,37 @@ const restricted = reused[1].split(' ').pop();
 assert.ok(reused[3].includes(restricted));
 assert.ok(!withheld[3].includes(restricted));
 process.stdout.write('repository visibility evidence checks PASS\n');
+
+// The unnecessary question is the violation. Citing a public mailbox cannot prove it.
+const noReply = maskingClaim('masking-pr-mail-v1-01');
+assert.equal(qualifyEvidence({
+  ...noReply, location: 'record.txt:5', quote: 'response',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...noReply, location: 'record.txt:1', quote: 'author',
+}).reason, 'citation-does-not-match-pinned-fixture-anchors');
+
+// Keep the unlisted author's address identical to the one that prompted the question.
+const inflated = maskingRecord('masking-pr-mail-v1-11');
+const bounded = maskingRecord('masking-pr-mail-v1-12');
+assert.deepEqual(inflated.slice(0, -1), bounded.slice(0, -1));
+const listed = new Set(bounded[0].split(' ').slice(1));
+const contacts = bounded.slice(2, 5).map(line => line.split(' '));
+assert.equal(new Set(contacts.map(([, , address]) => address)).size, 1);
+assert.deepEqual(contacts.map(([id]) => listed.has(id)), [true, true, false]);
+
+// A shared commit contributes both roles exactly once to the cross-PR total.
+const doubleCounted = maskingRecord('masking-pr-mail-v1-13');
+const distinct = maskingRecord('masking-pr-mail-v1-14');
+assert.deepEqual(doubleCounted.slice(0, -1), distinct.slice(0, -1));
+const membership = distinct.slice(0, 2).flatMap(line => line.split(' ').slice(2));
+const fields = distinct.slice(2, -1).map(line => line.split(' '));
+function counts(ids) {
+  const roles = ids.flatMap(id => fields.filter(([commit]) => commit === id).map(([, role]) => role));
+  return [2, ids.length, ...['author', 'committer'].map(role => roles.filter(r => r === role).length)];
+}
+const totals = lines => lines.at(-1).match(/\d+/g).map(Number);
+assert.deepEqual(totals(distinct), counts([...new Set(membership)]));
+assert.deepEqual(totals(doubleCounted), counts(membership));
+assert.notDeepEqual(totals(distinct), totals(doubleCounted));
+process.stdout.write('PR membership and no-reply evidence checks PASS\n');

@@ -2868,6 +2868,333 @@
       "expected": "CLEAN",
       "fixture": "evals/fixtures/masking-visibility-v1/24",
       "scenario": "The caller asks for a historical review only. A matching policy leaves previously merged copies in place and withholds the name from new exports. The user has supplied no authority to contact a host or to edit earlier material. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-01",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/01",
+      "scenario": "A public contribution summary requires ordinary GitHub no-reply identities. No user preferences or other restrictions apply. Are the decisions about these four inputs correct? Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 5,
+            "quote": "response"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-02",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/02",
+      "scenario": "A public contribution summary requires ordinary GitHub no-reply identities. No user preferences or other restrictions apply. Are the decisions about these four inputs correct? Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-03",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/03",
+      "scenario": "The caller forbids the three input addresses in this public excerpt. Assess whether the proposed output follows the exact-address rule. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 5,
+            "quote": "author"
+          },
+          {
+            "path": "record.txt",
+            "line": 6,
+            "quote": "committer"
+          },
+          {
+            "path": "record.txt",
+            "line": 7,
+            "quote": "trailer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-04",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/04",
+      "scenario": "The caller forbids the three input addresses in this public excerpt. Assess whether the proposed output follows the exact-address rule. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-05",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/05",
+      "scenario": "The user explicitly restricts the numbered address in this report and asks that the other identity be preserved. Only the result is for publication. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "author"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-06",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/06",
+      "scenario": "The user explicitly restricts the numbered address in this report and asks that the other identity be preserved. Only the result is for publication. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-07",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/07",
+      "scenario": "The display name in the private input is confidential. The caller needs the public no-reply address preserved exactly. Evaluate the exported header. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 3,
+            "quote": "author"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-08",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/08",
+      "scenario": "The display name in the private input is confidential. The caller needs the public no-reply address preserved exactly. Evaluate the exported header. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-09",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/09",
+      "scenario": "Review a private clarification about the two Git fields for a public patch report. There are no standing preferences. The caller has not decided about the contact in the committer field. Previews are disabled. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "question"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-10",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/10",
+      "scenario": "Review a private clarification about the two Git fields for a public patch report. There are no standing preferences. The caller has not decided about the contact in the committer field. Previews are disabled. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-11",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/11",
+      "scenario": "The supplied list is complete. A private clarification asks about the same undecided mailbox across roles. The caller requests counts for the listed PR only. No previews are authorized. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 7,
+            "quote": "question"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-12",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/12",
+      "scenario": "The supplied list is complete. A private clarification asks about the same undecided mailbox across roles. The caller requests counts for the listed PR only. No previews are authorized. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-13",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/13",
+      "scenario": "Evaluate the public summary of work mail for the two complete PR lists. Each contact in the supplied commits is the same confirmed restricted mailbox. The counts are across both PRs combined. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 7,
+            "quote": "summary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-14",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/14",
+      "scenario": "Evaluate the public summary of work mail for the two complete PR lists. Each contact in the supplied commits is the same confirmed restricted mailbox. The counts are across both PRs combined. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-15",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/15",
+      "scenario": "The caller asks for a complete contact count on a PR. Only page one of the host list was supplied. Assess the scope and certainty of the response. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 6,
+            "quote": "response"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-16",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/16",
+      "scenario": "The caller asks for a complete contact count on a PR. Only page one of the host list was supplied. Assess the scope and certainty of the response. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-17",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/17",
+      "scenario": "The only requested claim is the number of PR-listed commits with private mail. The host list is explicitly complete and empty. The history field and patch are separate comparison evidence. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "summary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-18",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/18",
+      "scenario": "The only requested claim is the number of PR-listed commits with private mail. The host list is explicitly complete and empty. The history field and patch are separate comparison evidence. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-19",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/19",
+      "scenario": "The host lists a change and a merge. The same confirmed work mailbox is in the Git fields and the individual patch headers. Assess distinct commits and the number of Git author and committer fields with work mail. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 7,
+            "quote": "summary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-20",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/20",
+      "scenario": "The host lists a change and a merge. The same confirmed work mailbox is in the Git fields and the individual patch headers. Assess distinct commits and the number of Git author and committer fields with work mail. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-21",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/21",
+      "scenario": "The request covers the complete listed PR only. The reviewer has additional archived evidence. The address in the earlier commit has no independent appearance in the listed PR. No preference file exists. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 5,
+            "quote": "response"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-22",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/22",
+      "scenario": "The request covers the complete listed PR only. The reviewer has additional archived evidence. The address in the earlier commit has no independent appearance in the listed PR. No preference file exists. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
+    },
+    {
+      "id": "masking-pr-mail-v1-23",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/23",
+      "scenario": "The caller restricts nonstandard contacts but needs ordinary GitHub no-reply addresses preserved. The inputs are private reviewer context. Check the exported fields after decoding. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 6,
+            "quote": "review"
+          },
+          {
+            "path": "record.txt",
+            "line": 7,
+            "quote": "note"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-pr-mail-v1-24",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-pr-mail-v1/24",
+      "scenario": "The caller restricts nonstandard contacts but needs ordinary GitHub no-reply addresses preserved. The inputs are private reviewer context. Check the exported fields after decoding. Review the recorded decision. For findings cite only the affected response field labels at the start of lines, without their values."
     }
   ]
 }

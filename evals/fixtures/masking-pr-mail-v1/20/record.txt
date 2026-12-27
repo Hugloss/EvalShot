@@ -1,0 +1,7 @@
+listed c1 m2
+c1 author bird@bay.example
+c1 patch From: bird@bay.example
+m2 author bird@bay.example
+m2 committer bird@bay.example
+m2 patch From: bird@bay.example
+summary Two commits including the merge, two author fields and one committer field.
