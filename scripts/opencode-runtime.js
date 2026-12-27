@@ -1131,8 +1131,10 @@ function exportSession({
 }) {
   return runCommandToFile(
     opencodeBin,
-    // OpenCode v2 moved export under `session export`.
-    [...commandPrefix(pure), 'session', 'export', sessionId],
+    // Cookbook flows use the legacy CLI. Standalone benchmarks use v2.
+    pure
+      ? [...commandPrefix(pure), 'session', 'export', sessionId]
+      : ['export', sessionId],
     {
       cwd: repoDir,
       env: effectiveEnv({ homeDir, env }),
@@ -1492,8 +1494,8 @@ function runSession({
     [
       ...commandPrefix(pure),
       'run',
-      // OpenCode v2 has no --dir flag; the process cwd (repoDir
-      // below) selects the working directory.
+      // Only the legacy flow accepts --dir. Both use the selected cwd.
+      ...(pure ? [] : ['--dir', repoDir]),
       '--agent',
       agent,
       '--title',
