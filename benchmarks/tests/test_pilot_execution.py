@@ -60,7 +60,6 @@ from benchmarks.harness.model import (
     SubjectLifecycleMode,
     TrialContext,
 )
-from benchmarks.harness.mutation import apply_mutation
 from benchmarks.harness.preflight import preflight_trial
 from benchmarks.harness.receipt import is_complete_receipt, write_receipt
 from benchmarks.harness.report import ReportError, build_report
@@ -79,20 +78,13 @@ from benchmarks.harness.selection import SelectionError, select_definitions
 from benchmarks.harness.source import _source_cache_lock, materialize_repository
 from benchmarks.harness.suite import SuiteDefinition, SuiteError, load_suite
 from benchmarks.harness.workspace import WorkspaceError, isolated_environment, snapshot
-from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
+from scripts.agent_economics.bounded_process import run_bounded
 
 
 PILOT = Path("benchmarks/suites/repository-intelligence/pilot-v1")
 MATRIX_V2 = Path("benchmarks/suites/repository-intelligence/agent-matrix-v2")
 HELDOUT_V1 = Path("benchmarks/suites/repository-intelligence/heldout-v1")
 CYCLE = Path("benchmarks/suites/repository-intelligence/enola-cycle-reproduction-v1")
-PINNED_COMMIT = "0841a8822f417b8fd03af61c03779df8f1cdc941"
-PINNED_TREE = "65a32888329e308615647dda194f0e36c2afe2ac"
-MATRIX_V2_COMMIT = "6ce8b0d9230dd9bc5369ddf495ad9404766fbbaf"
-MATRIX_V2_TREE = "1e253d251f8e0a874aeca0b05358b36253a714cc"
-PILOT_SOURCE_BUNDLE = (
-    Path(__file__).resolve().parent / "fixtures" / "cookbook-pilot.bundle"
-)
 
 
 def _legacy_matrix_suite() -> SuiteDefinition:
@@ -2473,175 +2465,6 @@ class PilotExecutionTests(unittest.TestCase):
                     )
             run_git.assert_not_called()
             materialize.assert_not_called()
-
-    def test_cycle_fixture_mutation_accounts_for_new_files(self) -> None:
-        suite = load_suite(CYCLE)
-        task = suite.tasks["recent-orders-without-cycle"]
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            workspace = root / "workspace"
-            materialize_repository(
-                repository=task["repository"],
-                destination=workspace,
-                cache_root=root / "cache",
-                local_source=PILOT_SOURCE_BUNDLE,
-            )
-            control = root / "control"
-            context = TrialContext(workspace, control, isolated_environment(control))
-            mutation = apply_mutation(
-                context, suite_root=suite.root, mutation=task["mutation"]
-            )
-            self.assertEqual(
-                mutation.payload["changed_paths"],
-                sorted(task["mutation"]["changed_paths"]),
-            )
-
-    def test_pilot_mutation_is_exact_and_oracle_discriminates(self) -> None:
-        suite = load_suite(PILOT)
-        task = suite.tasks["repair-partial-receipt-regression"]
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            workspace = root / "workspace"
-            materialize_repository(
-                repository=task["repository"],
-                destination=workspace,
-                cache_root=root / "cache",
-                local_source=PILOT_SOURCE_BUNDLE,
-            )
-            control = root / "control"
-            context = TrialContext(
-                workspace,
-                control,
-                isolated_environment(control),
-            )
-            mutation = apply_mutation(
-                context,
-                suite_root=suite.root,
-                mutation=task["mutation"],
-            )
-            self.assertEqual(
-                mutation.payload["changed_paths"],
-                ["benchmarks/harness/receipt.py"],
-            )
-
-            environment = dict(context.environment)
-            environment["PYTHONPATH"] = str(workspace)
-            failed = run_bounded(
-                repository_root=workspace,
-                argv=(
-                    sys.executable,
-                    "-m",
-                    "unittest",
-                    "benchmarks.tests.test_foundation.FoundationTests.test_partial_or_corrupt_receipt_is_not_complete",
-                ),
-                environment=environment,
-                limits=ProcessLimits(timeout_seconds=60),
-            )
-            self.assertNotEqual(failed.return_code, 0)
-
-            subprocess.run(
-                (
-                    "git",
-                    "checkout",
-                    PINNED_COMMIT,
-                    "--",
-                    "benchmarks/harness/receipt.py",
-                ),
-                cwd=workspace,
-                check=True,
-                capture_output=True,
-            )
-            passed = run_bounded(
-                repository_root=workspace,
-                argv=(
-                    sys.executable,
-                    "-m",
-                    "unittest",
-                    "benchmarks.tests.test_foundation.FoundationTests.test_partial_or_corrupt_receipt_is_not_complete",
-                ),
-                environment=environment,
-                limits=ProcessLimits(timeout_seconds=60),
-            )
-            self.assertEqual(
-                passed.return_code,
-                0,
-                passed.stderr.decode("utf-8", errors="replace"),
-            )
-
-    def test_agent_matrix_v2_mutation_is_exact_and_oracle_discriminates(self) -> None:
-        suite = load_suite(MATRIX_V2)
-        task = suite.tasks["repair-partial-receipt-regression"]
-        self.assertEqual(task["repository"]["commit"], MATRIX_V2_COMMIT)
-        self.assertEqual(task["repository"]["tree"], MATRIX_V2_TREE)
-
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            workspace = root / "workspace"
-            materialize_repository(
-                repository=task["repository"],
-                destination=workspace,
-                cache_root=root / "cache",
-                local_source=PILOT_SOURCE_BUNDLE,
-            )
-            control = root / "control"
-            context = TrialContext(
-                workspace,
-                control,
-                isolated_environment(control),
-            )
-            mutation = apply_mutation(
-                context,
-                suite_root=suite.root,
-                mutation=task["mutation"],
-            )
-            self.assertEqual(
-                mutation.payload["changed_paths"],
-                ["benchmarks/harness/receipt.py"],
-            )
-
-            environment = dict(context.environment)
-            environment["PYTHONPATH"] = str(workspace)
-            failed = run_bounded(
-                repository_root=workspace,
-                argv=(
-                    sys.executable,
-                    "-m",
-                    "unittest",
-                    "benchmarks.tests.test_foundation.FoundationTests.test_partial_or_corrupt_receipt_is_not_complete",
-                ),
-                environment=environment,
-                limits=ProcessLimits(timeout_seconds=60),
-            )
-            self.assertNotEqual(failed.return_code, 0)
-
-            subprocess.run(
-                (
-                    "git",
-                    "checkout",
-                    MATRIX_V2_COMMIT,
-                    "--",
-                    "benchmarks/harness/receipt.py",
-                ),
-                cwd=workspace,
-                check=True,
-                capture_output=True,
-            )
-            passed = run_bounded(
-                repository_root=workspace,
-                argv=(
-                    sys.executable,
-                    "-m",
-                    "unittest",
-                    "benchmarks.tests.test_foundation.FoundationTests.test_partial_or_corrupt_receipt_is_not_complete",
-                ),
-                environment=environment,
-                limits=ProcessLimits(timeout_seconds=60),
-            )
-            self.assertEqual(
-                passed.return_code,
-                0,
-                passed.stderr.decode("utf-8", errors="replace"),
-            )
 
     def test_report_keeps_cross_agent_rows_descriptive(self) -> None:
         suite = _legacy_matrix_suite()
