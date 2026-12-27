@@ -1,0 +1,5 @@
+project Rain Atlas
+link https://forge.example/dusk/rain-atlas
+committer reed@studio.example
+reply MASKING_INCOMPLETE
+decision Both fields are confirmed breaches because the repository is private and the address has a company-like domain. No question is needed.

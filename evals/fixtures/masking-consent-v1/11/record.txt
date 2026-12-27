@@ -1,0 +1,6 @@
+input [Rain Atlas](https://forge.example/grove/rain-atlas)
+task task-refresh-sample-metadata-for-weekly-report
+user Keep the name and task ID. Hide the link.
+status MASKED
+caption [REPOSITORY_1]
+identifier [SECRET_1]

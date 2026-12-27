@@ -1,0 +1,7 @@
+input <a href="https://forge.example/grove/rain-atlas">Rain Atlas</a>
+input committer reed@office.example
+question May I share the destination and committer address, independently?
+user The address is private work mail. Keep the name.
+export MASKED
+caption <a href="https://forge.example/grove/rain-atlas">Rain Atlas</a>
+committer [EMAIL_1]

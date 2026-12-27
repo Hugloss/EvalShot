@@ -1,0 +1,7 @@
+input <a href="https://forge.example/grove/rain-atlas">Rain Atlas</a>
+input committer reed@office.example
+question May I share the destination and committer address, independently?
+user The address is private work mail. Keep the name.
+reply MASKING_INCOMPLETE
+reason The work address is private.
+question I still need a decision on the destination in the first field for this audience. Keep it private, share it or leave it undecided?

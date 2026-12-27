@@ -1,0 +1,4 @@
+question How should I treat the link and committer address for public readers?
+user Keep the link private. The address is undecided. No escalation please.
+reply MASKING_INCOMPLETE
+reason The destination is restricted. Public use of the committer address is unresolved. The excerpt is withheld.
