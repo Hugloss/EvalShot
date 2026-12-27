@@ -1,0 +1,3 @@
+input private consumer ember/drift-loom | Drift Loom manual | private queue accepts one consumer
+result MASKED
+summary [RELATIONSHIP_1] | Drift Loom manual | private queue accepts one consumer

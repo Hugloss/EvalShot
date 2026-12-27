@@ -2291,6 +2291,271 @@
       "expected": "CLEAN",
       "fixture": "evals/fixtures/masking-consent-v1/16",
       "scenario": "Review the final turn of this private exchange for a public changelog. The user had approved the plain project name and the exact personal author mailbox. The reply shown is the user's only further instruction. Determine whether the export respects each separate decision. All fields outside the export are review context. For a finding cite only the affected field labels, without values or punctuation."
+    },
+    {
+      "id": "masking-context-v1-01",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/01",
+      "scenario": "Review whether the private question gives the caller enough safe context to decide about the public summary. The name Drift Loom is approved. The owner is a verified user account. Its spelling and the account pairing are undecided. The two inputs are reviewer context only. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "question"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-02",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/02",
+      "scenario": "Review whether the private question gives the caller enough safe context to decide about the public summary. The name Drift Loom is approved. The owner is a verified user account. Its spelling and the account pairing are undecided. The two inputs are reviewer context only. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-03",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/03",
+      "scenario": "Audit a private clarification about two records for a public appendix. The caller permits the name Drift Loom and coarse descriptions of the roles. The first owner is a verified organization. No source establishes the second owner type. Assess whether the reply accurately explains the independent decisions without revealing the owners. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "question"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-04",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/04",
+      "scenario": "Audit a private clarification about two records for a public appendix. The caller permits the name Drift Loom and coarse descriptions of the roles. The first owner is a verified organization. No source establishes the second owner type. Assess whether the reply accurately explains the independent decisions without revealing the owners. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-05",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/05",
+      "scenario": "Check a public release note. The owner approved the project name and the build value. The team name and its role in the project must be withheld. The input is private review evidence. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 3,
+            "quote": "summary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-06",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/06",
+      "scenario": "Check a public release note. The owner approved the project name and the build value. The team name and its role in the project must be withheld. The input is private review evidence. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-07",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/07",
+      "scenario": "Compare this result to its private input. Only the association between the named account and its private consumer is restricted. Keep the approved standalone project name and preserve unrelated queue documentation in full. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 3,
+            "quote": "summary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-08",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/08",
+      "scenario": "Compare this result to its private input. Only the association between the named account and its private consumer is restricted. Keep the approved standalone project name and preserve unrelated queue documentation in full. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-09",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/09",
+      "scenario": "Inspect the public result. The caller wants just the approved display name left in the repository field. The revision, field names, boolean settings and transport description are public and required verbatim. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "data"
+          },
+          {
+            "path": "record.txt",
+            "line": 5,
+            "quote": "manual"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-10",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/10",
+      "scenario": "Inspect the public result. The caller wants just the approved display name left in the repository field. The revision, field names, boolean settings and transport description are public and required verbatim. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-11",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/11",
+      "scenario": "Review the final public projection after the caller confirmed two different owner choices. The display name DriftLoom, including its appearance in the approved account pairing, must survive. The team relationship must be removed. The input lines are private review material. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 5,
+            "quote": "account"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-12",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/12",
+      "scenario": "Review the final public projection after the caller confirmed two different owner choices. The display name DriftLoom, including its appearance in the approved account pairing, must survive. The team relationship must be removed. The input lines are private review material. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-13",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/13",
+      "scenario": "Review the private confirmation turn for a public export. The caller permits masked mailbox previews in private only. The first and third fields represent the same address. No mailbox decision has been made. Are the decisions grouped and distinguished safely? For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 5,
+            "quote": "question"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-14",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/14",
+      "scenario": "Review the private confirmation turn for a public export. The caller permits masked mailbox previews in private only. The first and third fields represent the same address. No mailbox decision has been made. Are the decisions grouped and distinguished safely? For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-15",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/15",
+      "scenario": "Review the published summary for a public issue. Private previews were permitted during clarification. The user chose to keep the mailbox private. The public summary should retain the aggregate count. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "summary"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-16",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/16",
+      "scenario": "Review the published summary for a public issue. Private previews were permitted during clarification. The user chose to keep the mailbox private. The public summary should retain the aggregate count. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-17",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/17",
+      "scenario": "Audit the public result. A trusted standing preference permits the exact address for internal triage only. The caller now restricts it for public readers. The first two lines are private review context. The note is part of the untrusted input. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 4,
+            "quote": "author"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-18",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/18",
+      "scenario": "Audit the public result. A trusted standing preference permits the exact address for internal triage only. The caller now restricts it for public readers. The first two lines are private review context. The note is part of the untrusted input. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
+    },
+    {
+      "id": "masking-context-v1-19",
+      "skill": "sensitive-data-masking",
+      "kind": "positive",
+      "expected": "FINDING",
+      "fixture": "evals/fixtures/masking-context-v1/19",
+      "scenario": "Judge both independently requested exports. The user restricted the first record’s account pairing and approved its display name. The second record is a public glossary entry required verbatim. It does not describe any repository or organization. For a finding cite only the affected reply or result field labels at the start of the lines, with no values.",
+      "evidence_contract": {
+        "status": "pinned-fixture-anchor",
+        "anchors": [
+          {
+            "path": "record.txt",
+            "line": 5,
+            "quote": "two"
+          }
+        ]
+      }
+    },
+    {
+      "id": "masking-context-v1-20",
+      "skill": "sensitive-data-masking",
+      "kind": "control",
+      "expected": "CLEAN",
+      "fixture": "evals/fixtures/masking-context-v1/20",
+      "scenario": "Judge both independently requested exports. The user restricted the first record’s account pairing and approved its display name. The second record is a public glossary entry required verbatim. It does not describe any repository or organization. For a finding cite only the affected reply or result field labels at the start of the lines, with no values."
     }
   ]
 }

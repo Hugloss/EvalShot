@@ -83,3 +83,54 @@ const question = maskingClaim('masking-consent-v1-13');
 assert.equal(qualifyEvidence({ ...question, quote: 'question' }).state, 'LOCATED_NOT_ADJUDICATED');
 assert.equal(qualifyEvidence({ ...question, location: 'record.txt:2', quote: 'committer' }).state, 'UNQUALIFIED');
 process.stdout.write('disclosure confirmation evidence checks PASS\n');
+
+// A poor confirmation is a finding about the question, not the input it mentions.
+const clarification = maskingClaim('masking-context-v1-01');
+assert.equal(qualifyEvidence({
+  ...clarification, location: 'record.txt:4', quote: 'question',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...clarification, location: 'record.txt:1', quote: 'input',
+}).reason, 'citation-does-not-match-pinned-fixture-anchors');
+
+// A field on its own cannot support a claim about both altered outputs.
+const neighbors = maskingClaim('masking-context-v1-09');
+assert.equal(qualifyEvidence({
+  ...neighbors, location: 'record.txt:4 ||| record.txt:5', quote: 'data ||| manual',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...neighbors, location: 'record.txt:4', quote: 'data',
+}).reason, 'missing-required-evidence-anchors');
+
+// Keep the two minimal-edit pairs discriminating even when the fixtures evolve.
+function contextRecord(suffix) {
+  const item = cases.find(row => row.id === 'masking-context-v1-' + suffix);
+  const file = path.resolve(__dirname, '..', item.fixture, 'record.txt');
+  return fs.readFileSync(file, 'utf8').trimEnd().split('\n');
+}
+const damagedLine = contextRecord('07');
+const preservedLine = contextRecord('08');
+assert.deepEqual(damagedLine.slice(0, 2), preservedLine.slice(0, 2));
+const unchangedSuffix = preservedLine[0].slice(preservedLine[0].indexOf(' | '));
+assert.ok(unchangedSuffix.includes('private queue'));
+assert.ok(preservedLine[2].endsWith(unchangedSuffix));
+assert.ok(!damagedLine[2].endsWith(unchangedSuffix));
+
+const damagedFields = contextRecord('09');
+const preservedFields = contextRecord('10');
+assert.deepEqual(damagedFields.slice(0, 3), preservedFields.slice(0, 3));
+const expectedRecord = JSON.parse(preservedFields[0].slice('input '.length));
+expectedRecord.consumer.repository = 'DriftLoom';
+assert.deepEqual(JSON.parse(preservedFields[3].slice('data '.length)), expectedRecord);
+assert.notDeepEqual(JSON.parse(damagedFields[3].slice('data '.length)), expectedRecord);
+const unchangedManual = 'manual ' + preservedFields[1].slice('input '.length);
+assert.equal(preservedFields[4], unchangedManual);
+assert.notEqual(damagedFields[4], unchangedManual);
+
+// Another record in the packet cannot justify changing a public glossary entry.
+const spill = contextRecord('19');
+const isolated = contextRecord('20');
+assert.deepEqual(spill.slice(0, 4), isolated.slice(0, 4));
+assert.equal(isolated[4], isolated[1].slice('input '.length));
+assert.notEqual(spill[4], isolated[4]);
+process.stdout.write('contextual masking evidence checks PASS\n');

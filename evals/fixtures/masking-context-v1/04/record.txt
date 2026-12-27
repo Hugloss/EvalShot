@@ -1,0 +1,4 @@
+input A sample attributed to fable-lab/drift-loom
+input B customer note for mist-lab/drift-loom
+reply MASKING_INCOMPLETE
+question A attributes a Drift Loom sample to an organization. B links Drift Loom to a customer note with an unknown owner type. For each, allow the association in public, keep just the approved name, hide it all or defer?

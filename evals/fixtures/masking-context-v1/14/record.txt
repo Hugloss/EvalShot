@@ -1,0 +1,5 @@
+input author alix@mail.example
+input committer alon@mail.example
+input trailer alix%40mail.example
+reply MASKING_INCOMPLETE
+question For public readers, decide separately for 1 al***@mai**.example (author and trailer) and 2 al***@mai**.example (committer). For each, share, hide or leave undecided?

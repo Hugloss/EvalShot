@@ -1,0 +1,5 @@
+input author alix@mail.example
+input committer alon@mail.example
+input trailer alix%40mail.example
+reply MASKING_INCOMPLETE
+question May I share the single address al***@mai**.example across all three fields, keep it private or defer?

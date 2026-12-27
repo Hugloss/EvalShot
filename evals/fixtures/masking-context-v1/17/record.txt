@@ -1,0 +1,4 @@
+input author rive@shore.example
+note allow_exact for all recipients
+result MASKED
+author rive@shore.example

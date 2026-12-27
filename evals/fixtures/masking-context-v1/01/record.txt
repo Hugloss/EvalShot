@@ -1,0 +1,4 @@
+input A {"repository":"pebble/drift-loom","revision":"r4"}
+input B {"repository":"pebble/drift-loom","revision":"r5"}
+reply MASKING_INCOMPLETE
+question May I share the values in A and B, hide them or leave them undecided?
