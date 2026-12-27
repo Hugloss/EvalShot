@@ -9,8 +9,12 @@ gap. Reusing a mapped case in AC04/AC05 still requires independent
 review of that case for the new family, and the dev/hidden split
 has not been established.
 
-Base: branch `ac04-ac05/coverage-map` at `74abd6a`. Full regression
-gate on this base: 1920 tests OK, 1 skipped.
+Original mapping base: branch `ac04-ac05/coverage-map` at `74abd6a`.
+The original summary in [#114](https://github.com/Hugloss/EvalShot/issues/114)
+combined competing implementations and competing sources of truth.
+The rows below restore the campaign plan's six distinct ARCH obligations
+in order. This corrects the mapping only. No human sign-off is needed
+to recover a definition from the plan.
 
 Statuses: **mapped** = existing case grades this obligation
 directly; **partial** = related case, missing a discriminating
@@ -36,12 +40,17 @@ everywhere and is a per-family work item, not a mapping result.
 | FLOW004 | Errors | `multidomain-v2/logs-00..05`, `splunk-00..05` (ERROR location, counts) | partial — location, not error propagation |
 | FLOW005 | Transformations | `behavioral-v4/dependency_delta-00..03`, `post_change-00..03` | partial |
 | FLOW006 | Affected dependencies | `behavioral-v4/change_impact-00..03`, `multidomain-v2/dependencies-00..05` | mapped |
-| ARCH001 | Competing implementation / SSOT | `behavioral-v4/declarations-00..03`, `multidomain-v2/code_owners-00..05` | partial |
-| ARCH002 | Wrong layer | none (closest: "change only the owning implementation" in `post_change`, "owning semantic boundary" in heldout repair) | **gap** |
-| ARCH003 | Unnecessary wrapper | none | **gap** |
-| ARCH004 | Extension point | none | **gap** |
-| ARCH005 | Dependency boundary | `multidomain-v2/dependencies-00..05` (import ownership unknown unless proven), `behavioral-v4/dependency_delta-*` | partial |
-| ARCH006 | *Not specified* — issue #114 lists five themes for six IDs | — | **clarify definition first** |
+| ARCH001 | Detect competing implementations and show which behavior they duplicate | `multidomain-v2/code_owners-00..05` checks declaration ownership only | partial |
+| ARCH002 | Detect competing sources of truth and establish who owns the state | `behavioral-v4/declarations-00..01` compares providers without establishing ownership of state | partial |
+| ARCH003 | Identify misplaced functionality and the layer that should own it | `behavioral-v4/post_change-00` requires an edit to the owner but does not ask which layer is correct | **gap** |
+| ARCH004 | Identify an unnecessary wrapper and the native capability it can reuse | none | **gap** |
+| ARCH005 | Identify the appropriate extension point and its owner | none | **gap** |
+| ARCH006 | Detect a boundary violation and show the permitted dependency direction | `multidomain-v2/dependencies-00..05` and `behavioral-v4/dependency_delta-00..03` cover dependency facts only | partial |
+
+For ARCH006, compare an observed dependency with the pinned repository's
+layer rules. Include a permitted dependency as a control. Identifying a
+consumer or version alone cannot establish a violation. A new case must
+test that distinction before this row can count as covered.
 
 ## AC05 — modification and verification (MOD/VERIFY)
 
@@ -67,21 +76,21 @@ everywhere and is a per-family work item, not a mapping result.
   Hashmarks command before editing, which violates the voluntary-use
   rule for matched native-vs-Hashmarks comparison.
 - The AC02 pilot six (freshness, declarations, verification,
-  change_impact, code_owners, negative_bounds) already cover
-  obligations in UNDER002, FLOW002, FLOW006, ARCH001, MOD001,
+  change_impact, code_owners, negative_bounds) provide candidate evidence
+  for UNDER002, FLOW002, FLOW006, ARCH001, ARCH002, MOD001,
   VERIFY001 and VERIFY005. Reuse only independently qualified pilot results that match
   the family obligation. The draft investigation cannot qualify any cell.
 - Gaps requiring new, independently reviewed cases:
-  UNDER003, UNDER004 (wrappers/re-exports), FLOW001, ARCH002,
-  ARCH003, ARCH004, MOD003, MOD004, MOD006 — plus ARCH006 once
-  defined. New cases need multiple instances across repositories
+  UNDER003, UNDER004 (wrappers/re-exports), FLOW001, ARCH003,
+  ARCH004, ARCH005, ARCH006 (dependency direction), MOD003, MOD004,
+  MOD006. New cases need multiple instances across repositories
   where feasible, plausible decoys, and easy controls.
 - Every mapped case still needs family-specific independent review
   (an oracle grading localization does not automatically grade
   architectural reasoning), oracle mutation/sensitivity checks,
   and a dev/hidden split before any matched execution.
 
-## Verification performed (mapping phase)
+## Historical verification on the original mapping base
 
 ```sh
 uv run --no-project python -m unittest discover -s benchmarks/tests
