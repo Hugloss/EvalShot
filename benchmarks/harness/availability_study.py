@@ -18,7 +18,12 @@ from benchmarks.adapters.codex import (
     _tracked_tool_name,
     parse_codex_jsonl,
 )
-from benchmarks.adapters.opencode_native import _metrics as opencode_metrics
+from benchmarks.adapters.opencode_native import (
+    _assistant_messages,
+    _metrics as opencode_metrics,
+    _parts,
+    _tool_name,
+)
 from benchmarks.harness.campaign_authority import (
     CampaignAuthorityError,
     read_campaign,
@@ -230,6 +235,59 @@ def _codex_items_within_turn(events: list[dict[str, Any]]) -> bool:
     )
 
 
+def inspect_opencode_export(
+    exported: object, *, subject: str, terminal_complete: bool,
+) -> tuple[dict[str, Any], str | None, str]:
+    """Use the same telemetry completeness gate for availability and confusion."""
+    if not isinstance(exported, dict) or not isinstance(exported.get("messages"), list):
+        return {}, None, "UNKNOWN"
+    messages = exported["messages"]
+    for message in messages:
+        if not isinstance(message, dict):
+            return {}, None, "UNKNOWN"
+        if isinstance(message.get("info"), dict) and "parts" in message:
+            role = message["info"].get("role")
+            parts = message["parts"]
+        else:
+            role = message.get("type")
+            parts = message.get("content", [] if role in ("user", "idle") else None)
+        if (
+            role not in ("assistant", "user", "idle")
+            or not isinstance(parts, list)
+            or any(not isinstance(part, dict) for part in parts)
+            or ("parts" in message and "content" in message)
+            or (role != "assistant" and any(p.get("type") == "tool" for p in parts))
+        ):
+            return {}, None, "UNKNOWN"
+
+    assistants = _assistant_messages(exported)
+    if not assistants:
+        return {}, None, "UNKNOWN"
+    metrics = opencode_metrics(exported, mcp_servers=(subject,), selected_server=subject)
+    last = _parts(assistants[-1:])
+    last_tool = max((i for i, p in enumerate(last) if p.get("type") == "tool"), default=-1)
+    final = "\n".join(
+        p["text"] for p in last[last_tool + 1:]
+        if p.get("type") == "text" and isinstance(p.get("text"), str)
+    ).strip() or None
+    complete = terminal_complete and bool(final) and metrics.get("subject_tool_observability") == "complete"
+    for part in _parts(messages):
+        if part.get("type") == "tool":
+            name = _tool_name(part)
+            state = part.get("state")
+            if (
+                not name or not isinstance(state, dict)
+                or state.get("status") not in ("completed", "error")
+                or (is_subject_tool(name, subject) and metrics.get("subject_tool_invoked") is not True)
+            ):
+                complete = False
+        elif part.get("type") not in (
+            "text", "reasoning", "step-start", "step-finish", "snapshot", "patch", "file"
+        ):
+            complete = False
+    return metrics, final, "COMPLETE_MCP_TELEMETRY" if complete else "UNKNOWN"
+
+
 def inspect_native_trace(
     raw: str, *, adapter: str, subject: str, terminal_complete: bool,
 ) -> dict[str, Any]:
@@ -302,42 +360,9 @@ def inspect_native_trace(
             exported = json.loads(raw)
         except ValueError:
             exported = None
-        messages = exported.get("messages") if isinstance(exported, dict) else None
-        if isinstance(messages, list) and messages and all(
-            isinstance(message, dict) and isinstance(message.get("info"), dict)
-            and isinstance(message.get("parts"), list)
-            and all(isinstance(part, dict) for part in message["parts"])
-            for message in messages
-        ):
-            metrics = opencode_metrics(
-                exported, mcp_servers=(subject,), selected_server=subject,
-            )
-            assistants = [m for m in messages if m["info"].get("role") == "assistant"]
-            if assistants:
-                parts = assistants[-1]["parts"]
-                last_tool = max((i for i, p in enumerate(parts) if p.get("type") == "tool"), default=-1)
-                text = [p.get("text") for p in parts[last_tool + 1:]
-                        if p.get("type") == "text" and isinstance(p.get("text"), str)]
-                final = "\n".join(text).strip() or None
-            tools = [p for m in messages for p in m["parts"] if p.get("type") == "tool"]
-            complete_tools = all(
-                isinstance(p.get("tool"), str) and p["tool"]
-                and isinstance(p.get("state"), dict)
-                and p["state"].get("status") in {"completed", "error"}
-                for p in tools
-            )
-            known_parts = all(
-                p.get("type") in {"text", "reasoning", "tool", "step-start", "step-finish", "snapshot", "patch", "file"}
-                for m in messages for p in m["parts"]
-            )
-            # A subject-qualified spelling not understood by this adapter is
-            # unsupported telemetry, never evidence of zero subject calls.
-            unresolved_subject_name = (
-                any(is_subject_tool(p.get("tool"), subject) for p in tools)
-                and metrics.get("subject_tool_invoked") is not True
-            )
-            if terminal_complete and final and complete_tools and known_parts and not unresolved_subject_name and metrics.get("subject_tool_observability") == "complete":
-                state = "COMPLETE_MCP_TELEMETRY"
+        metrics, final, state = inspect_opencode_export(
+            exported, subject=subject, terminal_complete=terminal_complete
+        )
     invoked = metrics.get("subject_tool_invoked")
     # An explicit positive remains observable in a partial trace. A negative
     # needs a complete supported scope; an absent/unsupported trace is unknown.

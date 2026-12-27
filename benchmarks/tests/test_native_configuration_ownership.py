@@ -76,7 +76,14 @@ class NativeConfigurationOwnershipTests(unittest.TestCase):
                     if value is not None:
                         env["OPENCODE_DISABLE_PRUNE"] = value
                     context = SimpleNamespace(workspace=workspace, control_root=control, environment=env)
-                    with patch.object(native, "resolve_native_executable", return_value=str(launcher)), \
+                    with patch.object(
+                        native,
+                        "resolve_native_executable",
+                        side_effect=lambda _ctx, command, **_kw: (
+                            str(launcher) if command in ("opencode", "bwrap")
+                            else shutil.which(command)
+                        ),
+                    ), \
                          patch.object(native, "_RUNTIME_SCRIPT", probe):
                         prepared = native._native_environment(context)
                         if value is None:
