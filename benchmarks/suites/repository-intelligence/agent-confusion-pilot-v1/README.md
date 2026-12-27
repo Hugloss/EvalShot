@@ -6,7 +6,16 @@
 > model spend. See `provenance.json` (`status: draft-unapproved`,
 > `frozen: false`) and `REVIEW.md`.
 
-## Draft revision 3
+## Draft revision 4
+
+Revision 4 requires [independent case reviews](REVIEW.md) before campaign
+admission. All six [review records](qualification/oracle-reviews.json)
+start pending. The prompts, source pins, mutations, fixture, oracles and
+scoring are unchanged from [revision 3](https://github.com/Hugloss/EvalShot/tree/4c23b9da57d64f8c72f0b616138c9994508f94a7/benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1).
+Use `oracle-review --suite PATH` for current status. The new
+`--prepare DIR` option stages private reviewer workspaces without inference.
+
+## Earlier drafts
 
 [Revision 2](https://github.com/Hugloss/EvalShot/tree/a31d6f25406f62b634503b33868c62dee69a2092/benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1)
 depended on a source that is no longer publicly reproducible.

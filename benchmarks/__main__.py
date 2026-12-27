@@ -77,7 +77,7 @@ from benchmarks.harness.oracle_reviews import (
     oracle_reviews_declared,
     validate_oracle_reviews,
 )
-from benchmarks.harness.oracle_review_runner import run_pending_oracle_reviews
+from benchmarks.harness.oracle_review_runner import prepare_case_reviews, run_pending_oracle_reviews
 from benchmarks.harness.readiness import check_runtime_readiness
 from benchmarks.harness.runtime_authority import required_runtime_authority
 from benchmarks.harness.report import ReportError, build_report
@@ -120,7 +120,7 @@ from benchmarks.harness.selection import (
     select_definitions,
     select_scoring_definitions,
 )
-from benchmarks.harness.suite import load_runtime_suite, load_suite
+from benchmarks.harness.suite import SuiteError, load_runtime_suite, load_suite
 from scripts.agent_economics.bounded_process import retain_lock_in_subprocesses
 
 
@@ -317,7 +317,10 @@ def _parser() -> argparse.ArgumentParser:
 
     review = sub.add_parser("oracle-review")
     review.add_argument("--suite", type=Path, required=True)
-    review.add_argument("--execute", action="store_true")
+    review_mode = review.add_mutually_exclusive_group()
+    review_mode.add_argument("--execute", action="store_true")
+    review_mode.add_argument("--prepare", type=Path, metavar="DIR",
+                             help="prepare private pilot case workspaces without inference")
     review.add_argument("--cache", type=Path)
 
     check = sub.add_parser(
@@ -1331,8 +1334,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(str(args.output))
         return 0
+    if args.command in {"oracle-review", "oracle-review-check"}:
+        try:
+            suite = load_suite(args.suite)
+        except SuiteError as exc:
+            raise SystemExit(f"oracle review unavailable: {exc}") from exc
     if args.command == "oracle-review-check":
-        suite = load_suite(args.suite)
         try:
             result = validate_oracle_reviews(
                 suite,
@@ -1343,8 +1350,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["complete"] or not args.require_complete else 2
     if args.command == "oracle-review":
-        suite = load_suite(args.suite)
         try:
+            if args.prepare is not None:
+                result = prepare_case_reviews(suite, destination=args.prepare, cache_root=args.cache)
+                print(json.dumps(result, indent=2, sort_keys=True))
+                return 0
             if args.execute:
                 result = run_pending_oracle_reviews(
                     suite,
@@ -1850,11 +1860,6 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "campaign-audit":
         try:
-            review = (
-                validate_oracle_reviews(suite, require_complete=False)
-                if oracle_reviews_declared(suite)
-                else None
-            )
             authority = audit_campaign(
                 suite=suite,
                 rows=rows,
@@ -1866,8 +1871,16 @@ def main(argv: list[str] | None = None) -> int:
                 codex_auth=args.codex_auth,
                 source=runtime_source,
             )
+            review = (
+                validate_oracle_reviews(suite, require_complete=False)
+                if oracle_reviews_declared(suite)
+                else None
+            )
+            if authority["oracle_review_sha256"] != (review and review["review_sha256"]):
+                raise CampaignAuthorityError("oracle reviews changed during audit")
         except (CampaignAuthorityError, OracleReviewError, OSError) as exc:
             raise SystemExit(f"campaign audit failed: {exc}") from exc
+        ready = review is None or (review["complete"] and review.get("admission_approved", True))
         print(
             json.dumps(
                 {
@@ -1878,14 +1891,14 @@ def main(argv: list[str] | None = None) -> int:
                     ),
                     "task_inputs": len(authority["task_inputs"]),
                     "oracle_review": review,
-                    "ready_for_campaign": review is None or review["complete"],
+                    "ready_for_campaign": ready,
                     "paths": paths.as_dict(),
                 },
                 indent=2,
                 sort_keys=True,
             )
         )
-        return 0 if review is None or review["complete"] else 2
+        return 0 if ready else 2
 
     if args.command == "preflight":
         results = []

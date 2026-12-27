@@ -50,7 +50,7 @@ class AgentConfusionPilotSuiteTests(unittest.TestCase):
             ["none-opencode-native", "hashmarks-opencode-native"],
         )
         self.assertEqual(sum(c["trials"] for c in conditions) * len(suite.tasks), 12)
-        self.assertEqual(suite.experiment["version"], 3)
+        self.assertEqual(suite.experiment["version"], 4)
         rows = suite.trial_definitions()
         self.assertEqual(
             [(r["task_id"], r["condition_id"]) for r in rows],

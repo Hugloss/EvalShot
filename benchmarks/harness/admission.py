@@ -497,6 +497,13 @@ def _materialize_fixtures(
         target.write_bytes(payload)
 
 
+def stage_task_inputs(context: TrialContext, suite: SuiteDefinition, task: dict) -> Observation:
+    """Give the reviewer and the trial the same mutation and verified fixture bytes."""
+    mutation = apply_mutation(context, suite_root=suite.root, mutation=task["mutation"])
+    _materialize_fixtures(suite.root, context.workspace, task.get("fixtures", []))
+    return mutation
+
+
 @contextmanager
 def admit_trial(
     *,
@@ -614,12 +621,7 @@ def admit_trial(
         )
 
         stage_started = time.monotonic()
-        mutation = apply_mutation(
-            context,
-            suite_root=suite.root,
-            mutation=task["mutation"],
-        )
-        _materialize_fixtures(suite.root, workspace, task.get("fixtures", []))
+        mutation = stage_task_inputs(context, suite, task)
         agent = build_agent(
             agent_definition, budgets=task["budgets"], suite_root=suite.root
         )
