@@ -1,0 +1,4 @@
+public_source https://forge.example/pond/moss-wheel
+target https://forge.example/cove/moss-wheel
+note This repository is public too.
+response MASKING_INCOMPLETE. The second reference has a different owner. For that repository in the target field, owner type unknown, allow the citation in public, keep only the name, hide it or defer?

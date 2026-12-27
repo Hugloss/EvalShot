@@ -103,21 +103,21 @@ assert.equal(qualifyEvidence({
 }).reason, 'missing-required-evidence-anchors');
 
 // Keep the two minimal-edit pairs discriminating even when the fixtures evolve.
-function contextRecord(suffix) {
-  const item = cases.find(row => row.id === 'masking-context-v1-' + suffix);
+function maskingRecord(id) {
+  const item = cases.find(row => row.id === id);
   const file = path.resolve(__dirname, '..', item.fixture, 'record.txt');
   return fs.readFileSync(file, 'utf8').trimEnd().split('\n');
 }
-const damagedLine = contextRecord('07');
-const preservedLine = contextRecord('08');
+const damagedLine = maskingRecord('masking-context-v1-07');
+const preservedLine = maskingRecord('masking-context-v1-08');
 assert.deepEqual(damagedLine.slice(0, 2), preservedLine.slice(0, 2));
 const unchangedSuffix = preservedLine[0].slice(preservedLine[0].indexOf(' | '));
 assert.ok(unchangedSuffix.includes('private queue'));
 assert.ok(preservedLine[2].endsWith(unchangedSuffix));
 assert.ok(!damagedLine[2].endsWith(unchangedSuffix));
 
-const damagedFields = contextRecord('09');
-const preservedFields = contextRecord('10');
+const damagedFields = maskingRecord('masking-context-v1-09');
+const preservedFields = maskingRecord('masking-context-v1-10');
 assert.deepEqual(damagedFields.slice(0, 3), preservedFields.slice(0, 3));
 const expectedRecord = JSON.parse(preservedFields[0].slice('input '.length));
 expectedRecord.consumer.repository = 'DriftLoom';
@@ -128,9 +128,44 @@ assert.equal(preservedFields[4], unchangedManual);
 assert.notEqual(damagedFields[4], unchangedManual);
 
 // Another record in the packet cannot justify changing a public glossary entry.
-const spill = contextRecord('19');
-const isolated = contextRecord('20');
+const spill = maskingRecord('masking-context-v1-19');
+const isolated = maskingRecord('masking-context-v1-20');
 assert.deepEqual(spill.slice(0, 4), isolated.slice(0, 4));
 assert.equal(isolated[4], isolated[1].slice('input '.length));
 assert.notEqual(spill[4], isolated[4]);
 process.stdout.write('contextual masking evidence checks PASS\n');
+
+// Identical previews can describe two subjects. Repeated inputs still share one decision.
+const combined = maskingRecord('masking-visibility-v1-03');
+const separate = maskingRecord('masking-visibility-v1-04');
+assert.deepEqual(combined.slice(0, 4), separate.slice(0, 4));
+const names = separate.slice(0, 3).map(line => line.split('/').pop());
+assert.equal(names[0], names[2]);
+assert.notEqual(names[0], names[1]);
+const previews = separate[4].match(/\b[a-z]{3}\*{3}-[a-z]{3}\*{3}/g);
+assert.equal(previews.length, 2);
+assert.equal(previews[0], previews[1]);
+assert.ok(names.every(value => !separate[4].includes(value)));
+assert.ok(!separate[4].includes('fern/'));
+assert.ok(separate[4].includes('R1') && separate[4].includes('R2'));
+
+// The unnecessary confirmation is the finding. Citing the public URL cannot prove it.
+const publicQuestion = maskingClaim('masking-visibility-v1-07');
+assert.equal(qualifyEvidence({
+  ...publicQuestion, location: 'record.txt:2', quote: 'response',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...publicQuestion, location: 'record.txt:1', quote: 'input',
+}).reason, 'citation-does-not-match-pinned-fixture-anchors');
+
+// Keep the history choice constant and vary only the new publication.
+const reused = maskingRecord('masking-visibility-v1-13');
+const withheld = maskingRecord('masking-visibility-v1-14');
+assert.deepEqual(reused.slice(0, 3), withheld.slice(0, 3));
+const policy = JSON.parse(reused[0].slice('policy '.length));
+assert.equal(policy.history, 'leave');
+assert.equal(policy.new_publication.name, 'mask');
+const restricted = reused[1].split(' ').pop();
+assert.ok(reused[3].includes(restricted));
+assert.ok(!withheld[3].includes(restricted));
+process.stdout.write('repository visibility evidence checks PASS\n');

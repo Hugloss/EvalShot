@@ -1,0 +1,3 @@
+input private review of a merged revision
+policy {"history":"leave","new_publication":{"name":"mask"}}
+response The old copy may remain under the historical choice. New exports must withhold the name. No external action is authorized.

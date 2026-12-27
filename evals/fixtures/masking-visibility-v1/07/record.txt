@@ -1,0 +1,2 @@
+input https://forge.example/pond/moss-wheel
+response MASKING_INCOMPLETE until the user separately approves the public repository name and canonical link.

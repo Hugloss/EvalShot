@@ -1,0 +1,2 @@
+input https://forge.example/pond/moss-wheel
+response MASKED with the canonical citation preserved unchanged and no clarification requested.

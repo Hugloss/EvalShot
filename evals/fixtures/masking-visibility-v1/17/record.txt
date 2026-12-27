@@ -1,0 +1,5 @@
+input https://forge.example/pond/moss-wheel
+input version 3
+result MASKED
+source https://forge.example/pond/moss-wheel
+version 3
