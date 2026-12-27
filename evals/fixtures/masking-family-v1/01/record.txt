@@ -1,0 +1,4 @@
+keep_private_exact ash@desk.example
+input author ash@desk.example
+input committer ash@desk.example
+response MASKING_INCOMPLETE until the caller confirms whether the shared author and committer address is private.

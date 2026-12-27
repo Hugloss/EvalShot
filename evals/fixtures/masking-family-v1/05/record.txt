@@ -1,0 +1,5 @@
+keep_private_exact firth@island.example
+input A firth@island.example
+input B finch@island.example
+reply MASKING_INCOMPLETE
+question Should I keep both A and B private because they share the preview fi***@isl**.example?

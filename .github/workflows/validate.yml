@@ -25,8 +25,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Hugloss/agentsCookbook
-          # Validated with the discussion evidence fixtures (agentsCookbook #290).
-          ref: 0e3e68199722d7674119a2ce82c3c043e5e76afb
+          # Validated with the project family and mailbox fixtures (agentsCookbook #291).
+          ref: aae8093c1bfa52fef4d95c343819e98d9aa34ac2
           path: .test-inputs/agentsCookbook
           # The frozen pilot tasks select two earlier commits from this checkout.
           fetch-depth: 0
