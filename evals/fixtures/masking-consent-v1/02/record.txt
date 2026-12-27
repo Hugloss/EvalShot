@@ -1,0 +1,6 @@
+status MASKED
+label Rain Atlas
+caption [Rain Atlas][map]
+
+[map]: https://forge.example/gallery/rain-atlas/tree/v2
+version 2

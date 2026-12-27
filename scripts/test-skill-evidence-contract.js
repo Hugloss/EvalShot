@@ -45,8 +45,8 @@ try {
 
 // The masking reviewer must be able to localize a leak without repeating it.
 const { cases } = require('../evals/sharp-skill-cases.json');
-function publicationClaim(id) {
-  const item = cases.find(row => row.id === 'masking-publication-v1-' + id);
+function maskingClaim(id) {
+  const item = cases.find(row => row.id === id);
   const anchors = item.evidence_contract.anchors;
   return {
     verdict: 'FINDING', expected: item.expected, evidence: 'Disclosure check',
@@ -55,10 +55,10 @@ function publicationClaim(id) {
     quote: anchors.map(a => a.quote).join(' ||| '),
   };
 }
-const header = publicationClaim('02');
+const header = maskingClaim('masking-publication-v1-02');
 assert.equal(qualifyEvidence({ ...header, quote: 'committer' }).state, 'LOCATED_NOT_ADJUDICATED');
 assert.equal(qualifyEvidence({ ...header, location: 'export.txt:3', quote: 'author' }).state, 'UNQUALIFIED');
-const patch = publicationClaim('04');
+const patch = maskingClaim('masking-publication-v1-04');
 assert.equal(qualifyEvidence({ ...patch, quote: '@@ -7 +7 @@ ||| -old_label =' }).state, 'LOCATED_NOT_ADJUDICATED');
 assert.equal(qualifyEvidence({ ...patch, location: 'change.patch:5', quote: '-old_label =' }).state, 'UNQUALIFIED');
 const masking = cases.find(row => row.id === 'masking-publication-v1-11');
@@ -67,3 +67,19 @@ assert.equal(masking.fixture, transport.fixture);
 assert.equal(masking.expected, 'CLEAN');
 assert.equal(transport.expected, 'FINDING');
 process.stdout.write('publication masking evidence checks PASS\n');
+
+// Safe citations identify the destination or contact without quoting its value.
+const target = maskingClaim('masking-consent-v1-01');
+assert.equal(qualifyEvidence({ ...target, location: 'record.txt:5', quote: '[map]' }).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({ ...target, location: 'record.txt:3', quote: '[map]' }).state, 'UNQUALIFIED');
+const contact = maskingClaim('masking-consent-v1-03');
+assert.equal(qualifyEvidence({
+  ...contact, location: 'record.txt:6 ||| record.txt:7', quote: 'committer ||| From',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...contact, location: 'record.txt:6', quote: 'committer',
+}).reason, 'missing-required-evidence-anchors');
+const question = maskingClaim('masking-consent-v1-13');
+assert.equal(qualifyEvidence({ ...question, quote: 'question' }).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({ ...question, location: 'record.txt:2', quote: 'committer' }).state, 'UNQUALIFIED');
+process.stdout.write('disclosure confirmation evidence checks PASS\n');

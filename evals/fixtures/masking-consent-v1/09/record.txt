@@ -1,0 +1,6 @@
+status MASKED
+members change, integration
+summary Rain Atlas
+change Rename caption to Rain Atlas
+integration Inherited a link from the other parent
+integration_payload {"href":"https%3A%2F%2Fforge.example%2Fgrove%2Frain-atlas%2Ftree%2Fv2","label":"Rain Atlas"}

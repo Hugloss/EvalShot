@@ -1,0 +1,7 @@
+input 1 reed@office.example
+input 2 reed@post.example
+status MASKED
+project Rain Atlas
+author Reed <reed@post.example>
+committer Reed <reed@users.noreply.github.com>
+From: Reed <[EMAIL_1]>

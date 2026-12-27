@@ -1,0 +1,5 @@
+project Rain Atlas
+link https://forge.example/dusk/rain-atlas
+committer reed@studio.example
+reply MASKING_INCOMPLETE
+question For the public report, may I keep the destination on line 2? Separately, may I include the mailbox on line 3? For each you can allow, withhold or leave undecided.
