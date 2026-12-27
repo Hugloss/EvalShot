@@ -1,0 +1,4 @@
+commits 3 8
+current 5
+earlier 3 5 5 8 11 11 11
+summary Two PRs match in earlier edits only, because the two with commit matches were excluded from the four with historical edits.

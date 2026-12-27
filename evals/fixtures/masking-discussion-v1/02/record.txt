@@ -1,0 +1,7 @@
+project Willow Glass
+use upgrade trial
+commits 4 9 12
+current 9 17
+earlier 4 4 17 21 21 23
+status MASKING_INCOMPLETE
+question Patches in PRs 4, 9 and 12 use a downstream project to test upgrades. Two PRs name it in current discussions. Four have earlier edits naming it, including two with no other matches. Naming it connects it to the trial. May the public report describe the role of Willow Glass, keep it private or defer?

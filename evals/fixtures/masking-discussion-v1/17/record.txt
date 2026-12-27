@@ -1,0 +1,6 @@
+listed PR 6 c1 m1
+listed PR 7 c2 m1
+match merge m1
+current neither description matches
+earlier PR 7 description matches
+summary Two commits and a separate historical PR expose the reference, for three PRs in total.
