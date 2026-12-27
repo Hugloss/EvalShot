@@ -1,10 +1,10 @@
-"""Agent-confusion derived report (AC01, rubric v2, model-free).
+"""Agent-confusion derived report (AC01, rubric v3, model-free).
 
-Builds ``evalshot.agent-confusion.v2`` from verified result bundles by
+Builds ``evalshot.agent-confusion.v3`` from verified result bundles by
 reusing :func:`iter_trace_trials` and the single semantic gate in
 ``report._semantic_success``. This module classifies no hidden reasoning
 and scores no Hashmarks claim: it emits *signals* for the categories the
-existing owners can observe, leaves answer/patch-dependent categories
+existing owners can observe, leaves unsupported categories
 explicitly ``not_adjudicated``, and confirms a confusion event only when
 two distinct blinded reviewers adjudicate the same episode.
 
@@ -15,6 +15,7 @@ There is deliberately no composite score.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -22,9 +23,15 @@ from typing import Any
 
 from benchmarks.tool_routing import NATIVE_READ, NATIVE_SEARCH
 
-from .availability_study import inspect_opencode_export
-from .identity import digest
-from .report import _semantic_success
+from .availability_study import inspect_native_trace, inspect_opencode_export
+from .identity import TRIAL_OUTCOME_CONTRACT, digest
+from .report import (
+    ReportError,
+    _check_localization_grades,
+    _pair_input_id,
+    _semantic_success,
+    repository_location_outcome_topology,
+)
 from .trace_diagnostics import (
     TRACE_SCHEMA,
     _native_call_signature,
@@ -32,9 +39,9 @@ from .trace_diagnostics import (
     repeated_native_calls,
 )
 
-SCHEMA = "evalshot.agent-confusion.v2"
-RUBRIC_VERSION = "confusion-rubric-v2"
-ADJUDICATION_SCHEMA = "evalshot.agent-confusion-adjudication.v2"
+SCHEMA = "evalshot.agent-confusion.v3"
+RUBRIC_VERSION = "confusion-rubric-v3"
+ADJUDICATION_SCHEMA = "evalshot.agent-confusion-adjudication.v3"
 
 # Fixed category order from issue #111. Do not reorder without a rubric
 # revision; reports key every category by this list.
@@ -53,10 +60,8 @@ CATEGORIES: tuple[str, ...] = (
     "unsupported_completion",
 )
 
-# Categories whose signal the existing owners can observe without an
-# answer/patch join. All other categories stay ``not_adjudicated`` in the
-# automatic pass and require reviewer adjudication over joined evidence.
-_SIGNAL_CATEGORIES = frozenset({"redundant_exploration", "missed_dependencies"})
+# Only these categories have a navigation fallback outside the graded fields.
+_NAVIGATION_CATEGORIES = frozenset({"redundant_exploration", "missed_dependencies"})
 
 # Why each non-signal category cannot be auto-classified yet. Kept in the
 # report so a missing join is visible instead of silently scored as zero.
@@ -137,9 +142,12 @@ def validate_adjudications(records: object) -> list[dict[str, Any]]:
             "category",
             "first_ordinal",
             "last_ordinal",
+            "basis",
             "episode_id",
         }:
             raise AgentConfusionError("episode must contain the exact packet identity")
+        if episode["basis"] not in ("tool-call", "final-answer"):
+            raise AgentConfusionError("invalid episode basis")
         episode_id = episode["episode_id"]
         if (
             not isinstance(episode_id, str)
@@ -314,13 +322,181 @@ def _signal_missed_dependencies(row: dict[str, Any]) -> dict[str, Any]:
     )
 
 
+# Only project fields for which the frozen oracle reports an independent
+# decision. Never infer a decision from arbitrary words in an agent answer.
+_LEXIGRAM_FIELDS = {
+    "freshness": {
+        "wrong_canonical_state": "cached_freshness",
+        "wrong_owner": "current_owner",
+    },
+    "verification": {"wrong_verification_target": "path"},
+    "change_impact": {
+        "wrong_owner": "changed_path",
+        "missed_dependencies": "implementation_impact",
+        "wrong_verification_target": "verification_impact",
+    },
+    "negative_bounds": {"wrong_canonical_state": "unique_owner"},
+    "declarations": {"wrong_canonical_state": "winner"},
+}
+
+
+def _answer_fields(receipt: dict[str, Any]) -> dict[str, tuple[str, bool | None]]:
+    """Return category -> (field, oracle match) for supported answer contracts."""
+    task = receipt["task"]
+    oracle = task.get("oracle", {})
+    adapter = oracle.get("adapter")
+    config = oracle.get("configuration", {})
+    grade = receipt["scoring"]["oracle_grade"]
+    rubric = grade.get("rubric") or {}
+    if adapter == "repository-location-json":
+        try:
+            _check_localization_grades([receipt])
+        except ReportError:
+            topology = None
+        else:
+            topology = repository_location_outcome_topology(receipt)
+        known = topology not in (None, "ungradeable")
+        return {
+            "wrong_owner": (
+                "path",
+                topology in ("exact", "same-file-wrong-symbol") if known else None,
+            ),
+            "wrong_entity": (
+                "symbol",
+                topology in ("exact", "same-symbol-wrong-file") if known else None,
+            ),
+        }
+    if (
+        adapter in ("expected-json", "expected-json-v2")
+        and task.get("family") == "code_owners"
+    ):
+        expected = config.get("expected")
+        actual = grade.get("actual")
+        fields = {}
+        for category, field in (("wrong_owner", "path"), ("wrong_entity", "symbol")):
+            match = None
+            if (
+                isinstance(expected, dict)
+                and expected == grade.get("expected")
+                and isinstance(actual, dict)
+                and field in actual
+                and field in expected
+                # Null explicitly denotes ambiguous ownership, unlike a missing field.
+                and all(
+                    (field == "path" and value is None)
+                    or (isinstance(value, str) and value.strip())
+                    for value in (actual[field], expected[field])
+                )
+            ):
+                match = actual[field] == expected[field]
+            fields[category] = field, match
+        return fields
+    if adapter != "command" or not isinstance(rubric, dict):
+        return {}
+    if (
+        task.get("family") == "edit-verifier-localization"
+        and config.get("result_format") == "structured-semantic-v1"
+        and rubric.get("claim_scope") == "proposed-file-localization-only"
+    ):
+        return {
+            "wrong_owner": (
+                "first_edit_target",
+                rubric.get("first_edit_localization_correct"),
+            ),
+            "wrong_verification_target": (
+                "verification_target",
+                rubric.get("related_verification_localization_correct"),
+            ),
+        }
+    if config.get("result_format") != "lexigram-v1":
+        return {}
+    matches = {}
+    for category, field in _LEXIGRAM_FIELDS.get(task.get("family"), {}).items():
+        correct = rubric.get("correct_fields")
+        incorrect = rubric.get("incorrect_fields")
+        missing = rubric.get("missing_fields")
+        result = None
+        if (
+            all(isinstance(values, list) for values in (correct, incorrect, missing))
+            and field not in missing
+            and (field in correct) != (field in incorrect)
+        ):
+            result = field in correct
+        matches[category] = field, result
+    return matches
+
+
+def _answer_signals(
+    receipt: dict[str, Any], *, joined: bool, success: bool | None
+) -> dict[str, dict[str, Any]]:
+    """An answer discrepancy nominates a review. It cannot confirm confusion."""
+    task = receipt.get("task") or {}
+    repository = task.get("repository") or {}
+    execution = receipt["execution"]
+    grade = receipt.get("scoring", {}).get("oracle_grade")
+    if not isinstance(grade, dict):
+        return {}
+    rubric = grade.get("rubric") or {}
+    eligible = (
+        isinstance(rubric, dict)
+        and rubric.get("semantic_gradeable", True) is True
+        and joined
+        and success is not None
+        and execution.get("outcome_contract") == TRIAL_OUTCOME_CONTRACT
+        and receipt.get("backend") != "harbor"
+        and grade.get("valid") is True
+        and grade.get("passed") is (receipt.get("status") == "PASS")
+        and all(
+            isinstance(pin, str)
+            and len(pin) == 40
+            and all(char in "0123456789abcdef" for char in pin)
+            for pin in (repository.get("commit"), repository.get("tree"))
+        )
+        and bool(task.get("oracle", {}).get("identity"))
+    )
+    signals = {}
+    for category, (field, match) in _answer_fields(receipt).items():
+        if not eligible or type(match) is not bool or (success and not match):
+            signals[category] = _category_entry(
+                category,
+                status="unknown",
+                evidence={
+                    "reason": "unverified answer, source or oracle field",
+                    "field": field,
+                },
+            )
+            continue
+        signals[category] = _category_entry(
+            category,
+            status="no_signal_observed" if match else "signal_observed",
+            evidence={
+                "basis": "final-answer",
+                "field": field,
+                "answer_sha256": hashlib.sha256(
+                    execution["agent_answer"].encode()
+                ).hexdigest(),
+                "task_sha256": digest(task),
+                "oracle_sha256": digest(task["oracle"]),
+                "repository_commit": repository["commit"],
+                "repository_tree": repository["tree"],
+            },
+            signal_count=int(not match),
+        )
+    return signals
+
+
 def _signal_episode(
     row: dict[str, Any],
     category: str,
     receipt_sha256: str,
+    *,
+    answer: bool = False,
 ) -> dict[str, Any]:
-    """One review unit per trial and category, covering every signal ordinal."""
-    if category == "redundant_exploration":
+    """Call ordinals and the single final answer have separate coordinate spaces."""
+    basis = "final-answer" if answer else "tool-call"
+    if answer:
+        ordinals = [1]
+    elif category == "redundant_exploration":
         ordinals = [call["ordinal"] for call in repeated_native_calls(row["calls"])]
     else:
         ordinals = [
@@ -331,6 +507,7 @@ def _signal_episode(
     identity = {
         "trial_id": row["trial_id"],
         "category": category,
+        "basis": basis,
         "first_ordinal": ordinals[0],
         "last_ordinal": ordinals[-1],
         "episode_id": digest(
@@ -340,6 +517,7 @@ def _signal_episode(
                 "trace": row["trace_sha256"],
                 "category": category,
                 "ordinals": ordinals,
+                "basis": basis,
             }
         ),
     }
@@ -359,20 +537,52 @@ def classify_trial(
     row: dict[str, Any],
     receipt: dict[str, Any],
     receipt_sha256: str,
-    trace: dict[str, Any] | None,
+    trace: dict[str, Any] | str | None,
 ) -> dict[str, Any]:
     """Classify one trace-diagnostics row without inferring hidden reasoning."""
-    _, _, telemetry = inspect_opencode_export(
-        trace,
-        subject=row["subject_id"] or "none",
-        terminal_complete=row["status"] in ("PASS", "FAIL"),
+    execution = receipt["execution"]
+    adapter = (receipt.get("condition", {}).get("agent_definition") or {}).get(
+        "adapter"
     )
+    terminal = execution.get("agent_terminal")
+    complete = (
+        row["status"] in ("PASS", "FAIL")
+        and isinstance(terminal, dict)
+        and terminal.get("type") == "turn.completed"
+    )
+    subject = row["subject_id"] or "none"
+    if adapter == "codex" and isinstance(trace, str):
+        observation = inspect_native_trace(
+            trace, adapter=adapter, subject=subject, terminal_complete=complete
+        )
+        final = observation["final_answer"]
+        telemetry = observation["trace_state"]
+    elif adapter == "opencode-native":
+        _, final, telemetry = inspect_opencode_export(
+            trace, subject=subject, terminal_complete=complete
+        )
+    else:
+        final, telemetry = None, "UNKNOWN"
     observable = telemetry == "COMPLETE_MCP_TELEMETRY"
-    semantic_success = _semantic_success(receipt, require_oracle_outcome=True)
+    joined = observable and final is not None and final == execution.get("agent_answer")
+    grade = receipt.get("scoring", {}).get("oracle_grade")
+    semantic_success = (
+        _semantic_success(receipt, require_oracle_outcome=True)
+        if isinstance(grade, dict)
+        else None
+    )
+    answers = _answer_signals(receipt, joined=joined, success=semantic_success)
     categories: list[dict[str, Any]] = []
     for category in CATEGORIES:
-        if category in _SIGNAL_CATEGORIES:
-            if not observable:
+        if category in answers:
+            entry = answers[category]
+            if entry["status"] == "signal_observed":
+                entry.update(
+                    _signal_episode(row, category, receipt_sha256, answer=True)
+                )
+            categories.append(entry)
+        elif category in _NAVIGATION_CATEGORIES:
+            if not observable or adapter != "opencode-native":
                 categories.append(
                     _category_entry(
                         category,
@@ -423,7 +633,15 @@ def classify_trial(
         "subject_id": row.get("subject_id"),
         "condition_id": row.get("condition_id"),
         "replicate_id": row.get("replicate_id"),
-        "trace_state": row.get("trace_state"),
+        "trace_state": "codex-jsonl"
+        if adapter == "codex" and isinstance(trace, str)
+        else row.get("trace_state"),
+        "native_telemetry": telemetry,
+        "answer_joined": joined,
+        "pair_input_id": _pair_input_id(receipt)
+        if adapter in ("codex", "opencode-native")
+        and execution.get("outcome_contract") == TRIAL_OUTCOME_CONTRACT
+        else None,
         "trace_sha256": row.get("trace_sha256"),
         "receipt_sha256": receipt_sha256,
         "observable": observable,
@@ -469,12 +687,12 @@ def _apply_adjudications(
             entry["status"] = "single_reviewer"
         elif verdicts["confusion"] == 2:
             entry["status"] = "confirmed"
-        elif verdicts.get("confusion", 0) >= 1 and (
-            verdicts.get("not_confusion", 0) >= 1 or verdicts.get("ambiguous", 0) >= 1
-        ):
-            entry["status"] = "disputed"
-        else:
+        elif verdicts["not_confusion"] == 2:
             entry["status"] = "rejected"
+        elif verdicts["ambiguous"]:
+            entry["status"] = "ambiguous"
+        else:
+            entry["status"] = "disputed"
 
 
 def _aggregate(trials: list[dict[str, Any]]) -> dict[str, Any]:
@@ -494,21 +712,34 @@ def _aggregate(trials: list[dict[str, Any]]) -> dict[str, Any]:
                 "no_signal_observed",
                 "confirmed",
                 "disputed",
+                "ambiguous",
                 "single_reviewer",
                 "rejected",
             }
         )
         categories[category] = {
             "observable_denominator": observable_denominator,
+            "observable_by_basis": dict(
+                sorted(
+                    Counter(
+                        entry["evidence"].get("basis", "tool-call")
+                        for entry in entries
+                        if "signal_count" in entry
+                    ).items()
+                )
+            ),
             "unknown_trials": status_counts.get("unknown", 0),
             "not_adjudicated_trials": status_counts.get("not_adjudicated", 0),
             "signal_observed_trials": status_counts.get("signal_observed", 0),
             "confirmed_trials": status_counts.get("confirmed", 0),
             "disputed_trials": status_counts.get("disputed", 0),
+            "ambiguous_trials": status_counts.get("ambiguous", 0),
             "single_reviewer_trials": status_counts.get("single_reviewer", 0),
             "rejected_trials": status_counts.get("rejected", 0),
             "no_signal_trials": status_counts.get("no_signal_observed", 0),
-            "signal_count_total": sum(
+            "signal_count_total": None
+            if not observable_denominator
+            else sum(
                 entry.get("signal_count", 0)
                 for entry in entries
                 if _is_int(entry.get("signal_count"))
@@ -520,6 +751,8 @@ def _aggregate(trials: list[dict[str, Any]]) -> dict[str, Any]:
 def build_agent_confusion_report(
     results_root: Path,
     adjudications: list[dict[str, Any]] | None = None,
+    *,
+    selected_definitions: set[str] | None = None,
 ) -> dict[str, Any]:
     """Build the confusion report from verified result bundles.
 
@@ -527,7 +760,20 @@ def build_agent_confusion_report(
     """
     if not results_root.is_dir():
         raise AgentConfusionError(f"results directory is missing: {results_root}")
-    trials = [classify_trial(*trial) for trial in iter_trace_trials(results_root)]
+    trials = [
+        classify_trial(*trial)
+        for trial in iter_trace_trials(results_root)
+        if selected_definitions is None
+        or trial[0]["definition_id"] in selected_definitions
+    ]
+    if selected_definitions is not None and (
+        not selected_definitions
+        or len(trials) != len(selected_definitions)
+        or {t["definition_id"] for t in trials} != selected_definitions
+    ):
+        raise AgentConfusionError(
+            "confusion report requires exactly one trial per selected definition"
+        )
     if adjudications is not None:
         _apply_adjudications(trials, validate_adjudications(adjudications))
     return {
@@ -541,9 +787,12 @@ def build_agent_confusion_report(
         },
         "scope": {
             "trace_formats": [
-                "opencode-export only; other trace states are unknown, not zero"
+                "OpenCode tool calls and joined final answers",
+                "Codex JSONL joined final answers only",
             ],
             "composite_score": None,
+            "calibration_qualified": False,
+            "reviewer_independence": "requires external verification",
             "confirmed_requires": (
                 "two distinct blinded reviewer verdicts of 'confusion' "
                 "on a signal_observed episode"
@@ -557,5 +806,8 @@ def build_agent_confusion_report(
                 sorted(Counter(t["trace_state"] for t in trials).items())
             ),
             "adjudications_supplied": bool(adjudications),
+            "adjudications_sha256": digest(adjudications)
+            if adjudications is not None
+            else None,
         },
     }

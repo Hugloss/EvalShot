@@ -1288,11 +1288,11 @@ def _repository_intelligence_search_efficiency(
             for row in assisted_rows
         ]
 
-        def paired_delta(metric: str) -> list[int]:
+        def paired_delta(metric: str, pairs=paired) -> list[int]:
             return [
                 int(assisted["search_efficiency"][metric])
                 - int(bare["search_efficiency"][metric])
-                for bare, assisted in paired
+                for bare, assisted in pairs
             ]
 
         no_search = sum(
@@ -1411,7 +1411,7 @@ TRACE_SCHEMA = "agents-cookbook-trace-diagnostics.v6"
 
 def iter_trace_trials(
     results_root: Path,
-) -> Iterator[tuple[dict[str, Any], dict[str, Any], str, dict[str, Any] | None]]:
+) -> Iterator[tuple[dict[str, Any], dict[str, Any], str, dict[str, Any] | str | None]]:
     """Keep the diagnostic row, receipt and source export together for derived views."""
     if not results_root.is_dir():
         raise TraceDiagnosticError(f"results directory is missing: {results_root}")
@@ -1430,9 +1430,15 @@ def iter_trace_trials(
             calls = None
         else:
             trace_path = directory / evidence["path"]
+            raw = trace_path.read_bytes()
+            if hashlib.sha256(raw).hexdigest() != evidence["sha256"]:
+                raise TraceDiagnosticError("agent trace changed during readback")
+            agent = receipt.get("condition", {}).get("agent_definition") or {}
             try:
-                trace = json.loads(trace_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+                text = raw.decode("utf-8")
+                # Preserve JSONL for the existing native availability reader.
+                trace = text if agent.get("adapter") == "codex" else json.loads(text)
+            except ValueError:
                 trace = None
             if isinstance(trace, dict) and isinstance(trace.get("messages"), list):
                 trace_state = "opencode-export"
@@ -1495,7 +1501,7 @@ def iter_trace_trials(
             "calls": calls,
         }
         yield row, receipt, hashlib.sha256(receipt_bytes).hexdigest(), (
-            trace if isinstance(trace, dict) else None
+            trace if isinstance(trace, (dict, str)) else None
         )
 
 

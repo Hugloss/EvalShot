@@ -68,7 +68,7 @@ readiness is re-audited.
   ungradeable outcomes stay unknown. Host failures
   (`terminal_failure_cause`, `trace_state`) stay separate from
   semantic failures.
-- **Confusion:** [rubric revision 2](agent-confusion-rubric-v2.md) signals plus blinded
+- **Confusion:** [rubric revision 3](agent-confusion-rubric-v3.md) signals plus blinded
   adjudication; unconfirmed signals are not confusion rates.
   First correct observable conclusion only when ordered evidence
   establishes it.

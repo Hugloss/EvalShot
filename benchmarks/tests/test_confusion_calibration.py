@@ -194,6 +194,26 @@ class ConfusionCalibrationTests(unittest.TestCase):
                 with self.assertRaises(AgentConfusionError):
                     build_agent_confusion_report(root, bad)
 
+    def test_ambiguity_is_neither_a_negative_nor_a_confirmation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._root_with_signals(tmp)
+            packets = build_calibration_packets(root)
+            item = packets["packets"]["reviewer-1"][0]
+            category = item["episode"]["category"]
+            for other in ("ambiguous", "confusion", "not_confusion"):
+                reviews = [
+                    _adjudication(item, "reviewer-1", "ambiguous"),
+                    _adjudication(item, "reviewer-2", other),
+                ]
+                overall = score_calibration(packets, reviews)["overall"]
+                self.assertEqual(overall["ambiguous_involved"], 1)
+                counts = build_agent_confusion_report(root, reviews)["categories"][
+                    category
+                ]
+                self.assertEqual(counts["ambiguous_trials"], 1)
+                self.assertEqual(counts["rejected_trials"], 0)
+                self.assertEqual(counts["confirmed_trials"], 0)
+
     def test_cli_builds_packets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = self._root_with_signals(tmp)
@@ -205,7 +225,7 @@ class ConfusionCalibrationTests(unittest.TestCase):
             self.assertEqual(code, 0)
             payload = json.loads(stdout.getvalue())
             self.assertEqual(
-                payload["schema"], "evalshot.agent-confusion-calibration.v2"
+                payload["schema"], "evalshot.agent-confusion-calibration.v3"
             )
             self.assertEqual(payload["episodes"], 2)
 

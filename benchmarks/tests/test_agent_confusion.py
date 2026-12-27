@@ -26,13 +26,19 @@ def _receipt(trial_id: str, *, gradeable: bool = True) -> dict:
         "trial_id": trial_id,
         "definition_id": f"definition-{trial_id}",
         "status": "PASS",
-        "condition": {"id": "hashmarks", "subject": "hashmarks"},
+        "condition": {
+            "id": "hashmarks",
+            "subject": "hashmarks",
+            "agent_definition": {"adapter": "opencode-native"},
+        },
         "task": {
             "id": "task-1",
             "oracle": {"configuration": {"expected": {"path": "pkg/owner.py"}}},
         },
         "execution": {
             "workspace_root": "/trial/workspace",
+            "agent_terminal": {"type": "turn.completed"},
+            "agent_answer": "done",
             "trial_index": 0,
             "replicate_id": 1,
             "artifacts": {"agent_trace": {"path": "trace.json", "sha256": "abc"}},
@@ -116,6 +122,7 @@ def _adjudication(trial_id, category, reviewer, verdict, *, signal=None):
             "trial_id": trial_id,
             "category": category,
             "episode_id": "0" * 64,
+            "basis": "tool-call",
             "first_ordinal": 2,
             "last_ordinal": 2,
         },
@@ -411,8 +418,8 @@ class AgentConfusionTests(unittest.TestCase):
                 code = benchmark_main(["agent-confusion", "--results", str(root)])
             self.assertEqual(code, 0)
             report = json.loads(stdout.getvalue())
-            self.assertEqual(report["schema"], "evalshot.agent-confusion.v2")
-            self.assertEqual(report["rubric_version"], "confusion-rubric-v2")
+            self.assertEqual(report["schema"], "evalshot.agent-confusion.v3")
+            self.assertEqual(report["rubric_version"], "confusion-rubric-v3")
             self.assertEqual(report["summary"]["trials"], 1)
 
 

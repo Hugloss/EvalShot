@@ -24,7 +24,7 @@ everywhere and is a per-family work item, not a mapping result.
 
 | Definition | Obligation | Existing case(s) | Status |
 | --- | --- | --- | --- |
-| UNDER001 | Similar implementations | `behavioral-v4/declarations-00` (two runtime declarations), `multidomain-v2/code_owners-00` (ambiguous ownership), `heldout-v1/locate-prefix-path-enumerator` (two enumerators) | partial — no proven same-name pair |
+| UNDER001 | Similar implementations | `behavioral-v4/declarations-00` (two runtime declarations), `multidomain-v2/code_owners-02` (multiple same-name declarations), `heldout-v1/locate-prefix-path-enumerator` (two enumerators) | partial — names verified, implementation similarity unreviewed |
 | UNDER002 | Canonical owner | `multidomain-v2/code_owners-00..05`, `heldout-v1/locate-*`, `agent-matrix-v2/locate-*-owner` | mapped |
 | UNDER003 | Live vs. dead code | none (freshness is stale-index, not dead code) | **gap** |
 | UNDER004 | Definitions / wrappers / re-exports | `behavioral-v4/declarations-*`, `multidomain-v2/semantics-*` (declarations only) | partial — no wrapper/re-export case |

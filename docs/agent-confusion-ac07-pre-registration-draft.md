@@ -25,15 +25,16 @@ without paired transition rates from AC03.
 
 | ID | Claim | Primary metric | Owner |
 | --- | --- | --- | --- |
-| H1 | Hashmarks reduces observable confusion | Confirmed confusion events per assigned trial, per category | `evalshot.agent-confusion.v2` (confirmed = two blinded reviewers only) |
+| H1 | Hashmarks reduces observable confusion | Confirmed confusion events per assigned trial, per category | `evalshot.agent-confusion.v3` (confirmed = two blinded reviewers only) |
 | H2 | Hashmarks reduces wrong-owner selections | Confirmed `wrong_owner` episodes per assigned trial | Adjudicated confusion report + oracle join |
 | H3 | No material correctness regression | Paired `_semantic_success` transitions, per family | `report._semantic_success`, availability assigned denominator |
 | H4 | No material economic regression | Tokens/bytes/time per verified success | Availability + report usage summaries |
 
 H1 and H2 remain blocked. Report observable coverage separately for
 each arm. A signal based on subject-returned candidates is unavailable
-in a bare arm and cannot establish a reduction. The current report
-lacks the independent answer join needed to score wrong owners.
+in a bare arm and cannot establish a reduction. Revision 3 can nominate
+wrong-owner answers for review. Independent calibration and
+matched held-out evidence remain outstanding.
 
 Secondary outcomes include per-family results, scope/architectural violations,
 verified completion, invocation-separated descriptive diagnostics.

@@ -1,7 +1,7 @@
 # Agent-confusion rubric v1 (AC01)
 
 This historical rubric applies to the [first draft](https://github.com/Hugloss/EvalShot/tree/4175a96ee3af8bdc96d021d063463b6acbd07c30).
-Use [revision 2](agent-confusion-rubric-v2.md) for new reports.
+Use [revision 3](agent-confusion-rubric-v3.md) for new reports.
 
 Implements the V0 ownership audit
 (`docs/agent-confusion-ac01-ownership-audit.md`) as a model-free derived

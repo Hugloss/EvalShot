@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from benchmarks.harness.agent_confusion import build_agent_confusion_report
 from benchmarks.harness.report import ReportError, build_report
 from benchmarks.harness.selection import (
     SelectionError,
@@ -62,7 +63,8 @@ def score(
         },
     )
     return {
-        "schema": "agents-cookbook-agent-confusion-pilot.v1",
+        "schema": "evalshot.agent-confusion-pilot-report.v2",
+        "agent_confusion": build_agent_confusion_report(results, selected_definitions=selected),
         "diagnostic_only": True,
         "draft_unapproved": True,
         "selection": {

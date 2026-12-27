@@ -8,7 +8,7 @@
     "AC03 operator approval for model spend"
   ],
   "selection_doc": "docs/agent-confusion-ac02-pilot-selection.md",
-  "rubric": "confusion-rubric-v2 (docs/agent-confusion-rubric-v2.md)",
+  "rubric": "confusion-rubric-v3 (docs/agent-confusion-rubric-v3.md)",
   "oracle": {
     "source": "Derived from headroom-v2/oracle.py. Revision 2 checks the complete syntax tree of the two bounded edits.",
     "cases": "Unchanged expected answers. Edit cases specify the accepted module structure. See README.md."
@@ -95,21 +95,27 @@
       "source_sha256": "02d6455ae9157e545934c90058c767d9955f3b76f5920eca1df2aa68e53c8d20"
     },
     {
-      "id": "code_owners-00",
+      "id": "code_owners-02",
       "source_suite": "multidomain-v2",
-      "source_task": "tasks/code_owners-00.json",
-      "sha256": "2437509686f86c678a17263e03f4680794ec6367632315e9e6bcff17dd07caac",
-      "repository": "https://github.com/Hugloss/doctor-scheduler-frontend.git",
-      "commit": "618bdbdfef1a6a2267433970fd9ff5ffd8af5b10",
-      "tree": "b0a102602cf13f9d45b30ef1b64c1608a9a33ecf",
+      "source_task": "tasks/code_owners-02.json",
+      "sha256": "a5328a0f05fd3c1795b8829c39fb872c462aa6e6067dc5987034fb9b446e8484",
+      "repository": "https://github.com/Hugloss/Hashmarks.git",
+      "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+      "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
       "mode": "read_only",
       "oracle": "expected-json",
       "oracle_identity": {
-        "id": "code_owners-00-oracle",
+        "id": "code_owners-02-oracle",
         "version": "1"
       },
-      "source_sha256": "242830c52df42778d3545f66938048a1808ba47e4fc7dc76e958189e891da1b6"
+      "source_sha256": "24f5d26cc84fba0fb3a93702268c74ce7075d90d90bac8a67a6b5c98c744b590"
     }
   ],
-  "previous_revision": "4175a96ee3af8bdc96d021d063463b6acbd07c30"
+  "previous_revision": "a31d6f25406f62b634503b33868c62dee69a2092",
+  "replacement": {
+    "previous_task_id": "code_owners-00",
+    "previous_task_sha256": "2437509686f86c678a17263e03f4680794ec6367632315e9e6bcff17dd07caac",
+    "new_task_id": "code_owners-02",
+    "reason": "Original source was unavailable for public reproduction. The existing public case preserves the ownership decision and has multiple same-name declarations. No outcome was used to select it."
+  }
 }

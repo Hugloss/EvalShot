@@ -28,8 +28,8 @@ from .agent_confusion import (
     validate_adjudications,
 )
 
-SCHEMA = "evalshot.agent-confusion-calibration.v2"
-SCORE_SCHEMA = "evalshot.agent-confusion-calibration-score.v2"
+SCHEMA = "evalshot.agent-confusion-calibration.v3"
+SCORE_SCHEMA = "evalshot.agent-confusion-calibration-score.v3"
 DEFAULT_REVIEWERS = ("reviewer-1", "reviewer-2")
 
 # Fields deliberately withheld from reviewer packets: treatment,
@@ -168,7 +168,7 @@ def score_calibration(
             raise AgentConfusionError("adjudication outside the calibration packets")
         check_episode(record, expected[key])
         by_episode.setdefault(key, {})[record["reviewer_id"]] = record["verdict"]
-    if set(record["reviewer_id"] for record in validated) - set(reviewers):
+    if {record["reviewer_id"] for record in validated} - set(reviewers):
         raise AgentConfusionError(
             "adjudications must come from the packet reviewers only"
         )
