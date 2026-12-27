@@ -11,12 +11,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 from benchmarks.adapters.oracles import (
-    ExpectedJsonOracle,
     RepositoryLocationOracle,
     _structured_semantic_result,
     observe_repository_location,
     score_repository_location,
 )
+from benchmarks.adapters.registry import build_oracle
 from benchmarks.harness.agent_confusion import (
     AgentConfusionError,
     build_agent_confusion_report,
@@ -37,6 +37,7 @@ from benchmarks.harness.identity import (
     score_projection_id,
 )
 from benchmarks.harness.model import Observation
+from benchmarks.harness.oracle_reviews import admitted_review_digest
 from benchmarks.harness.report import ReportError
 from benchmarks.harness.suite import load_suite
 from benchmarks.tests.test_agent_confusion import _entry
@@ -78,6 +79,7 @@ def publish(
         campaign = {
             "contract": "benchmark-campaign-authority.v5",
             "suite_identity": campaign_suite_identity(suite),
+            "oracle_review_sha256": admitted_review_digest(suite),
             "selected_definitions": [definition],
         }
         campaign["campaign_id"] = digest(campaign)
@@ -448,7 +450,7 @@ class NativeAnswerTests(unittest.TestCase):
         task = load_suite(PILOT).tasks["code_owners-02"]
         expected = task["oracle"]["configuration"]["expected"]
         self.assertIsNone(expected["path"])
-        oracle = ExpectedJsonOracle("code_owners-02-oracle", "1", expected)
+        oracle = build_oracle(task["oracle"], timeout_seconds=30, suite_root=PILOT)
         for omit, status in ((False, "no_signal_observed"), (True, "unknown")):
             actual = dict(expected)
             if omit:
@@ -466,7 +468,7 @@ class NativeAnswerTests(unittest.TestCase):
                 )
                 self.assertEqual(build_calibration_packets(root)["episodes"], 0)
 
-    def test_pilot_report_includes_only_its_frozen_selection_and_no_draft_approval(
+    def test_pilot_report_binds_only_its_frozen_selection_and_reviews(
         self,
     ):
         suite = load_suite(PILOT)
@@ -474,7 +476,7 @@ class NativeAnswerTests(unittest.TestCase):
         task = suite.tasks["code_owners-02"]
         expected = task["oracle"]["configuration"]["expected"]
         answer = json.dumps({**expected, "path": "unrelated.ts"})
-        oracle = ExpectedJsonOracle("code_owners-02-oracle", "1", expected)
+        oracle = build_oracle(task["oracle"], timeout_seconds=30, suite_root=PILOT)
         grade = oracle.grade(None, Observation({"final_message": answer}, "")).payload
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -487,7 +489,20 @@ class NativeAnswerTests(unittest.TestCase):
                 agents=("opencode-native",),
                 definition_ids=(selected,),
             )
-            self.assertTrue(result["draft_unapproved"])
+            self.assertTrue(result["authority"]["frozen"])
+            self.assertEqual(
+                result["oracle_review_sha256"], admitted_review_digest(suite)
+            )
+            with (
+                patch.object(score, "admitted_review_digest", return_value="0" * 64),
+                self.assertRaisesRegex(ReportError, "approved case reviews"),
+            ):
+                score.score(
+                    suite_root=PILOT,
+                    results=root,
+                    agents=("opencode-native",),
+                    definition_ids=(selected,),
+                )
             self.assertIs(result["authority"]["release_authority"], False)
             report = result["agent_confusion"]
             self.assertEqual(report["summary"]["trials"], 1)
@@ -513,7 +528,7 @@ class NativeAnswerTests(unittest.TestCase):
         pilot = _load_module("pilot_score", PILOT / "score.py")
         task = suite.tasks["code_owners-02"]
         expected = task["oracle"]["configuration"]["expected"]
-        oracle = ExpectedJsonOracle("code_owners-02-oracle", "1", expected)
+        oracle = build_oracle(task["oracle"], timeout_seconds=30, suite_root=PILOT)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name, actual in (

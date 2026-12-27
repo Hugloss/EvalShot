@@ -3,8 +3,12 @@
 This is the historical V0 proposal. See the [corrected admission
 audit](agent-confusion-ac03-admission-audit.md) and [unqualified
 investigation](agent-confusion-ac03-wave1-unapproved-run.md).
-The revised draft encodes the wave-1 order. It awaits independent
-reviews, calibration, fresh admission and spend authorization.
+[Revision 5](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/README.md)
+freezes the cases and wave-1 order after AC01 calibration and independent
+reviews. The authorized budget is free-only for 12 assignments, with no paid
+fallback. A live launch still needs fresh runtime checks and isolation
+of workspaces, model access and evaluator answers. The V0 host observations
+below remain historical.
 
 Base: branch `ac02/pilot-inventory-selection` at `0ca08ad`
 (AC01 `695cbf6`, AC02 `0ca08ad`). Draft suite:
@@ -79,7 +83,7 @@ readiness is re-audited.
   utility, economic cost. Record per-task paired transitions,
   headroom, uncertainty, and easy-task regressions.
 
-## 5. Gates before any inference
+## 5. Original V0 gates before inference (historical)
 
 1. AC01: blinded dual-review calibration recorded (needs real
    traces and two independent reviewers — neither exists here yet).

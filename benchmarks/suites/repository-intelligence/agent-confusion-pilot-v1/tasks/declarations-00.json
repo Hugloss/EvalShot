@@ -1,15 +1,15 @@
 {
   "id": "declarations-00",
-  "version": 2,
+  "version": 3,
   "family": "declarations",
   "mode": "read_only",
   "repository": {
     "url": "https://github.com/Hugloss/agentsCookbook.git",
-    "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-    "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+    "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+    "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
     "history": "commit-only"
   },
-  "prompt": "Inspect benchmark_case/declarations_00. Compare two independently sourced runtime declarations and retain both provider identities. Return exactly one JSON object with keys comparison, winner, providers; use repository-relative paths and no other text.",
+  "prompt": "Inspect benchmark_case/declarations_00. Compare the two observed Python major.minor values recorded in observations.json against the named sources. Compare those normalized values only, without equating a version range with a container tag. Return one bare JSON object with exactly three keys. comparison is the string equivalent or differing for the two values. providers is the array of both provider IDs in observation order. winner is the authoritative provider ID if precedence is specified, otherwise the string not-selected. Do not edit files.",
   "mutation": {
     "id": "declarations-00-baseline",
     "artifact": "mutations/declarations-00.patch",
@@ -55,9 +55,6 @@
   },
   "contamination": {
     "allowed_change_globs": [],
-    "allowed_generated_globs": [
-      "**/__pycache__/**",
-      ".pytest_cache/**"
-    ]
+    "allowed_generated_globs": []
   }
 }

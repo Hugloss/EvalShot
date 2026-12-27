@@ -10,7 +10,11 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from benchmarks.harness.admission import TrialAdmissionError, stage_task_inputs
+from benchmarks.harness.admission import (
+    TrialAdmissionError,
+    snapshot_task_inputs,
+    stage_task_inputs,
+)
 from benchmarks.harness.identity import digest
 from benchmarks.harness.model import TrialContext
 from benchmarks.harness.mutation import MutationError
@@ -23,9 +27,8 @@ from benchmarks.harness.oracle_reviews import (
     validate_oracle_reviews,
 )
 from benchmarks.harness.source import materialize_repository
-from benchmarks.harness.workspace import WorkspaceError, isolated_environment, snapshot
+from benchmarks.harness.workspace import WorkspaceError, isolated_environment
 from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
-
 
 REVIEWER_AGENT = "plan"
 REVIEWER_ID = "opencode-plan-independent-oracle-review"
@@ -345,7 +348,7 @@ def _write_evidence(path: Path, evidence: dict[str, Any]) -> None:
 
 def _case_request(suite, task: dict) -> dict:
     """Only public task inputs and opaque pins may enter the first-pass packet."""
-    if task["oracle"]["adapter"] == "expected-json":
+    if task["oracle"]["adapter"] in ("expected-json", "expected-json-v2"):
         scope = (
             "Inspect the supplied fixture and the source. Derive the requested JSON "
             "independently. Distinguish an explicit ambiguity claim from an omitted "
@@ -425,7 +428,7 @@ def prepare_case_reviews(suite, *, destination: Path, cache_root: Path | None = 
                 context = TrialContext(workspace, control, isolated_environment(control))
                 stage_task_inputs(context, suite, task)
                 request = _case_request(suite, task)
-                request["workspace_sha256"] = digest(snapshot(workspace))
+                request["workspace_sha256"] = digest(snapshot_task_inputs(suite, workspace))
                 (packet / "request.json").write_text(
                     json.dumps(request, indent=2, sort_keys=True) + "\n", encoding="utf-8"
                 )

@@ -16,6 +16,7 @@ from unittest.mock import patch
 from benchmarks.__main__ import main
 from benchmarks.harness import campaign_authority as campaign
 from benchmarks.harness import oracle_review_runner as runner
+from benchmarks.harness.admission import TrialAdmissionError, snapshot_task_inputs
 from benchmarks.harness.identity import digest
 from benchmarks.harness.oracle_reviews import (
     OracleReviewError,
@@ -59,6 +60,16 @@ class ConfusionPilotReviewTests(unittest.TestCase):
         self.review = oracle_review_path(self.suite)
         self.evidence = json.loads(self.review.read_bytes())
         self.rows = self.evidence["tasks"]
+        # Exercise pending and rejected states in the disposable copy,
+        # independent of the pilot's current real decisions.
+        for row in self.rows.values():
+            row["reviews"] = []
+        self._save()
+        provenance = self.path / "provenance.json"
+        value = json.loads(provenance.read_text())
+        value.update(status="draft-unapproved", frozen=False, admission="pending",
+                     oracle_review_sha256=None, gates_pending=["case reviews"])
+        provenance.write_text(json.dumps(value), encoding="utf-8")
         self.destination = self.root / "review"
 
     def _save(self):
@@ -347,6 +358,28 @@ class ConfusionPilotReviewTests(unittest.TestCase):
             )
         self._approve("private-reviewer")
 
+    def test_peer_answer_in_current_tree_blocks_review_and_trial_inputs(self):
+        self._local_source()
+        # The first five source trees once shipped the sixth task's answer.
+        # A shallow checkout still includes files present in the pinned tree.
+        source = self.root / "source"
+        leaked = source / "benchmarks" / "other" / "tasks" / "code_owners-02.json"
+        leaked.parent.mkdir(parents=True)
+        leaked.write_bytes((self.path / "tasks" / leaked.name).read_bytes())
+        with self.assertRaisesRegex(TrialAdmissionError, "pilot task definition"):
+            snapshot_task_inputs(self.suite, source)
+        _run_git(source, ("git", "add", "."))
+        _run_git(source, ("git", "commit", "-m", "exposed peer task"))
+        commit = _run_git(source, ("git", "rev-parse", "HEAD")).decode().strip()
+        tree = _run_git(source, ("git", "rev-parse", "HEAD^{tree}")).decode().strip()
+        for key, task in self.suite.tasks.items():
+            task["repository"].update(commit=commit, tree=tree)
+            self.rows[key].update(task_digest=digest(task), case_digest=case_digest(self.suite,task))
+        self._approve("one")
+        with self.assertRaisesRegex(OracleReviewError, "cannot prepare"):
+            runner.prepare_case_reviews(self.suite, destination=self.destination)
+        self.assertFalse(self.destination.exists())
+
     def test_prepare_stages_all_actual_patches_and_fixture_without_answers_or_prior_votes(self):
         self._local_source()
         before = self.review.read_bytes()
@@ -387,7 +420,7 @@ class ConfusionPilotReviewTests(unittest.TestCase):
             self.assertNotIn("unique owner", request["instructions"])
             if task["mode"] == "edit":
                 self.assertIn("partial repairs", request["instructions"])
-            if task["oracle"]["adapter"] == "expected-json":
+            if task["oracle"]["adapter"] == "expected-json-v2":
                 self.assertIn("ambiguity", request["instructions"])
             workspace = directory / "workspace"
             files = snapshot(workspace)

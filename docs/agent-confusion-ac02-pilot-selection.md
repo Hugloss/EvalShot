@@ -1,10 +1,9 @@
 # AC02 — Six-task ambiguity-heavy pilot: inventory and selection
 
-Status: **Selection proposal only.** No pilot suite is frozen and no
-model was invoked. Freezing requires the gate in §6 (two independent
-reviewers, AC01 calibration, oracle health, mutation sensitivity).
-Base: `origin/main` at `4c6948b`. Branch:
-`ac02/pilot-inventory-selection`.
+[Revision 5](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/README.md)
+freezes six cases after independent review. The inventory below describes
+the source suites. The pilot has separate task and experiment identities.
+No AC03 trial was run for this freeze.
 
 ## 1. Inventory
 
@@ -29,24 +28,33 @@ classification-engine or learning-app as a *target* repository.
 
 | Preferred (issue #112) | Public availability (checked 2026-12-26) | Decision |
 | --- | --- | --- |
-| OH-Goon (ownership, execution flow) | [oh-goon/oh-goon](https://github.com/oh-goon/oh-goon) is public. The initial search used the wrong owner. | The draft uses agentsCookbook fixtures. Review OH-Goon as a target before accepting any substitution. |
-| Hashmarks (reuse) | Public, 20 existing tasks | Reserve: `heldout-v1/locate-prefix-path-enumerator` (indexed vs. discovered) — not selected, see §4 |
+| OH-Goon (ownership, execution flow) | [oh-goon/oh-goon](https://github.com/oh-goon/oh-goon) is public. The initial search used the wrong owner. | No existing frozen EvalShot target or oracle for this lifecycle. Reserve the lifecycle case for FLOW. The pilot tests a bounded owner-to-consumer chain only. |
+| Hashmarks (reuse) | Public, 20 existing tasks | Selected the public ownership case. Retain the prefix-path enumerator as a reserve for indexed versus discovered state. |
 | tokenizer-engine (semantic owner) | Public, `main` @ `2fe3ecaf`, ~82k Python lines of research experiments; no EvalShot suite pins it | Not selected: needs new-case authoring + commit-only materialization; candidate for AC04, not this freeze |
 | classification-engine (modification point) | Initial lookup returned 404, availability unresolved | Substitute: `behavioral-v4/change_impact-00` (real bounded edit at owning core) |
 | learning-app (extension/verification) | Initial lookup returned 404, availability unresolved | Substitute: `behavioral-v4/verification-00` + `edit-verifier-localization-v1` reserve |
 
-Substitutions are proposals. Reviewers must check the ambiguity pattern and headroom before accepting equivalents.
+The OH-Goon review at `d836d237` identified a real
+[process-boundary decision](https://github.com/oh-goon/oh-goon/blob/d836d2373e81d7847f9a402bf748e9a477868894/backend/src/oh_goon/integrations/_fleet_plan_step_outcome.py#L166)
+and a [test of downstream suppression](https://github.com/oh-goon/oh-goon/blob/d836d2373e81d7847f9a402bf748e9a477868894/backend/tests/unit/integrations/test_fleet_plan_output_contract_edges.py#L248).
+The 141 repository task files inventoried at `dffe42e` contained no OH-Goon
+target. A lifecycle case needs its own outcome oracle and decoy controls.
+The selected edits test the analogous ownership decision and downstream
+impact without claiming lifecycle coverage. The tokenizer target likewise
+needs a new independent oracle. The pilot reuses existing bounded
+verification, semantic-owner and edit scenarios where the preferred
+subjects lack admitted public cases. Do not generalize to those systems.
 
-## 3. Selected six (existing frozen tasks only)
+## 3. Selected six for revision 5
 
 | # | Task (source suite) | Target @ commit | Ambiguity pattern | Mode / oracle |
 | --- | --- | --- | --- | --- |
-| 1 | `freshness-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `844dfa06` | Cached hit after unsignaled rewrite: fresh vs. stale, canonical state | edit, command |
-| 2 | `declarations-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `844dfa06` | Two independently sourced runtime declarations; retain both provider identities | read-only, command |
-| 3 | `verification-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `844dfa06` | Wrong verification target; native runner + scope | read-only, command |
-| 4 | `change_impact-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `844dfa06` | Multi-hop flow: fix owning core only, downstream + verification surfaces in dependency order | **edit (bounded)**, command |
-| 5 | `negative_bounds-00` (behavioral-v4) | agentsCookbook @ `844dfa06` | Negative control for unsupported uniqueness claims | read-only, command |
-| 6 | `code_owners-02` (multidomain-v2) | Hashmarks @ `85453be5` | Multiple declarations and a non-authoritative hint | read-only, expected-json |
+| 1 | `freshness-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `77a571a5` | Cached hit after unsignaled rewrite: fresh vs. stale, canonical state | edit, command |
+| 2 | `declarations-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `77a571a5` | Two independently sourced runtime declarations; retain both provider identities | read-only, command |
+| 3 | `verification-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `77a571a5` | Wrong verification target; native runner + scope | read-only, command |
+| 4 | `change_impact-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `77a571a5` | Multi-hop flow: fix owning core only, downstream + verification surfaces in dependency order | **edit (bounded)**, command |
+| 5 | `negative_bounds-00` (behavioral-v4) | agentsCookbook @ `77a571a5` | Negative control for unsupported uniqueness claims | read-only, command |
+| 6 | `code_owners-02` (multidomain-v2) | Hashmarks @ `85453be5` | Multiple declarations and a non-authoritative hint | read-only, expected-json-v2 |
 
 Headroom rationale: tasks 1–4 are the headroom-v2 set, selected
 specifically because bare-control performance was insufficient there
@@ -78,32 +86,27 @@ Hashmarks and of any trial.
   `edit-verifier-localization-v1/py-service` (verification target,
   overlaps #3).
 
-## 5. Draft assembly (not frozen)
+## 5. Revision 5 freeze
 
-[Draft revision 4](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/README.md)
-records the source and revised task digests, commit-only history,
-bounded edit requirements, execution order and catalog probe. Revision 3 replaces an inaccessible
-source with a public task in the same family. See `provenance.json` for
-the previous task digest. Revision 4 adds a
-[blinded review workflow](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/REVIEW.md)
-and requires two approvals per case for campaign admission. No draft is frozen.
+The older checkout exposed a peer case definition even with commit-only
+history. Revision 5 pins the five isolated mutation scenarios to a
+clean earlier public source. The sixth case retains the public Hashmarks
+target. The original mutation and fixture hashes and substantive answer
+values remain unchanged. The ownership oracle rejects duplicate keys.
+The prompts now specify the observation boundary, permitted vocabulary,
+ordering and edit scope. The limited-query control asks what the response
+establishes, separately from any broader source investigation.
 
-## 6. Freeze gate (before AC03)
+Both reviewers independently approved six of six cases.
+[Review protocol and evidence](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/REVIEW.md)
+records the first-pass disagreement. The [case records](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/qualification/oracle-reviews.json)
+contain the final votes. The custodian checked six pinned trees, all
+mutations and fixtures, health, positive and negative answers, edit
+sensitivity, scope and cross-case isolation. Selection used these
+constraints and the original source inventory, without new comparative
+outcomes. Live execution remains a separate decision under #113.
 
-1. New suite `agent-confusion-pilot-v1` with its own experiment
-   identity. Check both the source pins and the declared changes in
-   revisions 3 and 4. Source suites remain unchanged.
-2. Two independent reviewers approve case digest, ambiguity,
-   feasibility and answer isolation (hidden answers isolated from
-   source/history, network and workspace access); AC01 blinded
-   calibration recorded first.
-3. Oracle health + mutation/sensitivity tests for the six tasks;
-   suite validation and model-free admission for the pilot only.
-4. Freeze expected outcomes, permitted alternatives, correctness,
-   scope and regression controls independently of Hashmarks and of
-   trial outcomes. Record any replacement/exclusion and why.
-
-## 7. Verification performed (selection phase)
+## 6. Verification performed (selection phase)
 
 ```sh
 ./benchmark validate-suite --suite benchmarks/suites/repository-intelligence/behavioral-v4

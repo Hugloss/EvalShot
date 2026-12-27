@@ -7,19 +7,26 @@ import hashlib
 import os
 import platform
 import re
-from collections.abc import Mapping
 import tempfile
 import time
+from collections.abc import Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar, Iterator
 
 from benchmarks.adapters.codex import seed_codex_auth
-from benchmarks.adapters.registry import build_agent, build_oracle, build_subject, completion_adapter
+from benchmarks.adapters.registry import (
+    build_agent,
+    build_oracle,
+    build_subject,
+    completion_adapter,
+)
 from benchmarks.harness.contamination import classify_contamination
 from benchmarks.harness.host_input_attestation import (
-    COMPLETION_SCHEMA, HIDDEN_COMPLETION_SCHEMA, MODEL_COMPLETION_SCHEMA,
+    COMPLETION_SCHEMA,
+    HIDDEN_COMPLETION_SCHEMA,
+    MODEL_COMPLETION_SCHEMA,
 )
 from benchmarks.harness.identity import definition_id, digest, execution_id
 from benchmarks.harness.model import (
@@ -29,10 +36,11 @@ from benchmarks.harness.model import (
     TrialStatus,
 )
 from benchmarks.harness.mutation import apply_mutation
+from benchmarks.harness.oracle_reviews import requires_case_reviews
 from benchmarks.harness.runtime_authority import (
+    native_host_paths,
     oh_goon_temporary_parent,
     transport_native_codex_environment,
-    native_host_paths,
     transport_runtime_authority,
 )
 from benchmarks.harness.source import materialize_repository
@@ -504,6 +512,20 @@ def stage_task_inputs(context: TrialContext, suite: SuiteDefinition, task: dict)
     return mutation
 
 
+def snapshot_task_inputs(suite: SuiteDefinition, workspace: Path) -> dict[str, dict[str, object]]:
+    """Reject pilot workspaces containing a task definition for any pilot case."""
+    state = snapshot(workspace)
+    if requires_case_reviews(suite):
+        # A commit-only checkout can still contain another case's oracle
+        # in its current tree. Check every pilot ID, even in a subset run.
+        definitions = {f"{task_id}.json" for task_id in suite.experiment["tasks"]}
+        for relative in state:
+            path = Path(relative)
+            if path.parent.name == "tasks" and path.name in definitions:
+                raise TrialAdmissionError("pilot workspace contains a pilot task definition")
+    return state
+
+
 @contextmanager
 def admit_trial(
     *,
@@ -637,7 +659,7 @@ def admit_trial(
         )
 
         stage_started = time.monotonic()
-        admitted_state = snapshot(workspace)
+        admitted_state = snapshot_task_inputs(suite, workspace)
         timings_ms["snapshot"] = int(
             round((time.monotonic() - stage_started) * 1000)
         )

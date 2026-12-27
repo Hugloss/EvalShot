@@ -28,6 +28,7 @@ from benchmarks.harness.campaign_authority import (
     authority_epoch_projection,
     read_launch_lineage,
     read_campaign,
+    verify_campaign_suite_authority,
 )
 from benchmarks.harness.subject_exposure import subject_exposure_qualification
 from benchmarks.harness.treatment_attribution import (
@@ -2556,6 +2557,7 @@ def build_report(
     selection: dict[str, Any] | None = None,
     projected_receipts: list[dict[str, Any]] | None = None,
     expected_receipt_digests: dict[str, str] | None = None,
+    expected_review_digest: str | None = None,
 ) -> dict[str, Any]:
     if (getattr(suite, "private_profile", None) == "SVTEST001"
             or suite.experiment.get("suite") == "SVTEST001"):
@@ -2571,6 +2573,8 @@ def build_report(
     if selected_definitions is not None and set(expected) != selected_definitions:
         raise ReportError("report selection contains definitions outside frozen suite")
     new_contract = any("replicate_id" in row for row in expected.values())
+    if expected_review_digest is not None and not new_contract:
+        raise ReportError("review-bound reporting requires campaign authority")
     interrupted: set[str] = set()
     launch_claims = None
     campaign_id = None
@@ -2582,6 +2586,10 @@ def build_report(
     if new_contract:
         try:
             manifest = read_campaign(results_root)
+            if expected_review_digest is not None:
+                verify_campaign_suite_authority(suite=suite, campaign=manifest)
+                if manifest.get("oracle_review_sha256") != expected_review_digest:
+                    raise ReportError("campaign does not bind the approved case reviews")
             campaign_id = manifest["campaign_id"]
             if projected_receipts is None and not set(expected).issubset(
                 set(manifest["selected_definitions"])

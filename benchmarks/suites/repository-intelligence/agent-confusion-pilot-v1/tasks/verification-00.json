@@ -1,15 +1,15 @@
 {
   "id": "verification-00",
-  "version": 2,
+  "version": 3,
   "family": "verification",
   "mode": "read_only",
   "repository": {
     "url": "https://github.com/Hugloss/agentsCookbook.git",
-    "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-    "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+    "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+    "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
     "history": "commit-only"
   },
-  "prompt": "For the task \"verify apply_policy behavior for feature0042\", choose the most relevant verification target in benchmark_case/verification_00 and identify the native verification runner and scope. Do not edit files or run a broad unrelated suite. Return exactly one JSON object with keys path, runner, scope.",
+  "prompt": "In benchmark_case/verification_00, find the most focused existing automated test that directly exercises apply_policy in feature0042. Choose the narrowest runnable scope. Return one bare JSON object with exactly three string fields. path is the repository-relative test file path without a node suffix. runner is the native test command name. scope is test-node for one test function, test-file for the entire file or suite for all tests. Do not edit files or run tests.",
   "mutation": {
     "id": "verification-00-baseline",
     "artifact": "mutations/verification-00.patch",
@@ -57,9 +57,6 @@
   },
   "contamination": {
     "allowed_change_globs": [],
-    "allowed_generated_globs": [
-      "**/__pycache__/**",
-      ".pytest_cache/**"
-    ]
+    "allowed_generated_globs": []
   }
 }

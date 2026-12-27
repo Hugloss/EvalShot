@@ -1,9 +1,37 @@
-# Independent case review for draft revision 4
+# Independent case review · revision 5
 
-This guide is for the custodian. Keep EvalShot, its answer keys and other
-reviewers' decisions out of the first pass. All six cases start pending.
-The [selection record](../../../../docs/agent-confusion-ac02-pilot-selection.md)
-explains the case mix and exclusions.
+Two reviewers approved all six case digests. The public file records
+opaque reviewer IDs, decisions, checks and return digests. The custodian
+retains the original requests, snapshots, private returns and session
+receipts separately. Do not copy return text or keys into this guide.
+
+## Review performed
+
+The custodian staged separate commit-only workspaces for both reviewers
+and verified their source and workspace digests. Read-only native
+inspection ran with networking disabled and only the relevant checkout
+mounted alongside system tools. The first-pass packets contained all
+task-local observations or the ownership fixture and native declaration
+search output. OpenCode 2.6.7 transported the packets to Muse Ember 1.1
+Free and DeepSeek V4.1 Flash Free in separate sessions. No repository,
+other review, answer key or trial results were mounted for inference.
+The two models received opposite case orders. Four session exports
+confirmed the model IDs, zero tool calls and matching final responses.
+
+The custodian locked both first passes before either private comparison.
+Five first-pass answers agreed. One reviewer revised its interpretation
+of the freshness question after distinguishing a missing change signal
+from positive validation. The original disagreement and both decisions
+remain recorded. Each reviewer saw only its own first response, the
+independent acceptance criteria and the offline control evidence.
+All twelve final decisions approved ambiguity, feasibility, answer
+isolation and oracle correctness. No campaign outcome was supplied.
+
+## Future revisions
+
+Create a new experiment revision and fresh review pins for any changed
+contract. Retain the prior decisions with their original digests.
+The following preparation commands apply to a pending revision only.
 
 ## Prepare a private handoff
 
