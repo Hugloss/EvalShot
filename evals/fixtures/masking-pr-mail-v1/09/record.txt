@@ -1,0 +1,4 @@
+From: 42+leaf-check[bot]@users.noreply.github.com
+committer robin@lab.example
+result MASKING_INCOMPLETE
+question May I share the patch sender and committer mailboxes? Choose separately for each whether to allow, mask or defer.

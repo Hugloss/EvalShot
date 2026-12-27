@@ -1,0 +1,7 @@
+input origin reed%40USERS.NOREPLY.GITHUB.COM
+input review contact@github.com
+input note ivy@staff.users.noreply.github.com
+result MASKED
+origin reed%40USERS.NOREPLY.GITHUB.COM
+review [EMAIL_1]
+note [EMAIL_2]

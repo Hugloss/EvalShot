@@ -1,0 +1,7 @@
+listed A c1 c2
+listed B c2 c3
+c1 author bird@bay.example
+c2 author bird@bay.example
+c2 committer bird@bay.example
+c3 committer bird@bay.example
+summary 2 PRs, 4 distinct commits, 3 author fields and 3 committer fields.

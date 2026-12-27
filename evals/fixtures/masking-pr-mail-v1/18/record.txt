@@ -1,0 +1,4 @@
+listed []
+history c9
+patch c9 From: bird@bay.example
+summary Zero listed commits. The separate historical patch contains a contact outside the requested count.
