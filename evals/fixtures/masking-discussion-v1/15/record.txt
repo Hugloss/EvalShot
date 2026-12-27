@@ -1,0 +1,5 @@
+one commit PR 5
+one earlier PR 7
+two current PR 5
+two earlier PR 5
+summary Both projects have commit matches in PR 5 and historical-only matches in PR 7.

@@ -1,0 +1,5 @@
+commits PR 8 patch match
+current issue 19 match
+earlier comment parent unknown match
+earlier PR 8 title match
+summary One PR has a commit match, one has current discussion evidence and two have historical discussion evidence.

@@ -1,0 +1,6 @@
+listed c1 c2
+commit c1 no match
+commit c2 no match
+current review quotes a diff mentioning the restricted project
+earlier no match
+summary One PR has a current review match. No listed commit or earlier revision contains that reference.

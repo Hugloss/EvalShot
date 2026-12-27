@@ -1,0 +1,5 @@
+one commit PR 5
+one earlier PR 7
+two current PR 5
+two earlier PR 5
+summary The first project has commit evidence in PR 5 and only earlier discussion evidence in PR 7. The second has current and earlier discussion evidence in PR 5 and no commit match.

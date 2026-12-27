@@ -1,0 +1,6 @@
+listed PR 6 c1 m1
+listed PR 7 c2 m1
+match merge m1
+current neither description matches
+earlier PR 7 description matches
+summary One distinct merge commit matches both PRs. PR 7 also has an earlier description match. Neither has a current discussion match and no PR matches exclusively in earlier edits.

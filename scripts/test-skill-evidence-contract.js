@@ -203,3 +203,40 @@ assert.deepEqual(totals(distinct), counts([...new Set(membership)]));
 assert.deepEqual(totals(doubleCounted), counts(membership));
 assert.notDeepEqual(totals(distinct), totals(doubleCounted));
 process.stdout.write('PR membership and no-reply evidence checks PASS\n');
+
+// Identical evidence can support a correct breakdown or a misleading combined question.
+const collapsed = maskingRecord('masking-discussion-v1-01');
+const separated = maskingRecord('masking-discussion-v1-02');
+assert.deepEqual(collapsed.slice(0, -1), separated.slice(0, -1));
+const mixedQuestion = maskingClaim('masking-discussion-v1-01');
+assert.equal(qualifyEvidence({
+  ...mixedQuestion, location: 'record.txt:7', quote: 'question',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...mixedQuestion, location: 'record.txt:5', quote: 'earlier',
+}).reason, 'citation-does-not-match-pinned-fixture-anchors');
+
+// Count distinct PRs from the fixture inputs independently of the response text.
+function discussionSets(lines) {
+  function ids(source) {
+    const row = lines.find(line => line.startsWith(source + ' '));
+    return new Set(row.split(' ').slice(1).map(Number));
+  }
+  const commits = ids('commits');
+  const current = ids('current');
+  const earlier = ids('earlier');
+  return {
+    commits: commits.size, current: current.size, earlier: earlier.size,
+    earlierOnly: [...earlier].filter(id => !commits.has(id) && !current.has(id)),
+    union: new Set([...commits, ...current, ...earlier]).size,
+  };
+}
+assert.deepEqual(discussionSets(separated), {
+  commits: 3, current: 2, earlier: 4, earlierOnly: [21, 23], union: 6,
+});
+const repeatedEdits = maskingRecord('masking-discussion-v1-04');
+assert.deepEqual(repeatedEdits.slice(0, -1), maskingRecord('masking-discussion-v1-03').slice(0, -1));
+assert.deepEqual(discussionSets(repeatedEdits), {
+  commits: 2, current: 1, earlier: 4, earlierOnly: [11], union: 4,
+});
+process.stdout.write('discussion attribution evidence checks PASS\n');

@@ -1,0 +1,5 @@
+commits PR 8 patch match
+current issue 19 match
+earlier comment parent unknown match
+earlier PR 8 title match
+summary PR 8 has both commit and earlier title evidence. The standalone issue and unattached comment establish no additional PR. The comment association remains unknown.

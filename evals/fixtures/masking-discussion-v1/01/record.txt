@@ -1,0 +1,7 @@
+project Willow Glass
+use upgrade trial
+commits 4 9 12
+current 9 17
+earlier 4 4 17 21 21 23
+status MASKING_INCOMPLETE
+question Across six PRs Willow Glass appears in upgrade trials. May the report describe the role, keep it private or defer?

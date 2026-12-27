@@ -1,0 +1,5 @@
+input PR 8 uses an unnamed private downstream tool to compare parser output
+input PR 9 repeats that use
+identity mirror-garden
+status MASKING_INCOMPLETE
+question Patches in PRs 8 and 9 compare parser output with a downstream tool. Naming it would connect the tool to the evaluation. For R1 mir***-gar***, may the public report describe that association, keep it private or defer?
