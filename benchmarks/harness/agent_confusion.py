@@ -419,7 +419,7 @@ def _answer_fields(receipt: dict[str, Any]) -> dict[str, tuple[str, bool | None]
         if (
             all(isinstance(values, list) for values in (correct, incorrect, missing))
             and field not in missing
-            and (field in correct) != (field in incorrect)
+            and correct.count(field) + incorrect.count(field) == 1
         ):
             result = field in correct
         matches[category] = field, result
@@ -436,12 +436,10 @@ def _answer_signals(
     grade = receipt.get("scoring", {}).get("oracle_grade")
     if not isinstance(grade, dict):
         return {}
-    rubric = grade.get("rubric") or {}
     eligible = (
-        isinstance(rubric, dict)
-        and rubric.get("semantic_gradeable", True) is True
-        and joined
+        joined
         and success is not None
+        and grade.get("passed") is success
         and execution.get("outcome_contract") == TRIAL_OUTCOME_CONTRACT
         and receipt.get("backend") != "harbor"
         and grade.get("valid") is True
@@ -566,11 +564,19 @@ def classify_trial(
     observable = telemetry == "COMPLETE_MCP_TELEMETRY"
     joined = observable and final is not None and final == execution.get("agent_answer")
     grade = receipt.get("scoring", {}).get("oracle_grade")
+    # Lexigram carries these observations inside its rubric. A failed
+    # command can represent an ungradeable answer, not a wrong decision.
+    rubric = grade.get("rubric", {}) if isinstance(grade, dict) else None
     semantic_success = (
         _semantic_success(receipt, require_oracle_outcome=True)
-        if isinstance(grade, dict)
+        if isinstance(rubric, dict) and rubric.get("semantic_gradeable", True) is True
         else None
     )
+    if (
+        semantic_success is not None
+        and rubric.get("semantic_success", semantic_success) is not semantic_success
+    ):
+        semantic_success = None
     answers = _answer_signals(receipt, joined=joined, success=semantic_success)
     categories: list[dict[str, Any]] = []
     for category in CATEGORIES:

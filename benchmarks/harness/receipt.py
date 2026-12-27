@@ -43,7 +43,7 @@ def _promote(path: Path, payload: bytes) -> None:
         raise
 
 
-def is_complete_receipt(directory: Path) -> bool:
+def is_complete_receipt(directory: Path, *, expected_payload: bytes | None = None) -> bool:
     result = directory / "result.json"
     checksum = directory / "result.sha256"
     completion = directory / "completion.json"
@@ -51,6 +51,8 @@ def is_complete_receipt(directory: Path) -> bool:
         return False
     try:
         payload = result.read_bytes()
+        if expected_payload is not None and payload != expected_payload:
+            return False
         parsed = json.loads(payload)
         if canonical_json(parsed) != payload:
             return False

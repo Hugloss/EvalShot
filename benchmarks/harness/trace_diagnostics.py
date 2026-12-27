@@ -29,7 +29,7 @@ from benchmarks.tool_routing import (
     result_bytes,
 )
 
-from .bundle import verify_bundle
+from .bundle import read_verified_bundle
 
 
 class TraceDiagnosticError(ValueError):
@@ -1418,24 +1418,20 @@ def iter_trace_trials(
     for directory in sorted(results_root.iterdir()):
         if directory.name.startswith("."):
             continue
-        valid, reason = verify_bundle(directory)
-        if not valid:
+        bundle, reason = read_verified_bundle(directory)
+        if bundle is None:
             raise TraceDiagnosticError(f"invalid bundle {directory}: {reason}")
-        receipt_bytes = (directory / "result.json").read_bytes()
-        receipt = json.loads(receipt_bytes)
+        receipt = bundle.receipt
         trace = None
         evidence = receipt["execution"]["artifacts"].get("agent_trace")
-        if not isinstance(evidence, dict):
+        if bundle.agent_trace is None:
             trace_state = "missing"
             calls = None
+            final_text_present = None
         else:
-            trace_path = directory / evidence["path"]
-            raw = trace_path.read_bytes()
-            if hashlib.sha256(raw).hexdigest() != evidence["sha256"]:
-                raise TraceDiagnosticError("agent trace changed during readback")
             agent = receipt.get("condition", {}).get("agent_definition") or {}
             try:
-                text = raw.decode("utf-8")
+                text = bundle.agent_trace.decode("utf-8")
                 # Preserve JSONL for the existing native availability reader.
                 trace = text if agent.get("adapter") == "codex" else json.loads(text)
             except ValueError:
@@ -1448,8 +1444,6 @@ def iter_trace_trials(
                 trace_state = "unsupported-format"
                 calls = None
                 final_text_present = None
-        if not isinstance(evidence, dict):
-            final_text_present = None
         condition = receipt.get("condition", {})
         execution = receipt.get("execution", {})
         subject_definition = condition.get("subject_definition", {})
@@ -1500,7 +1494,7 @@ def iter_trace_trials(
             "evidence_to_action": _trial_evidence_to_action(calls),
             "calls": calls,
         }
-        yield row, receipt, hashlib.sha256(receipt_bytes).hexdigest(), (
+        yield row, receipt, bundle.receipt_sha256, (
             trace if isinstance(trace, (dict, str)) else None
         )
 

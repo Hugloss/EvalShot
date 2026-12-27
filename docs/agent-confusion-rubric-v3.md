@@ -23,6 +23,12 @@ the task, oracle, answer, trace and receipt. Preserve the canonical
 pair input identity for sealed native trials. A matching identity alone
 does not qualify a pair.
 
+The pilot checks that its canonical score and confusion report use the
+same receipt digest for each trial. If a receipt changes between reads,
+the score is withheld. A repeated or contradictory field verdict is
+unknown. An explicitly ungradeable answer has unknown semantic correctness
+even when the command reported a failed task.
+
 Codex JSONL supports the answer path. OpenCode exports support both
 answer and navigation evidence. A category without an applicable
 projection stays `not_adjudicated`. A supported observation with missing

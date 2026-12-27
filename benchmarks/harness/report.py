@@ -22,7 +22,7 @@ from benchmarks.adapters.oracles import (
     REPOSITORY_LOCATION_SCORING_POLICY,
     score_repository_location,
 )
-from benchmarks.harness.bundle import verify_bundle
+from benchmarks.harness.bundle import read_verified_bundle
 from benchmarks.harness.campaign_authority import (
     CampaignAuthorityError,
     authority_epoch_projection,
@@ -65,18 +65,10 @@ def _receipts(
     for directory in sorted(path for path in results_root.iterdir() if path.is_dir()):
         if directory.name.startswith("."):
             continue
-        valid, reason = verify_bundle(directory, launch_claims=launch_claims)
-        if not valid:
+        bundle, reason = read_verified_bundle(directory, launch_claims=launch_claims)
+        if bundle is None:
             raise ReportError(f"invalid published result bundle {directory}: {reason}")
-        try:
-            value = json.loads((directory / "result.json").read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise ReportError(
-                f"cannot load complete receipt {directory}: {exc}"
-            ) from exc
-        if not isinstance(value, dict):
-            raise ReportError(f"receipt is not an object: {directory}")
-        rows.append(value)
+        rows.append(bundle.receipt)
     return rows
 
 
@@ -2563,6 +2555,7 @@ def build_report(
     selected_definitions: set[str] | None = None,
     selection: dict[str, Any] | None = None,
     projected_receipts: list[dict[str, Any]] | None = None,
+    expected_receipt_digests: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     if (getattr(suite, "private_profile", None) == "SVTEST001"
             or suite.experiment.get("suite") == "SVTEST001"):
@@ -2625,6 +2618,13 @@ def build_report(
             by_definition[definition].append(receipt)
 
     receipts = [row for rows in by_definition.values() for row in rows]
+
+    # A companion view of the same selection may have read the directory
+    # earlier. Definition IDs alone cannot detect a replaced trial or grade.
+    if expected_receipt_digests is not None and (
+        {row["trial_id"]: digest(row) for row in receipts} != expected_receipt_digests
+    ):
+        raise ReportError("selected receipts differ from the companion report")
 
     duplicates = {
         definition: values

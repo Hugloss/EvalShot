@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from dataclasses import asdict
 from pathlib import Path
+from unittest.mock import patch
 
 from benchmarks.adapters.oracles import (
     ExpectedJsonOracle,
@@ -36,6 +37,7 @@ from benchmarks.harness.identity import (
     score_projection_id,
 )
 from benchmarks.harness.model import Observation
+from benchmarks.harness.report import ReportError
 from benchmarks.harness.suite import load_suite
 from benchmarks.tests.test_agent_confusion import _entry
 from benchmarks.tests.test_agent_confusion_pilot_suite import BASE, PILOT, _load_module
@@ -239,6 +241,82 @@ def location(root, *, path="decoy.py", symbol=None, **options):
 
 
 class NativeAnswerTests(unittest.TestCase):
+    def test_ungradeable_pilot_answer_has_unknown_correctness(self):
+        task = load_suite(PILOT).tasks["verification-00"]
+        oracle = _load_module("pilot", PILOT / "oracle.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            answer = "not a JSON object"
+            observation = oracle.observe_answer(answer)
+            result = oracle.grade_answer(
+                task["id"], observation["actual"], root, answer_observation=observation
+            )
+            grade = {
+                "valid": True,
+                "passed": result["passed"],
+                "rubric": result["rubric"],
+            }
+            publish(root, task, answer, grade)
+            trial = build_agent_confusion_report(root)["trials"][0]
+            self.assertTrue(trial["answer_joined"])
+            self.assertIsNone(trial["semantic_success"])
+            self.assertEqual(
+                _entry(trial, "wrong_verification_target")["status"], "unknown"
+            )
+            self.assertEqual(
+                _entry(trial, "unsupported_completion")["status"], "unknown"
+            )
+
+    def test_receipt_replacement_cannot_change_verified_answer_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            location(root, path=None)
+            expected = build_agent_confusion_report(root)
+            directory = root / digest("case")
+            receipt = directory / "result.json"
+            original = Path.read_bytes
+            replaced = False
+
+            def replace_after_trace_read(path):
+                nonlocal replaced
+                data = original(path)
+                if path == directory / "trace" and not replaced:
+                    changed = json.loads(original(receipt))
+                    changed["status"] = "FAIL"
+                    changed["execution"]["agent_answer"] = "different"
+                    receipt.write_bytes(canonical_json(changed))
+                    replaced = True
+                return data
+
+            with patch.object(Path, "read_bytes", replace_after_trace_read):
+                observed = build_agent_confusion_report(root)
+            self.assertTrue(replaced)
+            self.assertEqual(observed, expected)
+
+    def test_duplicate_or_contradictory_field_verdicts_do_not_count(self):
+        task = load_suite(PILOT).tasks["verification-00"]
+        for correct, incorrect in (([], ["path", "path"]), (["path"], ["path"])):
+            with (
+                self.subTest(incorrect=incorrect),
+                tempfile.TemporaryDirectory() as tmp,
+            ):
+                root = Path(tmp)
+                grade = {
+                    "valid": True,
+                    "passed": False,
+                    "rubric": {
+                        "correct_fields": correct,
+                        "incorrect_fields": incorrect,
+                        "missing_fields": [],
+                    },
+                }
+                publish(root, task, '{"path":"other.py"}', grade)
+                report = build_agent_confusion_report(root)
+                counts = report["categories"]["wrong_verification_target"]
+                self.assertEqual(counts["unknown_trials"], 1)
+                self.assertEqual(counts["observable_denominator"], 0)
+                self.assertIsNone(counts["signal_count_total"])
+
     def test_owner_entity_and_normalized_alternative_use_independent_grade(self):
         for adapter in ("codex", "opencode-native"):
             with self.subTest(adapter=adapter), tempfile.TemporaryDirectory() as tmp:
@@ -429,3 +507,39 @@ class NativeAnswerTests(unittest.TestCase):
             for ids in ({selected}, {"missing"}, set()):
                 with self.assertRaises(AgentConfusionError):
                     build_agent_confusion_report(root, selected_definitions=ids)
+
+    def test_pilot_rejects_different_receipts_for_the_same_selected_trial(self):
+        suite = load_suite(PILOT)
+        pilot = _load_module("pilot_score", PILOT / "score.py")
+        task = suite.tasks["code_owners-02"]
+        expected = task["oracle"]["configuration"]["expected"]
+        oracle = ExpectedJsonOracle("code_owners-02-oracle", "1", expected)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, actual in (
+                ("original", expected),
+                ("other", {**expected, "path": "decoy.ts"}),
+            ):
+                folder = root / name
+                folder.mkdir()
+                answer = json.dumps(actual)
+                grade = oracle.grade(
+                    None, Observation({"final_message": answer}, "")
+                ).payload
+                selected = publish(
+                    folder, task, answer, grade, adapter="opencode-native", suite=suite
+                )
+
+            def other_cut(_results, **options):
+                return build_agent_confusion_report(root / "other", **options)
+
+            with (
+                patch.object(pilot, "build_agent_confusion_report", other_cut),
+                self.assertRaisesRegex(ReportError, "receipt"),
+            ):
+                pilot.score(
+                    suite_root=PILOT,
+                    results=root / "original",
+                    agents=("opencode-native",),
+                    definition_ids=(selected,),
+                )
