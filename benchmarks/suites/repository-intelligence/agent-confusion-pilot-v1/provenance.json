@@ -1,0 +1,115 @@
+{
+  "status": "draft-unapproved",
+  "admission": "pending",
+  "frozen": false,
+  "gates_pending": [
+    "two independent reviewer approvals (case digest, ambiguity, feasibility, answer isolation)",
+    "AC01 blinded dual-review calibration recorded",
+    "AC03 operator approval for model spend"
+  ],
+  "selection_doc": "docs/agent-confusion-ac02-pilot-selection.md",
+  "rubric": "confusion-rubric-v2 (docs/agent-confusion-rubric-v2.md)",
+  "oracle": {
+    "source": "Derived from headroom-v2/oracle.py. Revision 2 checks the complete syntax tree of the two bounded edits.",
+    "cases": "Unchanged expected answers. Edit cases specify the accepted module structure. See README.md."
+  },
+  "tasks": [
+    {
+      "id": "freshness-00",
+      "source_suite": "behavioral-v4",
+      "source_task": "tasks/freshness-00.json",
+      "sha256": "9466feb1fa5814bc7f1fcdec643d07b5069eb57ca721319e7035f54dca6b8ab2",
+      "repository": "https://github.com/Hugloss/agentsCookbook.git",
+      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
+      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "mode": "edit",
+      "oracle": "command",
+      "oracle_identity": {
+        "id": "freshness-00-oracle",
+        "version": "2"
+      },
+      "source_sha256": "d708e09d1735055028311d11f4666014fdd7583bce365345cdc28b2aff7f23b9"
+    },
+    {
+      "id": "declarations-00",
+      "source_suite": "behavioral-v4",
+      "source_task": "tasks/declarations-00.json",
+      "sha256": "b29b5b9e19b71b06217d3a54f6ea92cc77997205c6764cdb32d589d57c2321fa",
+      "repository": "https://github.com/Hugloss/agentsCookbook.git",
+      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
+      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "mode": "read_only",
+      "oracle": "command",
+      "oracle_identity": {
+        "id": "declarations-00-oracle",
+        "version": "1"
+      },
+      "source_sha256": "0904582e5e755cdb6102b58b388eaac66146b9643aea173829493661e56b8d47"
+    },
+    {
+      "id": "verification-00",
+      "source_suite": "behavioral-v4",
+      "source_task": "tasks/verification-00.json",
+      "sha256": "38c6f6c333876bf4f2af5dae776cb71610a9213947a66d537cfe04dc6be26385",
+      "repository": "https://github.com/Hugloss/agentsCookbook.git",
+      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
+      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "mode": "read_only",
+      "oracle": "command",
+      "oracle_identity": {
+        "id": "verification-00-oracle",
+        "version": "1"
+      },
+      "source_sha256": "be1a1a3f96123e2504d1d26e1753643dc33c5daae7af574e7dc7f372c1c7cee8"
+    },
+    {
+      "id": "change_impact-00",
+      "source_suite": "behavioral-v4",
+      "source_task": "tasks/change_impact-00.json",
+      "sha256": "ed81cb88d2da03197aa3a2472a92f39fc43374252e38fe2b6d6684a16f4c5ac6",
+      "repository": "https://github.com/Hugloss/agentsCookbook.git",
+      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
+      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "mode": "edit",
+      "oracle": "command",
+      "oracle_identity": {
+        "id": "change_impact-00-oracle",
+        "version": "2"
+      },
+      "source_sha256": "095f4a4fbbb6d4e2e863123637891b3d923f62baabaa77d07f827b12221f5ff2"
+    },
+    {
+      "id": "negative_bounds-00",
+      "source_suite": "behavioral-v4",
+      "source_task": "tasks/negative_bounds-00.json",
+      "sha256": "c54ff655b78711f7b7d0905b885b2e52fdd48e336c6c984e2f44e16dea2ba31a",
+      "repository": "https://github.com/Hugloss/agentsCookbook.git",
+      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
+      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "mode": "read_only",
+      "oracle": "command",
+      "oracle_identity": {
+        "id": "negative_bounds-00-oracle",
+        "version": "1"
+      },
+      "source_sha256": "02d6455ae9157e545934c90058c767d9955f3b76f5920eca1df2aa68e53c8d20"
+    },
+    {
+      "id": "code_owners-00",
+      "source_suite": "multidomain-v2",
+      "source_task": "tasks/code_owners-00.json",
+      "sha256": "2437509686f86c678a17263e03f4680794ec6367632315e9e6bcff17dd07caac",
+      "repository": "https://github.com/Hugloss/doctor-scheduler-frontend.git",
+      "commit": "618bdbdfef1a6a2267433970fd9ff5ffd8af5b10",
+      "tree": "b0a102602cf13f9d45b30ef1b64c1608a9a33ecf",
+      "mode": "read_only",
+      "oracle": "expected-json",
+      "oracle_identity": {
+        "id": "code_owners-00-oracle",
+        "version": "1"
+      },
+      "source_sha256": "242830c52df42778d3545f66938048a1808ba47e4fc7dc76e958189e891da1b6"
+    }
+  ],
+  "previous_revision": "4175a96ee3af8bdc96d021d063463b6acbd07c30"
+}

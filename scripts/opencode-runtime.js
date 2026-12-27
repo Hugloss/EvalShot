@@ -27,6 +27,8 @@ function runCommand(command, args, options = {}) {
     cwd: options.cwd || process.cwd(),
     env: { ...process.env, ...(options.env || {}) },
     encoding: 'utf8',
+    input: options.input,
+    timeout: options.timeout,
     maxBuffer: options.maxBuffer || 50 * 1024 * 1024,
   });
 
@@ -87,18 +89,23 @@ function extractFinalAnswer(exportOutput) {
     throw new Error('opencode export: messages must be an array');
   }
   const messages = data.messages;
+  // v1 exports carry info.role and `parts`; v2 exports carry a
+  // top-level `type` and `content` parts.
   const assistantMessages = messages.filter(
     (message) =>
       message &&
-      message.info &&
-      message.info.role === 'assistant',
+      (message.info?.role === 'assistant' || message.type === 'assistant'),
   );
   if (assistantMessages.length === 0) {
     throw new Error('opencode export: no assistant messages found');
   }
 
   const finalMessage = assistantMessages[assistantMessages.length - 1];
-  const parts = Array.isArray(finalMessage.parts) ? finalMessage.parts : [];
+  const parts = Array.isArray(finalMessage.parts)
+    ? finalMessage.parts
+    : Array.isArray(finalMessage.content)
+      ? finalMessage.content
+      : [];
   const lastTool = parts.findLastIndex((part) => part && part.type === 'tool');
   const text = parts.slice(lastTool + 1)
     .filter((part) => part && part.type === 'text' && typeof part.text === 'string')
@@ -169,22 +176,42 @@ function sha256Text(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
 }
 
-function configuredModel(config, agentName = null) {
-  const agent =
-    agentName &&
-    config &&
-    config.agent &&
-    typeof config.agent === 'object' &&
-    config.agent[agentName] &&
-    typeof config.agent[agentName] === 'object'
-      ? config.agent[agentName]
-      : null;
-  if (agent && typeof agent.model === 'string' && agent.model) {
-    return agent.model;
+function modelToString(value) {
+  if (typeof value === 'string' && value) {
+    return value;
   }
-  return typeof config.model === 'string' && config.model
-    ? config.model
-    : null;
+  if (value && typeof value === 'object') {
+    const provider = value.providerID || value.provider;
+    const model = value.model || value.modelID || value.id;
+    if (typeof provider === 'string' && provider &&
+        typeof model === 'string' && model) {
+      return `${provider}/${model}`;
+    }
+  }
+  return null;
+}
+
+function configuredModel(config, agentName = null) {
+  if (config && typeof config === 'object') {
+    // v1 singular `agent`, v2 plural `agents`; agent model wins over
+    // the top-level default in both shapes.
+    for (const collection of [config.agent, config.agents]) {
+      if (
+        agentName &&
+        collection &&
+        typeof collection === 'object' &&
+        collection[agentName] &&
+        typeof collection[agentName] === 'object'
+      ) {
+        const fromAgent = modelToString(collection[agentName].model);
+        if (fromAgent) {
+          return fromAgent;
+        }
+      }
+    }
+    return modelToString(config.model);
+  }
+  return null;
 }
 
 function providerFromModel(model) {
@@ -225,7 +252,8 @@ function inspectConfig(config, agentName = null) {
   const separator = typeof model === 'string' ? model.indexOf('/') : -1;
   const provider = separator >= 0 ? model.slice(0, separator) : null;
   const modelId = separator >= 0 ? model.slice(separator + 1) : null;
-  const modelLimits = config.provider?.[provider]?.models?.[modelId]?.limit;
+  const providerTable = config.provider || config.providers;
+  const modelLimits = providerTable?.[provider]?.models?.[modelId]?.limit;
   return {
     model,
     provider: providerFromModel(model),
@@ -419,6 +447,15 @@ function benchmarkOverlay(config, subjectExposure, agentName, scratch, privateTm
     nativeDefinition.enabled !== false &&
     nativeDefinition.disabled !== true;
 
+  const externalDirectory = {
+    [scratch]: 'allow',
+    [`${scratch}/**`]: 'allow',
+    ...(privateTmp ? { '/tmp': 'allow', '/tmp/**': 'allow' } : {}),
+  };
+  // v2 config uses a `permissions` list (and plural `providers`);
+  // v1 uses a `permission.external_directory` object.
+  const v2 = Array.isArray(config.permissions) ||
+    (config.providers && typeof config.providers === 'object');
   return {
     selected: selectedSubject,
     shape: inspected.shape,
@@ -429,17 +466,23 @@ function benchmarkOverlay(config, subjectExposure, agentName, scratch, privateTm
       ? sha256Text(canonicalJson(subjectExposure))
       : null,
     config: {
-      permission: {
-        external_directory: {
-          [scratch]: 'allow',
-          [`${scratch}/**`]: 'allow',
-          ...(privateTmp ? { '/tmp': 'allow', '/tmp/**': 'allow' } : {}),
-        },
-      },
+      ...(v2
+        ? {
+            permissions: Object.entries(externalDirectory).map(
+              ([resource, effect]) => ({
+                action: 'external_directory',
+                resource,
+                effect,
+              }),
+            ),
+          }
+        : { permission: { external_directory: externalDirectory } }),
       mcp: nested ? { servers } : servers,
       ...(nested ? {} : {
         tools,
-        agent: { [agentName]: { tools } },
+        // v2 uses the plural `agents` collection; v1 uses `agent`.
+        [config.agents && typeof config.agents === 'object' ? 'agents' : 'agent']:
+          { [agentName]: { tools } },
       }),
     },
   };
@@ -460,10 +503,20 @@ function verifyBenchmarkConfig(
       canonicalJson(effective.compaction ?? null)) {
     throw new Error('benchmark overlay changed native OpenCode compaction');
   }
-  for (const [pattern, action] of Object.entries(
-    overlay.config.permission.external_directory,
-  )) {
-    if (effective.permission?.external_directory?.[pattern] !== action) {
+  const expectedExternal = Array.isArray(overlay.config.permissions)
+    ? overlay.config.permissions.map((entry) => [
+        entry.resource,
+        entry.effect,
+      ])
+    : Object.entries(overlay.config.permission.external_directory);
+  for (const [pattern, action] of expectedExternal) {
+    const resolved = Array.isArray(effective.permissions)
+      ? effective.permissions.some(
+          (entry) => entry && entry.action === 'external_directory' &&
+            entry.resource === pattern && entry.effect === action,
+        )
+      : effective.permission?.external_directory?.[pattern] === action;
+    if (!resolved) {
       throw new Error('benchmark OpenCode trial scratch permission did not resolve');
     }
   }
@@ -472,7 +525,12 @@ function verifyBenchmarkConfig(
   }
 
   const baseServers = mcpEntries(base, overlay.shape);
-  const servers = mcpEntries(effective, overlay.shape);
+  // OpenCode v2 normalizes the effective config to nested
+  // `mcp.servers` even when the base config used the flat shape
+  // (or had no `mcp` key at all), so detect the effective shape
+  // independently instead of reusing the base shape.
+  const effectiveShape = inspectMcp(effective).shape;
+  const servers = mcpEntries(effective, effectiveShape);
   const expectedNames = new Set(Object.keys(baseServers));
   if (overlay.selected) expectedNames.add(overlay.selected);
   if (
@@ -484,7 +542,7 @@ function verifyBenchmarkConfig(
 
   for (const [name, nativeDefinition] of Object.entries(baseServers)) {
     if (name === overlay.selected) continue;
-    const expected = overlay.shape === 'nested-servers'
+    const expected = effectiveShape === 'nested-servers'
       ? { ...nativeDefinition, disabled: true }
       : { ...nativeDefinition, enabled: false };
     if (canonicalJson(servers[name]) !== canonicalJson(expected)) {
@@ -496,15 +554,18 @@ function verifyBenchmarkConfig(
     if (!subjectExposure || subjectExposure.name !== overlay.selected) {
       throw new Error('benchmark selected subject exposure is missing');
     }
+    if (!resolved.mcp_servers.some(({ name, enabled }) => name === overlay.selected && enabled)) {
+      throw new Error('effective benchmark MCP server is disabled');
+    }
     const observedSelected = { ...servers[overlay.selected] };
     const expectedSelected = { ...overlay.selected_definition };
-    if (overlay.shape === 'nested-servers') {
-      delete observedSelected.enabled;
-      delete expectedSelected.enabled;
-    } else {
-      delete observedSelected.disabled;
-      delete expectedSelected.disabled;
-    }
+    // Enablement is verified separately; v2 normalizes the
+    // flat `enabled` flag to nested `disabled`, so compare the
+    // definition itself without either enablement key.
+    delete observedSelected.enabled;
+    delete observedSelected.disabled;
+    delete expectedSelected.enabled;
+    delete expectedSelected.disabled;
     if (canonicalJson(observedSelected) !== canonicalJson(expectedSelected)) {
       throw new Error(
         `effective benchmark MCP definition changed for ${overlay.selected}`,
@@ -512,9 +573,14 @@ function verifyBenchmarkConfig(
     }
   }
 
-  if (overlay.shape === 'flat') {
+  if (effectiveShape === 'flat') {
     const tools = effective.tools || {};
-    const agentTools = ((effective.agent || {})[agentName] || {}).tools || {};
+    const agentTools = (
+      (effective.agents || effective.agent || {})[agentName] || {}
+    ).tools || {};
+    if (!overlay.config.tools) {
+      throw new Error('benchmark MCP tool gate is unavailable for flat config');
+    }
     for (const [name, expected] of Object.entries(overlay.config.tools)) {
       if (tools[name] !== expected || agentTools[name] !== expected) {
         throw new Error(`benchmark MCP tool gate did not resolve for ${name}`);
@@ -934,8 +1000,60 @@ function mcpConnectionFailure(connection, selectedSubject) {
   );
 }
 
+function probeMcpConnection(subjectExposure, cwd, env) {
+  // OpenCode v2 `mcp list` queries the managed background service
+  // and ignores the benchmark overlay, so in standalone mode probe
+  // the selected server directly with an MCP initialize handshake.
+  const command = subjectExposure?.command;
+  if (!Array.isArray(command) || !command[0]) {
+    return { status: 1, stdout: '', stderr: 'no subject exposure command', error: null, signal: null };
+  }
+  const request = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2024-11-05',
+      capabilities: {},
+      clientInfo: { name: 'benchmark-probe', version: '1' },
+    },
+  }) + '\n';
+  const result = runCommand(command, [], {
+    cwd,
+    env: { ...env, ...subjectExposure.environment },
+    input: request,
+    timeout: 15000,
+    maxBuffer: 1000000,
+  });
+  // A reply cannot qualify a timed-out, truncated, or failed process.
+  // This checks the selected server only. Catalog and host evidence are separate.
+  let connected = false;
+  if (result.status === 0 && !result.error && !result.signal) {
+    try {
+      const messages = result.stdout.split(/\r?\n/).filter((line) => line.trim())
+        .map((line) => JSON.parse(line));
+      const replies = messages.filter((message) => message.id === 1);
+      const reply = replies[0];
+      connected = replies.length === 1 && reply.jsonrpc === '2.0' &&
+        !Object.hasOwn(reply, 'error') &&
+        reply.result?.protocolVersion === '2024-11-05' &&
+        typeof reply.result.capabilities === 'object' &&
+        reply.result.capabilities !== null && !Array.isArray(reply.result.capabilities) &&
+        typeof reply.result.serverInfo?.name === 'string' &&
+        typeof reply.result.serverInfo?.version === 'string';
+    } catch {
+      // Malformed output cannot prove a successful initialization.
+    }
+  }
+  return { ...result, connected };
+}
+
 function commandPrefix(pure) {
-  return pure ? ['--pure'] : [];
+  // OpenCode v2 removed --pure; --standalone (a private server
+  // instead of the managed background service) is the equivalent
+  // isolation for config/debug calls. Caller-supplied HOME/XDG
+  // environment provides the remaining isolation.
+  return pure ? ['--standalone'] : [];
 }
 
 function effectiveEnv({ homeDir, env }) {
@@ -1013,7 +1131,10 @@ function exportSession({
 }) {
   return runCommandToFile(
     opencodeBin,
-    [...commandPrefix(pure), 'export', sessionId],
+    // Cookbook flows use the legacy CLI. Standalone benchmarks use v2.
+    pure
+      ? [...commandPrefix(pure), 'session', 'export', sessionId]
+      : ['export', sessionId],
     {
       cwd: repoDir,
       env: effectiveEnv({ homeDir, env }),
@@ -1052,6 +1173,32 @@ function resolveNativeConfig({
   return safe;
 }
 
+function parseDebugConfig(raw) {
+  // OpenCode v1 returns one merged config object. OpenCode v2
+  // returns a list of config documents; merge document infos in
+  // list order so later (more specific) sources override earlier
+  // ones, matching the merged view v1 reported.
+  const parsed = JSON.parse(raw.trim());
+  if (Array.isArray(parsed)) {
+    const documents = parsed.filter(
+      (entry) => entry && entry.type === 'document' &&
+        entry.info && typeof entry.info === 'object' &&
+        !Array.isArray(entry.info),
+    );
+    if (!documents.length) {
+      throw new Error('opencode debug config: no config documents');
+    }
+    return documents.reduce(
+      (merged, entry) => mergeObjects(merged, entry.info),
+      {},
+    );
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('opencode debug config: expected one JSON object');
+  }
+  return parsed;
+}
+
 function readNativeConfig({
   opencodeBin = process.env.OPENCODE_BIN || 'opencode',
   repoDir,
@@ -1079,10 +1226,7 @@ function readNativeConfig({
     };
   }
   try {
-    const config = readJsonText(
-      command.stdout,
-      'opencode debug config',
-    );
+    const config = parseDebugConfig(command.stdout);
     return {
       status: 'completed',
       command: commandEvidence,
@@ -1152,7 +1296,11 @@ function prepareBenchmarkConfig({
     const overlay = benchmarkOverlay(
       base.config, subjectExposure, agentName, scratch, privateTmp,
     );
-    const content = mergeObjects(inlineConfig(env), overlay.config);
+    const inline = inlineConfig(env);
+    const content = mergeObjects(inline, overlay.config);
+    if (Array.isArray(inline.permissions) && Array.isArray(overlay.config.permissions)) {
+      content.permissions = [...inline.permissions, ...overlay.config.permissions];
+    }
     const commandEnv = {
       ...env,
       OPENCODE_CONFIG_CONTENT: JSON.stringify(content),
@@ -1174,15 +1322,19 @@ function prepareBenchmarkConfig({
       subjectExposure,
       agentName,
     );
+    // The effective config may normalize to a different MCP shape
+    // than the base config (v2 nested `mcp.servers`); detect it
+    // from the effective config itself.
+    const effectiveShape = inspectMcp(effective.config).shape;
     const workspaceBinding = verifyWorkspaceBinding(
       effective.config,
-      overlay.shape,
+      effectiveShape,
       selectedSubject,
       repoDir,
     );
     const subjectExecutable = nativeSubjectExecutableIdentity(
       effective.config,
-      overlay.shape,
+      effectiveShape,
       selectedSubject,
       repoDir,
       commandEnv,
@@ -1196,19 +1348,41 @@ function prepareBenchmarkConfig({
       );
     }
     if (probe && selectedSubject && workspaceBinding.verified) {
-      const connection = runCommand(
-        opencodeBin,
-        [...commandPrefix(pure), 'mcp', 'list'],
-        { cwd: repoDir, env: commandEnv },
-      );
-      const connected = connectedMcp(connection.stdout, selectedSubject);
-      if (connection.status !== 0 || !connected) {
-        return {
-          status: 'failed',
-          reason: mcpConnectionFailure(connection, selectedSubject),
-          failure_stage: 'mcp-connection',
-          inspection: base.inspection,
-        };
+      if (pure) {
+        // Standalone mode: `mcp list` ignores the overlay, so probe
+        // the selected server directly with an initialize handshake.
+        const connection = probeMcpConnection(
+          subjectExposure,
+          subjectExposure.cwd ? path.resolve(repoDir, subjectExposure.cwd) : repoDir,
+          commandEnv,
+        );
+        if (!connection.connected) {
+          return {
+            status: 'failed',
+            reason:
+              `benchmark OpenCode MCP connection ${selectedSubject} ` +
+              `initialize probe failed; exit=${connection.status}` +
+              (connection.stderr ? `; stderr=${JSON.stringify(connection.stderr.slice(-2000))}` : '') +
+              (connection.error ? `; error=${JSON.stringify(connection.error)}` : ''),
+            failure_stage: 'mcp-connection',
+            inspection: base.inspection,
+          };
+        }
+      } else {
+        const connection = runCommand(
+          opencodeBin,
+          [...commandPrefix(pure), 'mcp', 'list'],
+          { cwd: repoDir, env: commandEnv },
+        );
+        const connected = connectedMcp(connection.stdout, selectedSubject);
+        if (connection.status !== 0 || !connected) {
+          return {
+            status: 'failed',
+            reason: mcpConnectionFailure(connection, selectedSubject),
+            failure_stage: 'mcp-connection',
+            inspection: base.inspection,
+          };
+        }
       }
     }
     return {
@@ -1217,6 +1391,9 @@ function prepareBenchmarkConfig({
       effective_inspection: effectiveInspection,
       base_config_source: 'fresh',
       selected_server: overlay.selected,
+      connection_basis: probe && selectedSubject && workspaceBinding.verified
+        ? (pure ? 'direct-server-initialize' : 'opencode-mcp-list')
+        : null,
       workspace_binding: workspaceBinding,
       native_subject_identity: subjectExecutable,
       overlay_identity: {
@@ -1317,8 +1494,8 @@ function runSession({
     [
       ...commandPrefix(pure),
       'run',
-      '--dir',
-      repoDir,
+      // Only the legacy flow accepts --dir. Both use the selected cwd.
+      ...(pure ? [] : ['--dir', repoDir]),
       '--agent',
       agent,
       '--title',
@@ -1633,6 +1810,8 @@ module.exports = {
   prepareBenchmarkConfig,
   runtimeIdentitySha256,
   providerFromModel,
+  parseDebugConfig,
+  readNativeConfig,
   readBenchmarkExposure,
   readJsonText,
   resolveNativeConfig,

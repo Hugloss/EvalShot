@@ -68,7 +68,8 @@ function writeFakeOpenCode(root) {
 'use strict';
 const fs = require('fs');
 const args = process.argv.slice(2);
-const filtered = args[0] === '--pure' ? args.slice(1) : args;
+const filtered = (args[0] === '--pure' || args[0] === '--standalone')
+  ? args.slice(1) : args;
 const command = filtered[0];
 const statePath = process.env.FAKE_OPENCODE_STATE;
 
@@ -142,6 +143,9 @@ function config() {
       process.env.OPENCODE_CONFIG_CONTENT) {
     resolved.compaction = { auto: true, reserved: 10000 };
   }
+  if (process.env.FAKE_DISABLE_SELECTED && process.env.OPENCODE_CONFIG_CONTENT) {
+    resolved.mcp.hashmarks.enabled = false;
+  }
   if (process.env.FAKE_EFFECTIVE_MCP_DRIFT === '1') {
     const selected = resolved.mcp.servers?.hashmarks || resolved.mcp.hashmarks;
     if (selected) {
@@ -163,6 +167,44 @@ if (command === 'debug' && filtered[1] === 'config') {
   ) {
     process.stderr.write('unexpected base config resolution\\n');
     process.exit(17);
+  }
+  if (process.env.FAKE_DEBUG_CONFIG_V2 === '1') {
+    const resolved = config();
+    const modelLimit = process.env.FAKE_BAD_MODEL_LIMITS === '1'
+      ? { context: 12000, output: 4000 }
+      : { context: 131072, output: 32768 };
+    const documents = [
+      {
+        type: 'document',
+        path: '/fake/.config/opencode/opencode.jsonc',
+        info: {
+          mcp: resolved.mcp,
+          ...(resolved.compaction ? { compaction: resolved.compaction } : {}),
+          ...(resolved.permission ? { permission: resolved.permission } : {}),
+          permissions: resolved.permissions || [],
+          tools: resolved.tools,
+          agent: resolved.agent,
+        },
+      },
+      {
+        type: 'document',
+        path: '/fake/.opencode/opencode.json',
+        info: {
+          model: { providerID: 'liteLLM', model: 'gemma4' },
+          providers: {
+            liteLLM: {
+              ...(resolved.provider?.liteLLM?.options
+                ? { options: resolved.provider.liteLLM.options } : {}),
+              ...(process.env.FAKE_MISSING_MODEL_LIMITS === '1'
+                ? {}
+                : { models: { gemma4: { limit: modelLimit } } }),
+            },
+          },
+        },
+      },
+    ];
+    process.stdout.write(JSON.stringify(documents));
+    process.exit(0);
   }
   process.stdout.write(JSON.stringify(config()));
   process.exit(0);
@@ -201,9 +243,9 @@ if (command === 'run') {
   const state = {
     id: 'ses_test',
     title: value('--title'),
-    directory: value('--dir'),
+    directory: value('--dir') || process.cwd(),
     updated: Date.now(),
-    pure: args[0] === '--pure'
+    pure: args[0] === '--pure' || args[0] === '--standalone'
   };
   fs.writeFileSync(statePath, JSON.stringify(state));
   if (process.env.FAKE_CONFIG_DRIFT_AFTER_RUN === '1') {
@@ -233,7 +275,7 @@ if (command === 'session' && filtered[1] === 'list') {
   process.exit(0);
 }
 
-if (command === 'export') {
+if (command === 'session' && filtered[1] === 'export') {
   let delayedFinal = false;
   if (process.env.FAKE_EXPORT_DELAYED_FINAL === '1') {
     const countPath = statePath + '.exports';
@@ -382,7 +424,52 @@ async function testSharedLifecycle() {
       .digest('hex');
     for (const name of ['hashmarks', 'enola']) {
       const executable = path.join(root, name);
-      fs.writeFileSync(executable, '#!/bin/sh\nexit 0\n', 'utf8');
+      // Fake MCP stdio server: answer `initialize`, then exit on EOF.
+      fs.writeFileSync(
+        executable,
+        `#!/usr/bin/env node
+'use strict';
+const path = require('path');
+if (
+  process.env.FAKE_MCP_DISCONNECTED &&
+  path.basename(process.argv[1]) === process.env.FAKE_MCP_DISCONNECTED
+) {
+  if (process.env.FAKE_MCP_DETAIL) {
+    process.stderr.write(process.env.FAKE_MCP_DETAIL + '\\n');
+  }
+  if (process.env.FAKE_MCP_STDERR) {
+    process.stderr.write(process.env.FAKE_MCP_STDERR + '\\n');
+  }
+  process.exit(Number(process.env.FAKE_MCP_EXIT || '1'));
+}
+let buf = '';
+process.stdin.on('data', (chunk) => {
+  buf += chunk;
+  let idx;
+  while ((idx = buf.indexOf('\\n')) >= 0) {
+    const line = buf.slice(0, idx);
+    buf = buf.slice(idx + 1);
+    if (!line.trim()) continue;
+    try {
+      const req = JSON.parse(line);
+      if (req.method === 'initialize') {
+        process.stdout.write(JSON.stringify({
+          jsonrpc: '2.0',
+          id: req.id,
+          result: process.env.FAKE_BAD_INITIALIZE ? {} : {
+            protocolVersion: (req.params && req.params.protocolVersion) || '2024-11-05',
+            capabilities: {},
+            serverInfo: { name: 'fake', version: '1' },
+          },
+        }) + '\\n');
+      }
+    } catch {}
+  }
+});
+process.stdin.on('end', () => process.exit(Number(process.env.FAKE_EXIT_AFTER_REPLY || '0')));
+`,
+        'utf8',
+      );
       fs.chmodSync(executable, 0o755);
     }
     const statePath = path.join(root, 'state.json');
@@ -539,7 +626,7 @@ async function testSharedLifecycle() {
       selectedSubject: 'hashmarks',
       subjectExposure: exposure,
     }).native_subject_identity;
-    fs.appendFileSync(path.join(root, 'hashmarks'), '# changed\n', 'utf8');
+    fs.appendFileSync(path.join(root, 'hashmarks'), '// changed\n', 'utf8');
     const secondHashmarksIdentity = prepare({
       opencodeBin: fake,
       repoDir: root,
@@ -674,6 +761,33 @@ async function testSharedLifecycle() {
       false,
     );
 
+    const v2 = prepare({
+      opencodeBin: fake, repoDir: root, agentName: 'build',
+      selectedSubject: 'hashmarks', subjectExposure: exposure,
+      env: {
+        ...env, FAKE_DEBUG_CONFIG_V2: '1', FAKE_MCP_SHAPE: 'nested',
+        OPENCODE_CONFIG_CONTENT: JSON.stringify({
+          permissions: [{ action: 'edit', resource: '*', effect: 'deny' }],
+        }),
+      },
+    });
+    assert.strictEqual(v2.status, 'completed', v2.reason);
+    assert.strictEqual(v2.connection_basis, 'direct-server-initialize');
+    assert.deepStrictEqual(JSON.parse(v2.environment.OPENCODE_CONFIG_CONTENT).permissions[0],
+      { action: 'edit', resource: '*', effect: 'deny' });
+    for (const variant of [
+      { FAKE_EXIT_AFTER_REPLY: '7' },
+      { FAKE_BAD_INITIALIZE: '1' },
+      { FAKE_DISABLE_SELECTED: '1' },
+    ]) {
+      const invalid = prepare({
+        opencodeBin: fake, repoDir: root, agentName: 'build',
+        env: { ...env, ...variant }, selectedSubject: 'hashmarks', subjectExposure: exposure,
+      });
+      assert.strictEqual(invalid.status, 'failed', JSON.stringify(variant));
+      assert.match(invalid.reason, /initialize probe failed|server is disabled/);
+    }
+
     const disconnected = prepare({
       opencodeBin: fake,
       repoDir: root,
@@ -698,9 +812,8 @@ async function testSharedLifecycle() {
     });
     assert.strictEqual(disconnected.status, 'failed');
     assert.strictEqual(disconnected.failure_stage, 'mcp-connection');
-    assert.match(disconnected.reason, /is not connected/);
+    assert.match(disconnected.reason, /initialize probe failed/);
     assert.match(disconnected.reason, /exit=7/);
-    assert.match(disconnected.reason, /hashmarks failed/);
     assert.match(
       disconnected.reason,
       /ModuleNotFoundError: No module named 'mcp'/,
@@ -926,7 +1039,7 @@ async function testSharedLifecycle() {
     );
     assert.strictEqual(enolaDriftEnvelope.final_text, null);
 
-    fs.appendFileSync(path.join(root, 'hashmarks'), '# replaced-after-admission\n', 'utf8');
+    fs.appendFileSync(path.join(root, 'hashmarks'), '// replaced-after-admission\n', 'utf8');
     const replacedExecutableRun = require('child_process').spawnSync(
       process.execPath,
       [
@@ -1086,8 +1199,70 @@ async function testSharedLifecycle() {
   }
 }
 
+function testV2DebugConfigResolution() {
+  // v2 `debug config` returns a document list with an object model
+  // and plural `providers`/`agents`; resolution must merge documents
+  // in order and report the default model without --pure.
+  const root = fs.mkdtempSync(
+    path.join(os.tmpdir(), 'agents-cookbook-opencode-v2-'),
+  );
+  try {
+    const fake = [process.execPath, writeFakeOpenCode(root)];
+    const resolved = runtime.resolveNativeConfig({
+      opencodeBin: fake[1],
+      repoDir: root,
+      env: {
+        ...process.env,
+        OPENCODE_BIN: fake[1],
+        FAKE_DEBUG_CONFIG_V2: '1',
+      },
+      agentName: 'build',
+    });
+    assert.strictEqual(resolved.status, 'completed', JSON.stringify(resolved));
+    assert.strictEqual(resolved.inspection.model, 'liteLLM/gemma4');
+    assert.strictEqual(resolved.inspection.provider, 'liteLLM');
+    assert.deepStrictEqual(
+      resolved.inspection.model_limits,
+      { context: 131072, output: 32768 },
+    );
+    assert.deepStrictEqual(
+      resolved.inspection.mcp_servers.map((server) => server.name),
+      ['enola', 'hashmarks'],
+    );
+    // Agent-specific v2 `agents` model wins over the default.
+    const agentConfig = runtime.parseDebugConfig(JSON.stringify([
+      {
+        type: 'document',
+        path: 'inline',
+        info: {
+          model: { providerID: 'liteLLM', model: 'gemma4' },
+          agents: {
+            build: { model: { providerID: 'liteLLM', model: 'reviewer-model' } },
+          },
+        },
+      },
+    ]));
+    assert.strictEqual(
+      runtime.configuredModel(agentConfig, 'build'),
+      'liteLLM/reviewer-model',
+    );
+    // v1 single-object shape still resolves (backward compatibility).
+    assert.strictEqual(
+      runtime.configuredModel({ model: 'liteLLM/gemma4' }, 'build'),
+      'liteLLM/gemma4',
+    );
+    assert.throws(
+      () => runtime.parseDebugConfig(JSON.stringify([])),
+      /no config documents/,
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   testConfigInspection();
+  testV2DebugConfigResolution();
   testExportUsesRegularFileCapture();
   testSelectedMcpFailureBlock();
   const parsed = runtime.extractFinalAnswer(
@@ -1099,6 +1274,26 @@ async function main() {
     }),
   );
   assert.strictEqual(parsed.text, 'final');
+  // OpenCode v2 export shape: top-level `type` and `content` parts.
+  const v2 = runtime.extractFinalAnswer(JSON.stringify({
+    messages: [
+      { type: 'user', text: 'prompt' },
+      {
+        type: 'assistant',
+        finish: 'tool-calls',
+        content: [{ type: 'tool', name: 'read' }],
+      },
+      {
+        type: 'assistant',
+        finish: 'stop',
+        content: [
+          { type: 'reasoning', text: 'thinking' },
+          { type: 'text', text: '{"answer": 1}' },
+        ],
+      },
+    ],
+  }));
+  assert.strictEqual(v2.text, '{"answer": 1}');
   const compacted = runtime.extractFinalAnswer(JSON.stringify({
     messages: [
       { info: { role: 'assistant' }, parts: [{ type: 'text', text: 'summary' }] },

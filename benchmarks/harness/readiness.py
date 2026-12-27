@@ -274,6 +274,8 @@ def _pair_check(
             "FAILED",
             reason,
         )
+    if observation.payload.get("connection_basis") == "direct-server-initialize":
+        return ReadinessCheck(label, "READY", "direct server initialized, host connection unobserved")
     return ReadinessCheck(
         label,
         "CONNECTED" if adapter == "opencode-native" else "READY",

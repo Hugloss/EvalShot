@@ -1,0 +1,113 @@
+{
+  "id": "repository-intelligence-agent-confusion-pilot-v1",
+  "version": 2,
+  "suite": "repository-intelligence",
+  "tasks": [
+    "freshness-00",
+    "declarations-00",
+    "verification-00",
+    "change_impact-00",
+    "negative_bounds-00",
+    "code_owners-00"
+  ],
+  "conditions": [
+    {
+      "id": "none-opencode-native",
+      "subject": "none",
+      "agent": "opencode-native",
+      "trials": 1,
+      "replicate_ids": [
+        1
+      ]
+    },
+    {
+      "id": "hashmarks-opencode-native",
+      "subject": "hashmarks",
+      "agent": "opencode-native",
+      "trials": 1,
+      "replicate_ids": [
+        1
+      ]
+    }
+  ],
+  "scoring": {
+    "id": "repository-intelligence-agent-confusion-pilot-score",
+    "version": 1,
+    "metrics": [
+      "task_success",
+      "subject_tool_invoked",
+      "subject_mcp_calls",
+      "tool_calls",
+      "mcp_calls",
+      "input_tokens",
+      "output_tokens",
+      "duration_ms",
+      "contamination"
+    ]
+  },
+  "subject_exposure_contract": {
+    "require_probe_contract": true
+  },
+  "execution_order": [
+    {
+      "task_id": "freshness-00",
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "freshness-00",
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "declarations-00",
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "declarations-00",
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "verification-00",
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "verification-00",
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "change_impact-00",
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "change_impact-00",
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "negative_bounds-00",
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "negative_bounds-00",
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "code_owners-00",
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1
+    },
+    {
+      "task_id": "code_owners-00",
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1
+    }
+  ]
+}

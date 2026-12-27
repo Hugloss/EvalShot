@@ -317,6 +317,8 @@ for (const explicitRepo of [false, true]) {
     assert.equal(records[3].source, path.join(context.cookbook, 'scripts/check-opencode-session.sh'));
     for (const record of records.slice(1)) assert.equal(record.cwd, explicitRepo ? context.cwd : context.cookbook);
     assert.deepEqual(records[3].argv, ['--scope', 'session', '--expect-subagent', 'plan-fact-auditor', 'fixture-session']);
+    assert.deepEqual(records[1].argv.slice(0, 3), ['run', '--dir', explicitRepo ? context.cwd : context.cookbook]);
+    assert.deepEqual(records[4].argv, ['export', 'fixture-session']);
   });
 }
 

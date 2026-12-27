@@ -6,10 +6,12 @@ import hashlib
 import json
 import re
 from collections import Counter
+from collections.abc import Iterator
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from statistics import mean, median
 from typing import Any
 
+from benchmarks.adapters.opencode_native import _state_result, _tool_name
 from benchmarks.hashmarks_task_evidence import (
     INITIAL_SCHEMA,
     decode_task_evidence,
@@ -364,16 +366,26 @@ def _opencode_calls(trace: dict[str, Any], receipt: dict[str, Any]) -> list[dict
     for message in trace.get("messages", []):
         if not isinstance(message, dict):
             continue
-        for part in message.get("parts", []):
+        # v1 exports use `parts` with `tool`; v2 exports use `content`
+        # with `name`.
+        parts = message.get("parts")
+        if not isinstance(parts, list):
+            parts = message.get("content")
+        if not isinstance(parts, list):
+            continue
+        for part in parts:
             if not isinstance(part, dict) or part.get("type") != "tool":
                 continue
-            name = part.get("tool")
+            name = _tool_name(part)
             state = part.get("state")
             state = state if isinstance(state, dict) else {}
             inputs = state.get("input")
             inputs = inputs if isinstance(inputs, dict) else {}
             status = state.get("status")
-            output = state.get("error") or state.get("output")
+            if not isinstance(status, str):
+                status = None
+            _, output = _state_result(state)
+            output = state.get("error") or output
             subject_call = is_subject_tool(name, subject)
             tool_class = classify_call(
                 name,
@@ -391,7 +403,7 @@ def _opencode_calls(trace: dict[str, Any], receipt: dict[str, Any]) -> list[dict
                 "status": status,
                 "failure": _tool_failure(status, output),
                 "subject_call": subject_call,
-                "input_sha256": _sha256(inputs),
+                "input_sha256": _sha256(inputs) if isinstance(state.get("input"), dict) else None,
                 "input_fields": sorted(inputs),
             }
             if tool_class in {NATIVE_READ, NATIVE_SEARCH}:
@@ -496,9 +508,14 @@ def _last_assistant_text_present(trace: dict[str, Any]) -> bool | None:
         if not isinstance(message, dict):
             continue
         info = message.get("info")
-        if not isinstance(info, dict) or info.get("role") != "assistant":
+        if not (
+            (isinstance(info, dict) and info.get("role") == "assistant")
+            or message.get("type") == "assistant"
+        ):
             continue
         parts = message.get("parts")
+        if not isinstance(parts, list):
+            parts = message.get("content")
         if not isinstance(parts, list):
             return None
         return any(
@@ -758,6 +775,18 @@ def _native_call_signature(call: dict[str, Any]) -> tuple[str, str, str] | None:
     return tool_class, tool, input_sha256
 
 
+def repeated_native_calls(calls: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+    """Identify the same repeat events for both counting and review."""
+    seen: set[tuple[str, str, str]] = set()
+    for call in calls:
+        signature = _native_call_signature(call)
+        if signature is None:
+            continue
+        if signature in seen:
+            yield call
+        seen.add(signature)
+
+
 def _subject_next_read_followups(
     calls: list[dict[str, Any]],
 ) -> dict[str, Any]:
@@ -847,19 +876,9 @@ def _trial_search_efficiency(
             and call["ordinal"] > last_subject
         )
 
-    seen: set[tuple[str, str, str]] = set()
-    exact_repeats = 0
-    post_subject_exact_repeats = 0
-    for call in native_calls:
-        signature = _native_call_signature(call)
-        if signature is None:
-            continue
-        repeated = signature in seen
-        if repeated:
-            exact_repeats += 1
-            if after(call):
-                post_subject_exact_repeats += 1
-        seen.add(signature)
+    repeats = list(repeated_native_calls(native_calls))
+    exact_repeats = len(repeats)
+    post_subject_exact_repeats = sum(after(call) for call in repeats)
 
     post_subject_search = sum(after(call) for call in search_calls)
     post_subject_read = sum(after(call) for call in read_calls)
@@ -1387,18 +1406,24 @@ def _repository_intelligence_search_efficiency(
         "subjects": subjects,
     }
 
-def build_trace_diagnostics(results_root: Path) -> dict[str, Any]:
-    """Inspect every verified result bundle; never turn an absent trace into no calls."""
+TRACE_SCHEMA = "agents-cookbook-trace-diagnostics.v6"
+
+
+def iter_trace_trials(
+    results_root: Path,
+) -> Iterator[tuple[dict[str, Any], dict[str, Any], str, dict[str, Any] | None]]:
+    """Keep the diagnostic row, receipt and source export together for derived views."""
     if not results_root.is_dir():
         raise TraceDiagnosticError(f"results directory is missing: {results_root}")
-    rows: list[dict[str, Any]] = []
     for directory in sorted(results_root.iterdir()):
         if directory.name.startswith("."):
             continue
         valid, reason = verify_bundle(directory)
         if not valid:
             raise TraceDiagnosticError(f"invalid bundle {directory}: {reason}")
-        receipt = json.loads((directory / "result.json").read_text(encoding="utf-8"))
+        receipt_bytes = (directory / "result.json").read_bytes()
+        receipt = json.loads(receipt_bytes)
+        trace = None
         evidence = receipt["execution"]["artifacts"].get("agent_trace")
         if not isinstance(evidence, dict):
             trace_state = "missing"
@@ -1469,7 +1494,14 @@ def build_trace_diagnostics(results_root: Path) -> dict[str, Any]:
             "evidence_to_action": _trial_evidence_to_action(calls),
             "calls": calls,
         }
-        rows.append(row)
+        yield row, receipt, hashlib.sha256(receipt_bytes).hexdigest(), (
+            trace if isinstance(trace, dict) else None
+        )
+
+
+def build_trace_diagnostics(results_root: Path) -> dict[str, Any]:
+    """Inspect every verified result bundle without treating absent traces as empty."""
+    rows = [row for row, *_ in iter_trace_trials(results_root)]
     subject_calls = Counter()
     tool_failures = Counter()
     target_absences = Counter()
@@ -1485,7 +1517,7 @@ def build_trace_diagnostics(results_root: Path) -> dict[str, Any]:
             ):
                 target_absences[str(row["task_id"])] += 1
     return {
-        "schema": "agents-cookbook-trace-diagnostics.v6",
+        "schema": TRACE_SCHEMA,
         "authority": {"derived_only": True, "source": "verified-result-bundles"},
         "trials": rows,
         "summary": {

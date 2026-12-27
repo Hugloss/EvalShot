@@ -409,6 +409,27 @@ class AvailabilityStudyTests(unittest.TestCase):
         )
         self.assertEqual(legacy["host_catalog_inclusion"], "UNKNOWN")
 
+    def test_v2_export_separates_tool_invocation_from_result_content(self):
+        for content, returned in (
+            ([], None), ([{}], None), (None, None),
+            ([{"type": "text", "text": ""}], None),
+            ([{"type": "text", "text": "source"}], True),
+        ):
+            with self.subTest(content=content):
+                trace = {"messages": [
+                    {"type": "user", "text": "find owner"},
+                    {"type": "assistant", "content": [
+                        {"type": "tool", "name": "hashmarks_task_evidence",
+                         "state": {"status": "completed", "content": content}},
+                        {"type": "text", "text": ANSWER},
+                    ]},
+                    {"type": "idle"},
+                ]}
+                observed = self.inspect(json.dumps(trace), "opencode-native")
+                self.assertIs(observed["subject_invoked"], True)
+                self.assertIs(observed["successful_return_observed"], returned)
+                self.assertEqual(observed["final_answer"], ANSWER)
+
     def test_partial_missing_and_malformed_traces_never_prove_zero(self):
         for raw in ("", "{}", "\n".join(native().splitlines()[2:]), native() + '\n{broken', native() + '\n{"type":"turn.started"}', native() + '\n{"type":"item.started","item":{"id":"pending","type":"mcp_tool_call","server":"hashmarks","tool":"find"}}'):
             with self.subTest(raw=raw[:30]):

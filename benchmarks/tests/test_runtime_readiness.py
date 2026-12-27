@@ -342,6 +342,20 @@ class RuntimeReadinessTests(unittest.TestCase):
                 detail = _mcp_startup_diagnostic(context, exposure)
             self.assertIn("direct-startup-stderr-truncated=true", detail)
 
+    def test_direct_initialize_does_not_attest_host_connection(self) -> None:
+        agent = mock.Mock()
+        agent.prepare.return_value = Observation(
+            {"available": True, "connection_basis": "direct-server-initialize"}, ""
+        )
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch("benchmarks.harness.readiness.build_subject", return_value=FakeSubject("hashmarks")),
+            mock.patch("benchmarks.harness.readiness._agent", return_value=agent),
+        ):
+            result = _pair_check(fake_suite(), "opencode-native", "hashmarks", Path(tmp))
+        self.assertEqual(result.state, "READY")
+        self.assertIn("host connection unobserved", result.reason)
+
     def test_only_mcp_connection_failures_launch_direct_probe(self) -> None:
         suite = fake_suite()
         agent = mock.Mock()

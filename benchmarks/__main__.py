@@ -81,6 +81,12 @@ from benchmarks.harness.oracle_review_runner import run_pending_oracle_reviews
 from benchmarks.harness.readiness import check_runtime_readiness
 from benchmarks.harness.runtime_authority import required_runtime_authority
 from benchmarks.harness.report import ReportError, build_report
+from benchmarks.harness.agent_confusion import (
+    AgentConfusionError,
+    build_agent_confusion_report,
+    load_adjudications,
+)
+from benchmarks.harness.confusion_calibration import build_calibration
 from benchmarks.harness.trace_diagnostics import (
     TraceDiagnosticError,
     build_normalized_navigation,
@@ -195,6 +201,23 @@ def _parser() -> argparse.ArgumentParser:
         help="Required paths for --normalized-trace only (Hashmarks v1)",
     )
     trace_diagnostics.add_argument("--output", type=Path)
+
+    agent_confusion = sub.add_parser("agent-confusion")
+    agent_confusion.add_argument("--results", type=Path, required=True,
+                                 help="Verified result bundles")
+    agent_confusion.add_argument("--adjudications", type=Path,
+                                 help="Blinded reviewer adjudications (JSON array)")
+    agent_confusion.add_argument("--output", type=Path)
+
+    calibration = sub.add_parser("agent-confusion-calibration")
+    calibration.add_argument("--results", type=Path, required=True,
+                             help="Verified result bundles")
+    calibration.add_argument("--max-episodes", type=int, default=12)
+    calibration.add_argument("--reviewer", action="append", default=None,
+                             help="Reviewer id (repeat exactly twice)")
+    calibration.add_argument("--adjudications", type=Path,
+                             help="Blinded reviewer adjudications (JSON array)")
+    calibration.add_argument("--output", type=Path)
 
     tool_probe = sub.add_parser("tool-probe-prepare")
     tool_probe.add_argument("--suite", type=Path, required=True)
@@ -966,6 +989,50 @@ def main(argv: list[str] | None = None) -> int:
                 )
         except (TraceDiagnosticError, OSError, ValueError) as exc:
             raise SystemExit(f"trace diagnostics unavailable: {exc}") from exc
+        if args.output is None:
+            print(json.dumps(evidence, indent=2, sort_keys=True))
+        else:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(
+                json.dumps(evidence, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            print(str(args.output))
+        return 0
+    if args.command == "agent-confusion":
+        try:
+            adjudications = (
+                load_adjudications(args.adjudications)
+                if args.adjudications is not None
+                else None
+            )
+            evidence = build_agent_confusion_report(args.results, adjudications)
+        except (AgentConfusionError, TraceDiagnosticError, OSError, ValueError) as exc:
+            raise SystemExit(f"agent confusion report unavailable: {exc}") from exc
+        if args.output is None:
+            print(json.dumps(evidence, indent=2, sort_keys=True))
+        else:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(
+                json.dumps(evidence, indent=2, sort_keys=True) + "\n",
+                encoding="utf-8",
+            )
+            print(str(args.output))
+        return 0
+    if args.command == "agent-confusion-calibration":
+        try:
+            reviewers = tuple(args.reviewer) if args.reviewer else ("reviewer-1", "reviewer-2")
+            adjudications = (
+                load_adjudications(args.adjudications)
+                if args.adjudications is not None
+                else None
+            )
+            evidence = build_calibration(
+                args.results, adjudications,
+                max_episodes=args.max_episodes, reviewers=reviewers,
+            )
+        except (AgentConfusionError, TraceDiagnosticError, OSError, ValueError) as exc:
+            raise SystemExit(f"agent confusion calibration unavailable: {exc}") from exc
         if args.output is None:
             print(json.dumps(evidence, indent=2, sort_keys=True))
         else:

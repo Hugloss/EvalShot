@@ -334,23 +334,48 @@ def _assistant_messages(exported: dict[str, Any]) -> list[dict[str, Any]]:
     messages = exported.get("messages")
     if not isinstance(messages, list):
         return []
+    # v1 exports carry info.role; v2 exports carry a top-level type.
     return [
         message
         for message in messages
         if isinstance(message, dict)
-        and isinstance(message.get("info"), dict)
-        and message["info"].get("role") == "assistant"
+        and (
+            (isinstance(message.get("info"), dict)
+             and message["info"].get("role") == "assistant")
+            or message.get("type") == "assistant"
+        )
     ]
 
 
 def _parts(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for message in messages:
+        # v1 uses `parts`; v2 uses `content`.
         parts = message.get("parts")
+        if not isinstance(parts, list):
+            parts = message.get("content")
         if not isinstance(parts, list):
             continue
         result.extend(part for part in parts if isinstance(part, dict))
     return result
+
+
+def _message_info(message: dict[str, Any]) -> dict[str, Any]:
+    info = message.get("info")
+    return info if isinstance(info, dict) else {}
+
+
+def _state_result(state: dict[str, Any]) -> tuple[bool, Any]:
+    # v1 tool state carries `output`; v2 carries a `content` list.
+    if "output" in state:
+        return True, state.get("output")
+    content = state.get("content")
+    if isinstance(content, list) and all(
+        isinstance(item, dict) and item.get("type") == "text"
+        and isinstance(item.get("text"), str) for item in content
+    ):
+        return True, "\n".join(item["text"] for item in content)
+    return False, None
 
 
 def _tool_name(part: dict[str, Any]) -> str | None:
@@ -363,7 +388,7 @@ def _tool_name(part: dict[str, Any]) -> str | None:
 
 def _observed_model(exported: dict[str, Any]) -> tuple[str | None, str | None]:
     for message in reversed(_assistant_messages(exported)):
-        info = message["info"]
+        info = _message_info(message)
         model = info.get("modelID")
         provider = info.get("providerID")
         if isinstance(model, str) and model:
@@ -377,6 +402,18 @@ def _observed_model(exported: dict[str, Any]) -> tuple[str | None, str | None]:
         if isinstance(model, str) and model:
             provider = model.split("/", 1)[0] if "/" in model else None
             return model, provider
+        # v2: top-level model is {id, providerID}.
+        model_obj = message.get("model")
+        if isinstance(model_obj, dict):
+            model_id = model_obj.get("id") or model_obj.get("modelID")
+            provider_id = model_obj.get("providerID") or model_obj.get("provider")
+            if isinstance(model_id, str) and model_id:
+                return (
+                    f"{provider_id}/{model_id}"
+                    if isinstance(provider_id, str) and provider_id
+                    else model_id,
+                    provider_id if isinstance(provider_id, str) else None,
+                )
     return None, None
 
 
@@ -386,7 +423,10 @@ def _token_metrics(
     messages = _assistant_messages(exported)
     values: list[list[int | None]] = [[], [], []]
     for message in messages:
-        tokens = message["info"].get("tokens")
+        # v1 tokens live under info; v2 tokens are top-level.
+        tokens = message.get("tokens")
+        if not isinstance(tokens, dict):
+            tokens = _message_info(message).get("tokens")
         if not isinstance(tokens, dict):
             tokens = {}
         cache = tokens.get("cache")
@@ -484,15 +524,17 @@ def _metrics(
         name for name in names if name in {"edit", "write", "patch", "apply_patch"}
     ]
     mcp_result_bytes = 0
+    results_observed = True
     for part in tool_parts:
-        name = _tool_name(part)
-        if name not in direct_mcp_calls:
+        if _tool_name(part) not in direct_mcp_calls:
             continue
         state = part.get("state")
-        if isinstance(state, dict) and "output" in state:
-            measured = result_bytes(state.get("output"))
-            if measured is not None:
-                mcp_result_bytes += measured
+        present, value = _state_result(state if isinstance(state, dict) else {})
+        measured = result_bytes(value) if present else None
+        if measured is None:
+            results_observed = False
+        else:
+            mcp_result_bytes += measured
 
     subject_tool_result_evidence: list[dict[str, Any]] = []
     if selected_server is not None:
@@ -502,12 +544,13 @@ def _metrics(
                 continue
             state = part.get("state")
             state_dict = state if isinstance(state, dict) else {}
+            present, value = _state_result(state_dict)
             subject_tool_result_evidence.append(
                 tool_result_evidence(
                     operation=_subject_tool_name(name, selected_server),
                     status=state_dict.get("status"),
-                    result_present="output" in state_dict,
-                    result=state_dict.get("output"),
+                    result_present=present,
+                    result=value,
                     error=state_dict.get("error"),
                     basis="opencode-direct-export",
                 )
@@ -585,7 +628,7 @@ def _metrics(
             subject_mcp_calls=len(subject_calls),
             subject_tool_invoked=bool(subject_calls),
         )
-        if not nested_mcp_calls:
+        if not nested_mcp_calls and results_observed:
             metrics["mcp_result_bytes"] = mcp_result_bytes
     elif direct_subject_calls:
         # Direct exported MCP calls are authoritative positive evidence even
@@ -616,6 +659,12 @@ def _runtime_call(
     scratch = context.control_root / "_environment" / "tmp"
     if Path(environment["TMPDIR"]).resolve() != scratch.resolve():
         raise ValueError("OpenCode trial scratch does not match control root")
+    # The sandbox environment has no PATH, so resolve node to an
+    # absolute path like opencode/bwrap instead of relying on execvp
+    # search inside bubblewrap (e.g. nvm-installed node).
+    node = resolve_native_executable(context, "node")
+    if node is None:
+        raise ValueError("node is not available on the native PATH")
     argv = (
         environment["BWRAP_BIN"],
         "--die-with-parent",
@@ -630,7 +679,7 @@ def _runtime_call(
         "--proc", "/proc",
         "--dev-bind", "/dev", "/dev",
         "--",
-        "node", str(_RUNTIME_SCRIPT), *args,
+        node, str(_RUNTIME_SCRIPT), *args,
     )
     result = run_bounded(
         repository_root=context.workspace,
@@ -974,6 +1023,7 @@ class OpenCodeNativeAgent:
                 "base_config_source": "fresh",
                 "workspace_binding": workspace_binding,
                 "native_subject_identity": native_subject_identity,
+                "connection_basis": resolved.get("connection_basis"),
                 "mcp_exposure": (
                     {
                         "name": selected,
