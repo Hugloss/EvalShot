@@ -1,0 +1,5 @@
+input group Light Canoe operated by the North Team
+input components Portlight and Paddle
+result MASKED
+group Light Canoe operated by the North Team
+components [REPOSITORY_1] and [REPOSITORY_2]

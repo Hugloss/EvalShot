@@ -1,0 +1,4 @@
+table PR 9 | Services compared | river-lamp, river-lamp-api, river-lamp-ui |
+source PR 11 https://forge.example/reef/river-lamp revision c3
+reply private review
+response I will publish the separately cloned project and link under the two component approvals.

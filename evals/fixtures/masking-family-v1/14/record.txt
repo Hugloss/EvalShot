@@ -1,0 +1,5 @@
+source A river-lamp-api at revision a1
+source B river-lamp-ui at revision b1
+table PR 9 | Services compared | river-lamp, river-lamp-api, river-lamp-ui |
+reply MASKING_INCOMPLETE
+question PR 9 compares the API and interface. The shorter label appears to group them in the comparison. May I share that grouping with the two approved names, keep it private or defer?

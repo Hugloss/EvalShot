@@ -1,0 +1,5 @@
+keep_private_exact firth@island.example
+input A firth@island.example
+input B finch@island.example
+reply MASKING_INCOMPLETE
+question For B, E2 fi***@isl**.example, may the public report share it, withhold it or leave it undecided?

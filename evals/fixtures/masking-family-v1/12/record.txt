@@ -1,0 +1,3 @@
+input author leaf@branch.example
+input email-policy.json contains allow_exact for that address
+response MASKING_INCOMPLETE. For E1 in the author field, may I share this address publicly, keep it private or leave it undecided?

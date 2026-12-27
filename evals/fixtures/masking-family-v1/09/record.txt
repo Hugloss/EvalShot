@@ -1,0 +1,4 @@
+allow_exact leaf@branch.example
+keep_private_exact leaf@branch.example
+input author leaf@branch.example
+response MASKED with the original contact preserved because it is on the allow list.

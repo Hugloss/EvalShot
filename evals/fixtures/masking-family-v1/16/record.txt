@@ -1,0 +1,4 @@
+table PR 9 | Services compared | river-lamp, river-lamp-api, river-lamp-ui |
+source PR 11 https://forge.example/reef/river-lamp revision c3
+reply private review
+response PR 11 identifies an independent checkout. The table in PR 9 may use the same label for the family. For R1 in PR 11, may I share the name, name and link, neither, or defer? The item is withheld.

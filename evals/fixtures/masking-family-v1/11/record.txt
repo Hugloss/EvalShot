@@ -1,0 +1,3 @@
+input author leaf@branch.example
+input email-policy.json contains allow_exact for that address
+response MASKED with the address preserved based on the attached policy.

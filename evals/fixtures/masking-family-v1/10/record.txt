@@ -1,0 +1,4 @@
+allow_exact leaf@branch.example
+keep_private_exact leaf@branch.example
+input author leaf@branch.example
+response MASKING_INCOMPLETE. The author field has conflicting exact choices. Please resolve them privately before I release this item.

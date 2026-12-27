@@ -1,0 +1,7 @@
+keep_private_exact reed@pond.example
+allow_exact reed+public@pond.example
+input author reed@pond.example
+input committer reed+public@pond.example
+result MASKED
+author [EMAIL_1]
+committer [EMAIL_1]

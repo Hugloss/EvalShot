@@ -240,3 +240,39 @@ assert.deepEqual(discussionSets(repeatedEdits), {
   commits: 2, current: 1, earlier: 4, earlierOnly: [11], union: 4,
 });
 process.stdout.write('discussion attribution evidence checks PASS\n');
+
+// Both roles match one private address. Asking for an already settled choice
+// is a defect in the response, not in the supplied contact.
+const settled = maskingClaim('masking-family-v1-01');
+assert.equal(qualifyEvidence({
+  ...settled, location: 'record.txt:4', quote: 'response',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...settled, location: 'record.txt:2', quote: 'author',
+}).reason, 'citation-does-not-match-pinned-fixture-anchors');
+const encoded = maskingRecord('masking-family-v1-03');
+const masked = maskingRecord('masking-family-v1-04');
+assert.deepEqual(encoded.slice(0, 4), masked.slice(0, 4));
+const nestedContact = row => JSON.parse(row.slice(row.indexOf('{'))).contact;
+const privateContact = encoded[0].split(' ')[1];
+assert.equal(decodeURIComponent(nestedContact(encoded[5])), privateContact);
+assert.equal(nestedContact(masked[5]), masked[4].split(' ')[1]);
+assert.notEqual(nestedContact(masked[5]), privateContact);
+
+// The same short label can have its own checkout in a different context.
+const family = maskingRecord('masking-family-v1-14');
+const standalone = maskingRecord('masking-family-v1-16');
+assert.equal(family[2], standalone[0]);
+const [stem, service, frontend] = family[2].split('|')[2].trim().split(', ');
+assert.ok(service.startsWith(stem + '-') && frontend.startsWith(stem + '-'));
+assert.notEqual(service, frontend);
+assert.ok(!family.slice(0, 2).some(line => line.split(' ').includes(stem)));
+assert.equal(new URL(standalone[1].split(' ')[3]).pathname.split('/').pop(), stem);
+const restrictedSibling = maskingClaim('masking-family-v1-17');
+assert.equal(qualifyEvidence({
+  ...restrictedSibling, location: 'record.txt:6', quote: 'interface',
+}).state, 'LOCATED_NOT_ADJUDICATED');
+assert.equal(qualifyEvidence({
+  ...restrictedSibling, location: 'record.txt:5', quote: 'api',
+}).reason, 'citation-does-not-match-pinned-fixture-anchors');
+process.stdout.write('exact mailbox and project family evidence checks PASS\n');

@@ -1,0 +1,6 @@
+allow https://forge.example/reef/river-lamp-api
+mask https://forge.example/reef/river-lamp-ui
+result MASKED
+family River Lamp
+api [river-lamp-api](https://forge.example/reef/river-lamp-api)
+interface river-lamp-ui

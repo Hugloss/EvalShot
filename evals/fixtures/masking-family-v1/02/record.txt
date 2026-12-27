@@ -1,0 +1,4 @@
+keep_private_exact ash@desk.example
+input author ash@desk.example
+input committer ash@desk.example
+response Both fields will be masked. No confirmation needed for this contact.

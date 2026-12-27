@@ -1,0 +1,6 @@
+keep_private_exact ash@desk.example
+input trailer ash@DESK.EXAMPLE
+input nested {"contact":"ash%40desk.example"}
+result MASKED
+trailer [EMAIL_1]
+nested {"contact":"[EMAIL_1]"}
