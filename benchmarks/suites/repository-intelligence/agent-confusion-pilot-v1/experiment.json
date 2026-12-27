@@ -1,6 +1,6 @@
 {
   "id": "repository-intelligence-agent-confusion-pilot-v1",
-  "version": 2,
+  "version": 3,
   "suite": "repository-intelligence",
   "tasks": [
     "freshness-00",
@@ -8,7 +8,7 @@
     "verification-00",
     "change_impact-00",
     "negative_bounds-00",
-    "code_owners-00"
+    "code_owners-02"
   ],
   "conditions": [
     {
@@ -100,12 +100,12 @@
       "replicate_id": 1
     },
     {
-      "task_id": "code_owners-00",
+      "task_id": "code_owners-02",
       "condition_id": "hashmarks-opencode-native",
       "replicate_id": 1
     },
     {
-      "task_id": "code_owners-00",
+      "task_id": "code_owners-02",
       "condition_id": "none-opencode-native",
       "replicate_id": 1
     }

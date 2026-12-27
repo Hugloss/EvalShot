@@ -23,9 +23,9 @@ SELECTED = [
     ("behavioral-v4", "verification-00"),
     ("behavioral-v4", "change_impact-00"),
     ("behavioral-v4", "negative_bounds-00"),
-    ("multidomain-v2", "code_owners-00"),
+    ("multidomain-v2", "code_owners-02"),
 ]
-COMMAND_CASES = [name for _, name in SELECTED if name != "code_owners-00"]
+COMMAND_CASES = [name for _, name in SELECTED if name != "code_owners-02"]
 
 
 def _sha(path: Path) -> str:
@@ -50,7 +50,7 @@ class AgentConfusionPilotSuiteTests(unittest.TestCase):
             ["none-opencode-native", "hashmarks-opencode-native"],
         )
         self.assertEqual(sum(c["trials"] for c in conditions) * len(suite.tasks), 12)
-        self.assertEqual(suite.experiment["version"], 2)
+        self.assertEqual(suite.experiment["version"], 3)
         rows = suite.trial_definitions()
         self.assertEqual(
             [(r["task_id"], r["condition_id"]) for r in rows],
@@ -133,6 +133,7 @@ class AgentConfusionPilotSuiteTests(unittest.TestCase):
         for name in COMMAND_CASES:
             result = subprocess.run(
                 [sys.executable, str(PILOT / "oracle.py"), "health", name],
+                check=False,
                 timeout=10,
                 capture_output=True,
                 text=True,

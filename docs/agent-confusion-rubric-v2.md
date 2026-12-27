@@ -1,5 +1,7 @@
 # Agent confusion rubric revision 2
 
+For new reports use [revision 3](agent-confusion-rubric-v3.md).
+
 This model-free diagnostic retains the [twelve categories and
 non-error examples](agent-confusion-rubric-v1.md#categories) from
 revision 1. The revised episode identity and denominators require

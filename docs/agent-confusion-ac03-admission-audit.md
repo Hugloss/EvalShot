@@ -3,7 +3,7 @@
 This historical audit covers the first draft. Sections 1–3 describe
 the original blockers. Section 4 records the later adapter work.
 The [unapproved run](agent-confusion-ac03-wave1-unapproved-run.md)
-used revision 1. Revision 2 requires fresh admission.
+used revision 1. Each later revision requires fresh admission.
 
 ## 1. OpenCode (pilot suite, draft conditions)
 

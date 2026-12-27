@@ -14,7 +14,7 @@ Suites inspected (all validated with `./benchmark validate-suite`):
 | --- | --- | --- | --- |
 | `behavioral-v4` | 32 / 192 | agentsCookbook @ `844dfa06` | 8 families incl. freshness, declarations, verification, change impact, correlation, negative bounds |
 | `headroom-v2` | 4 / 72 | agentsCookbook @ `844dfa06` | Headroom-selected subset of behavioral-v4 (change_impact, freshness, declarations, verification); v2 oracle fixes a format false-failure in v1 |
-| `multidomain-v2` | 36 / 216 | doctor-scheduler-core/frontend, Hashmarks, uv-fleet-updater | identities, code_owners, semantics, dependencies, logs, splunk; `expected-json` oracles |
+| `multidomain-v2` | 36 / 216 | Four targets including Hashmarks | identities, code_owners, semantics, dependencies, logs, splunk; `expected-json` oracles |
 | `heldout-v1` | 15 / 216 | Hashmarks, uv-fleet-updater, agentsCookbook | Localization + one defect repair; documented bare-agent ceiling (agentsCookbook #136, Hashmarks #289) |
 | `edit-verifier-localization-v1` | 18 / 108 | EvalShot @ `7e5cfe86` (commit-only) | Proposed edit vs. related test location; null when no source-reference relationship |
 
@@ -45,13 +45,13 @@ Substitutions are proposals. Reviewers must check the ambiguity pattern and head
 | 2 | `declarations-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `844dfa06` | Two independently sourced runtime declarations; retain both provider identities | read-only, command |
 | 3 | `verification-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `844dfa06` | Wrong verification target; native runner + scope | read-only, command |
 | 4 | `change_impact-00` (headroom-v2 / behavioral-v4) | agentsCookbook @ `844dfa06` | Multi-hop flow: fix owning core only, downstream + verification surfaces in dependency order | **edit (bounded)**, command |
-| 5 | `code_owners-00` (multidomain-v2) | doctor-scheduler-frontend @ `618bdbdf` | Ambiguous ownership: null when ambiguous; caller hint is non-authoritative (decoy) | read-only, expected-json |
-| 6 | `negative_bounds-00` (behavioral-v4) | agentsCookbook @ `844dfa06` | **Negative/easy control:** one owner visible under a narrow limit; uniqueness not established | read-only, command |
+| 5 | `negative_bounds-00` (behavioral-v4) | agentsCookbook @ `844dfa06` | Negative control for unsupported uniqueness claims | read-only, command |
+| 6 | `code_owners-02` (multidomain-v2) | Hashmarks @ `85453be5` | Multiple declarations and a non-authoritative hint | read-only, expected-json |
 
 Headroom rationale: tasks 1–4 are the headroom-v2 set, selected
 specifically because bare-control performance was insufficient there
 (headroom-v1/v2 history), unlike heldout-v1's ceiling. Tasks 5–6 add
-cross-repository (doctor-scheduler-frontend) and negative-evidence
+cross-repository (Hashmarks) and negative-evidence
 coverage. None requires Hashmarks, none is unique-identifier-only, and
 none handicaps grep by construction. Expected outcomes and permitted
 alternatives come from the frozen source oracles, independent of
@@ -69,10 +69,9 @@ Hashmarks and of any trial.
 - **Wrapper vs. canonical owner:** `declarations-00` covers competing
   declarations, not code wrappers/re-exports. No selected task tests a
   wrapper delegating to a canonical implementation.
-- **Near-identical names/implementations:** partially covered
-  (`declarations-00`, `code_owners-00`); no selected task has a proven
-  same-name pair. `multidomain-v2/identities-*` and `semantics-*`
-  remain candidates for AC04.
+- **Near-identical names/implementations.** The revision 3 substitute
+  has four same-name declarations in the pinned source package.
+  This tests ambiguity, without establishing wrapper or flow coverage.
 - **Reserves:** `heldout-v1/locate-prefix-path-enumerator`,
   `heldout-v1/repair-partial-receipt-regression` (real edit, but a
   defect repair, not ambiguity-heavy),
@@ -81,16 +80,17 @@ Hashmarks and of any trial.
 
 ## 5. Draft assembly (not frozen)
 
-[Draft revision 2](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/README.md)
+[Draft revision 3](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/README.md)
 records the source and revised task digests, commit-only history,
-bounded edit requirements, execution order and catalog probe. The
-first draft remains reproducible at `4175a96`. Neither is frozen.
+bounded edit requirements, execution order and catalog probe. Revision 3 replaces an inaccessible
+source with a public task in the same family. See `provenance.json` for
+the previous task digest. No draft is frozen.
 
 ## 6. Freeze gate (before AC03)
 
 1. New suite `agent-confusion-pilot-v1` with its own experiment
    identity. Check both the source pins and the declared changes in
-   revision 2. Source suites remain unchanged.
+   revision 3. Source suites remain unchanged.
 2. Two independent reviewers approve case digest, ambiguity,
    feasibility and answer isolation (hidden answers isolated from
    source/history, network and workspace access); AC01 blinded

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from benchmarks.harness.identity import (
@@ -74,19 +75,49 @@ def _projection_error(receipt: dict, observations: dict[str, dict]) -> str | Non
     return None
 
 
+@dataclass(frozen=True)
+class VerifiedBundle:
+    receipt: dict
+    receipt_sha256: str
+    agent_trace: bytes | None
+
+
 def verify_bundle(
     directory: Path, *, launch_claims: dict[str, dict] | None = None,
 ) -> tuple[bool, str | None]:
     """Validate bundle bytes, and the attempt when reading an admitted campaign."""
-    if directory.is_symlink() or not directory.is_dir():
-        return False, "result bundle is not a real directory"
-    if not is_complete_receipt(directory):
-        return False, "result receipt is incomplete or invalid"
-    try:
-        receipt = json.loads((directory / "result.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return False, "result receipt cannot be parsed"
+    bundle, reason = read_verified_bundle(directory, launch_claims=launch_claims)
+    return bundle is not None, reason
 
+
+def read_verified_bundle(
+    directory: Path, *, launch_claims: dict[str, dict] | None = None,
+) -> tuple[VerifiedBundle | None, str | None]:
+    """Keep the exact receipt and trace checked against the sealed observations."""
+    if directory.is_symlink() or not directory.is_dir():
+        return None, "result bundle is not a real directory"
+    result = directory / "result.json"
+    if not result.is_file():
+        return None, "result receipt is incomplete or invalid"
+    try:
+        raw = result.read_bytes()
+    except OSError:
+        return None, "result receipt is incomplete or invalid"
+    if not is_complete_receipt(directory, expected_payload=raw):
+        return None, "result receipt is incomplete or invalid"
+    receipt = json.loads(raw)
+    if not isinstance(receipt, dict):
+        return None, "result receipt is not an object"
+    loaded: dict[str, bytes] = {}
+    valid, reason = _verify_contents(directory, receipt, loaded, launch_claims)
+    if not valid:
+        return None, reason
+    return VerifiedBundle(receipt, _sha256(raw), loaded.get("agent_trace")), None
+
+
+def _verify_contents(
+    directory: Path, receipt: dict, loaded: dict[str, bytes], launch_claims: dict[str, dict] | None,
+) -> tuple[bool, str | None]:
     trial_id = receipt.get("trial_id")
     if not isinstance(trial_id, str) or directory.name != trial_id:
         return False, "result directory does not match trial_id"
@@ -98,7 +129,6 @@ def verify_bundle(
     if not isinstance(artifacts, dict) or not artifacts:
         return False, "result receipt has no artifact manifest"
 
-    loaded: dict[str, bytes] = {}
     for name, evidence in artifacts.items():
         if not isinstance(name, str) or not isinstance(evidence, dict):
             return False, "artifact manifest entry is invalid"

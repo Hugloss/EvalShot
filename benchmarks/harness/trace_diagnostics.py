@@ -29,7 +29,7 @@ from benchmarks.tool_routing import (
     result_bytes,
 )
 
-from .bundle import verify_bundle
+from .bundle import read_verified_bundle
 
 
 class TraceDiagnosticError(ValueError):
@@ -1288,11 +1288,11 @@ def _repository_intelligence_search_efficiency(
             for row in assisted_rows
         ]
 
-        def paired_delta(metric: str) -> list[int]:
+        def paired_delta(metric: str, pairs=paired) -> list[int]:
             return [
                 int(assisted["search_efficiency"][metric])
                 - int(bare["search_efficiency"][metric])
-                for bare, assisted in paired
+                for bare, assisted in pairs
             ]
 
         no_search = sum(
@@ -1411,28 +1411,30 @@ TRACE_SCHEMA = "agents-cookbook-trace-diagnostics.v6"
 
 def iter_trace_trials(
     results_root: Path,
-) -> Iterator[tuple[dict[str, Any], dict[str, Any], str, dict[str, Any] | None]]:
+) -> Iterator[tuple[dict[str, Any], dict[str, Any], str, dict[str, Any] | str | None]]:
     """Keep the diagnostic row, receipt and source export together for derived views."""
     if not results_root.is_dir():
         raise TraceDiagnosticError(f"results directory is missing: {results_root}")
     for directory in sorted(results_root.iterdir()):
         if directory.name.startswith("."):
             continue
-        valid, reason = verify_bundle(directory)
-        if not valid:
+        bundle, reason = read_verified_bundle(directory)
+        if bundle is None:
             raise TraceDiagnosticError(f"invalid bundle {directory}: {reason}")
-        receipt_bytes = (directory / "result.json").read_bytes()
-        receipt = json.loads(receipt_bytes)
+        receipt = bundle.receipt
         trace = None
         evidence = receipt["execution"]["artifacts"].get("agent_trace")
-        if not isinstance(evidence, dict):
+        if bundle.agent_trace is None:
             trace_state = "missing"
             calls = None
+            final_text_present = None
         else:
-            trace_path = directory / evidence["path"]
+            agent = receipt.get("condition", {}).get("agent_definition") or {}
             try:
-                trace = json.loads(trace_path.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+                text = bundle.agent_trace.decode("utf-8")
+                # Preserve JSONL for the existing native availability reader.
+                trace = text if agent.get("adapter") == "codex" else json.loads(text)
+            except ValueError:
                 trace = None
             if isinstance(trace, dict) and isinstance(trace.get("messages"), list):
                 trace_state = "opencode-export"
@@ -1442,8 +1444,6 @@ def iter_trace_trials(
                 trace_state = "unsupported-format"
                 calls = None
                 final_text_present = None
-        if not isinstance(evidence, dict):
-            final_text_present = None
         condition = receipt.get("condition", {})
         execution = receipt.get("execution", {})
         subject_definition = condition.get("subject_definition", {})
@@ -1494,8 +1494,8 @@ def iter_trace_trials(
             "evidence_to_action": _trial_evidence_to_action(calls),
             "calls": calls,
         }
-        yield row, receipt, hashlib.sha256(receipt_bytes).hexdigest(), (
-            trace if isinstance(trace, dict) else None
+        yield row, receipt, bundle.receipt_sha256, (
+            trace if isinstance(trace, (dict, str)) else None
         )
 
 

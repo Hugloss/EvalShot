@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import shutil
@@ -12,7 +13,8 @@ from unittest import mock
 from benchmarks.__main__ import main as benchmark_main
 from benchmarks.adapters.opencode_native import OpenCodeNativeAgent
 from benchmarks.adapters.registry import build_agent
-from benchmarks.harness.identity import digest
+from benchmarks.harness.bundle_writer import publish_bundle
+from benchmarks.harness.identity import canonical_json, digest
 from benchmarks.harness.model import TrialContext
 from benchmarks.harness.oracle_reviews import validate_oracle_reviews
 from benchmarks.harness.suite import load_suite
@@ -909,20 +911,24 @@ class TraceAndToolProbeTests(unittest.TestCase):
     def test_verified_bundle_projection_does_not_guess_unknown_calls(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            trial = root / ("a" * 64)
-            trial.mkdir()
-            (trial / "result.json").write_text(json.dumps({
-                "trial_id": trial.name, "definition_id": "definition",
-                "condition": {"id": "enola", "subject": "enola"},
-                "task": {"id": "task"},
-                "execution": {"artifacts": {}},
-                "measurements": {"agent": {}},
-            }), encoding="utf-8")
-            with mock.patch(
-                "benchmarks.harness.trace_diagnostics.verify_bundle",
-                return_value=(True, None),
-            ):
-                result = build_trace_diagnostics(root)
+            trial_id = "a" * 64
+            seal = {"events_sha256": hashlib.sha256(b"").hexdigest(), "event_count": 0}
+            publish_bundle(
+                results_root=root,
+                trial_id=trial_id,
+                receipt={
+                    "trial_id": trial_id, "definition_id": "definition",
+                    "condition": {"id": "enola", "subject": "enola"},
+                    "task": {"id": "task"},
+                    "execution": {"events": seal},
+                    "measurements": {"agent": {}},
+                },
+                artifacts={
+                    "events": ("events.jsonl", b""),
+                    "events_seal": ("events-seal.json", canonical_json(seal)),
+                },
+            )
+            result = build_trace_diagnostics(root)
             self.assertEqual(result["summary"]["trace_states"], {"missing": 1})
             self.assertIsNone(result["trials"][0]["calls"])
             self.assertEqual(result["summary"]["subject_calls"], {})

@@ -17,6 +17,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from benchmarks.harness.agent_confusion import build_agent_confusion_report
 from benchmarks.harness.report import ReportError, build_report
 from benchmarks.harness.selection import (
     SelectionError,
@@ -48,9 +49,13 @@ def score(
     except SelectionError as exc:
         raise ValueError(str(exc)) from exc
     selected = {str(row["definition_id"]) for row in selected_rows}
+    confusion = build_agent_confusion_report(results, selected_definitions=selected)
     report = build_report(
         suite=suite,
         results_root=results,
+        expected_receipt_digests={
+            row["trial_id"]: row["receipt_sha256"] for row in confusion["trials"]
+        },
         selected_definitions=selected,
         require_complete=True,
         selection={
@@ -62,7 +67,8 @@ def score(
         },
     )
     return {
-        "schema": "agents-cookbook-agent-confusion-pilot.v1",
+        "schema": "evalshot.agent-confusion-pilot-report.v2",
+        "agent_confusion": confusion,
         "diagnostic_only": True,
         "draft_unapproved": True,
         "selection": {
