@@ -1,6 +1,7 @@
 {
   "id": "repository-intelligence-agent-confusion-pilot-v1",
-  "version": 3,
+  "version": 4,
+  "oracle_reviews": "qualification/oracle-reviews.json",
   "suite": "repository-intelligence",
   "tasks": [
     "freshness-00",

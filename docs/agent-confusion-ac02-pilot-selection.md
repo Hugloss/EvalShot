@@ -80,17 +80,19 @@ Hashmarks and of any trial.
 
 ## 5. Draft assembly (not frozen)
 
-[Draft revision 3](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/README.md)
+[Draft revision 4](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/README.md)
 records the source and revised task digests, commit-only history,
 bounded edit requirements, execution order and catalog probe. Revision 3 replaces an inaccessible
 source with a public task in the same family. See `provenance.json` for
-the previous task digest. No draft is frozen.
+the previous task digest. Revision 4 adds a
+[blinded review workflow](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/REVIEW.md)
+and requires two approvals per case for campaign admission. No draft is frozen.
 
 ## 6. Freeze gate (before AC03)
 
 1. New suite `agent-confusion-pilot-v1` with its own experiment
    identity. Check both the source pins and the declared changes in
-   revision 3. Source suites remain unchanged.
+   revisions 3 and 4. Source suites remain unchanged.
 2. Two independent reviewers approve case digest, ambiguity,
    feasibility and answer isolation (hidden answers isolated from
    source/history, network and workspace access); AC01 blinded

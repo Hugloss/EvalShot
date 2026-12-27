@@ -19,7 +19,8 @@ from .bundle import verify_bundle
 from .identity import canonical_json, digest, execution_id
 from .mcp_catalog import probe_subject_catalog_contracts
 from .oracle_reviews import (
-    oracle_review_path,
+    OracleReviewError,
+    admitted_review_digest,
     oracle_reviews_declared,
     validate_oracle_reviews,
 )
@@ -1106,11 +1107,9 @@ def audit_campaign(
         "subject_tool_catalog_proofs": subject_catalog_proofs,
         "task_inputs": task_inputs,
         "suite_identity": campaign_suite_identity(suite),
-        "oracle_review_sha256": (
-            hashlib.sha256(review_path.read_bytes()).hexdigest()
-            if (review_path := oracle_review_path(suite)).is_file()
-            else None
-        ),
+        "oracle_review_sha256": validate_oracle_reviews(
+            suite, require_complete=False
+        ).get("review_sha256") if oracle_reviews_declared(suite) else None,
     }
     payload["campaign_id"] = digest(payload)
     if on_progress is not None:
@@ -1157,10 +1156,9 @@ def admit_campaign(
                 raise ValueError("incomplete inventory")
         except (ValueError, KeyError, TypeError):
             raise CampaignAuthorityError("private TEST campaign rejected") from None
-    if oracle_reviews_declared(suite):
-        if on_progress is not None:
-            on_progress({"stage": "oracle-review", "status": "checking"})
-        validate_oracle_reviews(suite, require_complete=True)
+    if on_progress is not None and oracle_reviews_declared(suite):
+        on_progress({"stage": "oracle-review", "status": "checking"})
+    review_digest = admitted_review_digest(suite)
 
     try:
         exposure_contracts = validate_subject_exposure_admission_contract(
@@ -1203,6 +1201,11 @@ def admit_campaign(
             on_progress=on_progress,
             subject_catalog_proofs=subject_catalog_proofs,
         )
+        if (
+            payload.get("oracle_review_sha256") != review_digest
+            or admitted_review_digest(suite) != review_digest
+        ):
+            raise CampaignAuthorityError("oracle review authority changed during admission")
         if existing:
             if _read_manifest(directory) != payload:
                 raise CampaignAuthorityError(
@@ -1237,19 +1240,7 @@ def verify_saved_campaign(
 
     verify_campaign_suite_authority(suite=suite, campaign=observed)
 
-    if oracle_reviews_declared(suite):
-        validate_oracle_reviews(suite, require_complete=True)
-    review_path = oracle_review_path(suite)
-    try:
-        current_review = (
-            hashlib.sha256(review_path.read_bytes()).hexdigest()
-            if review_path.is_file()
-            else None
-        )
-    except OSError as exc:
-        raise CampaignAuthorityError(
-            "oracle review evidence disappeared"
-        ) from exc
+    current_review = admitted_review_digest(suite)
     if observed.get("oracle_review_sha256") != current_review:
         raise CampaignAuthorityError(
             "saved campaign oracle review authority changed"
@@ -1318,15 +1309,10 @@ def verify_trial_authority(
     observed = _read_manifest(results_root / ".campaign")
     if observed != campaign:
         raise CampaignAuthorityError("campaign authority receipt changed")
-    review_path = oracle_review_path(admission.suite)
     try:
-        review_digest = (
-            hashlib.sha256(review_path.read_bytes()).hexdigest()
-            if review_path.is_file()
-            else None
-        )
-    except OSError as exc:
-        raise CampaignAuthorityError("oracle review evidence disappeared") from exc
+        review_digest = admitted_review_digest(admission.suite)
+    except OracleReviewError as exc:
+        raise CampaignAuthorityError(str(exc)) from exc
     if review_digest != observed.get("oracle_review_sha256"):
         raise CampaignAuthorityError("oracle review authority changed before inference")
     if admission.definition_id not in observed["selected_definitions"]:

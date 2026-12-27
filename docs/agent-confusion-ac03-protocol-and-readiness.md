@@ -83,8 +83,9 @@ readiness is re-audited.
 
 1. AC01: blinded dual-review calibration recorded (needs real
    traces and two independent reviewers — neither exists here yet).
-2. AC02: `REVIEW.md` approvals by two reviewers; `provenance.json`
-   `frozen: true` in a new commit.
+2. AC02 requires two independent approvals per case and a freeze
+   bound to the reviewed evidence in a new commit. Follow the
+   [pilot review procedure](../benchmarks/suites/repository-intelligence/agent-confusion-pilot-v1/REVIEW.md).
 3. Operator: explicit model-spend approval + approved budget for
    wave 1 (and wave 2 scope).
 4. Host: native config resolving an explicit build model;

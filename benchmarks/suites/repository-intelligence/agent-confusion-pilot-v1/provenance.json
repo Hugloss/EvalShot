@@ -2,6 +2,7 @@
   "status": "draft-unapproved",
   "admission": "pending",
   "frozen": false,
+  "oracle_review_sha256": null,
   "gates_pending": [
     "two independent reviewer approvals (case digest, ambiguity, feasibility, answer isolation)",
     "AC01 blinded dual-review calibration recorded",
@@ -111,7 +112,7 @@
       "source_sha256": "24f5d26cc84fba0fb3a93702268c74ce7075d90d90bac8a67a6b5c98c744b590"
     }
   ],
-  "previous_revision": "a31d6f25406f62b634503b33868c62dee69a2092",
+  "previous_revision": "4c23b9da57d64f8c72f0b616138c9994508f94a7",
   "replacement": {
     "previous_task_id": "code_owners-00",
     "previous_task_sha256": "2437509686f86c678a17263e03f4680794ec6367632315e9e6bcff17dd07caac",

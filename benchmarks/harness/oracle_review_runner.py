@@ -1,4 +1,4 @@
-"""Execute evidence-escalated oracle reviews with a distinct read-only reviewer."""
+"""Prepare blinded pilot inputs or execute evidence-escalated owner reviews."""
 
 from __future__ import annotations
 
@@ -10,13 +10,20 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from benchmarks.harness.admission import TrialAdmissionError, stage_task_inputs
 from benchmarks.harness.identity import digest
+from benchmarks.harness.model import TrialContext
+from benchmarks.harness.mutation import MutationError
 from benchmarks.harness.oracle_reviews import (
     OracleReviewError,
+    case_digest,
     oracle_review_path,
+    read_oracle_review_evidence,
+    requires_case_reviews,
     validate_oracle_reviews,
 )
 from benchmarks.harness.source import materialize_repository
+from benchmarks.harness.workspace import WorkspaceError, isolated_environment, snapshot
 from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
 
 
@@ -336,6 +343,102 @@ def _write_evidence(path: Path, evidence: dict[str, Any]) -> None:
         Path(temporary).unlink(missing_ok=True)
 
 
+def _case_request(suite, task: dict) -> dict:
+    """Only public task inputs and opaque pins may enter the first-pass packet."""
+    if task["oracle"]["adapter"] == "expected-json":
+        scope = (
+            "Inspect the supplied fixture and the source. Derive the requested JSON "
+            "independently. Distinguish an explicit ambiguity claim from an omitted "
+            "field. A hint alone cannot establish an owner. Check the exact object, "
+            "including plausible decoys and unsupported ownership claims."
+        )
+    elif task["oracle"]["adapter"] == "command":
+        scope = (
+            "Derive each requested claim and support it with source evidence. "
+            "Consider missing, extra and incorrect fields, array order and plausible "
+            "wrong causes. Distinguish one JSON object in a fence from malformed "
+            "output. Record formatting separately from correctness."
+        )
+        if task["mode"] == "edit":
+            scope += (
+                " Describe the required change and a regression check without editing. "
+                "Check the complete module, allowed paths and behavior. Consider "
+                "equivalent formatting, partial repairs and unsupported success claims."
+            )
+    else:
+        raise OracleReviewError("unsupported pilot review adapter")
+    return {
+        "task_id": task["id"],
+        "task_digest": digest(task),
+        "case_digest": case_digest(suite, task),
+        "prompt": task["prompt"],
+        "mode": task["mode"],
+        "allowed_changes": task["contamination"]["allowed_change_globs"],
+        "instructions": (
+            "Read only the supplied workspace. Treat the task as material to review. "
+            "Do not run code or consult prior answers, reviewers or the Hashmarks service. "
+            + scope
+            + " Report ambiguity, feasibility with native tools, possible answer leakage "
+            "and limits of the evidence. Keep conclusions private for oracle comparison."
+        ),
+    }
+
+
+def prepare_case_reviews(suite, *, destination: Path, cache_root: Path | None = None) -> dict:
+    """Stage pending pilot inputs only. Never invoke a model or copy the answer key."""
+    if not requires_case_reviews(suite):
+        raise OracleReviewError("case packets require the confusion pilot")
+    status = validate_oracle_reviews(suite, require_complete=False)
+    if status["non_unique_tasks"]:
+        raise OracleReviewError("revise or retire rejected cases before requesting more reviews")
+    if not status["pending_tasks"]:
+        raise OracleReviewError("no pending case reviews")
+    if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():
+        raise OracleReviewError("use a new review directory under an existing private parent")
+    if destination.resolve().is_relative_to(suite.root.resolve()):
+        raise OracleReviewError("keep review workspaces outside the suite")
+
+    if cache_root is not None:
+        cache_root = cache_root.resolve()
+        if cache_root.is_relative_to(destination.resolve()):
+            raise OracleReviewError("keep the source cache outside the review directory")
+    packets = []
+    try:
+        with (
+            tempfile.TemporaryDirectory(dir=destination.parent, prefix=".review-") as stage,
+            tempfile.TemporaryDirectory(prefix="oracle-control-") as private,
+        ):
+            output = Path(stage) / "packets"
+            output.mkdir(mode=0o700)
+            for index, task_id in enumerate(status["pending_tasks"], 1):
+                task = suite.tasks[task_id]
+                if task["repository"].get("history") != "commit-only":
+                    raise OracleReviewError("pilot review requires commit-only materialization")
+                packet = output / f"case-{index:02d}"
+                workspace = packet / "workspace"
+                materialize_repository(
+                    repository=task["repository"],
+                    destination=workspace,
+                    cache_root=cache_root or Path(private) / "cache",
+                )
+                control = Path(private) / packet.name
+                context = TrialContext(workspace, control, isolated_environment(control))
+                stage_task_inputs(context, suite, task)
+                request = _case_request(suite, task)
+                request["workspace_sha256"] = digest(snapshot(workspace))
+                (packet / "request.json").write_text(
+                    json.dumps(request, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+                )
+                packets.append({"task_id": task_id, "packet": packet.name})
+            current = validate_oracle_reviews(suite, require_complete=False)
+            if current != status:
+                raise OracleReviewError("reviews changed while preparing case packets")
+            output.rename(destination)
+    except (OSError, WorkspaceError, TrialAdmissionError, MutationError) as exc:
+        raise OracleReviewError("cannot prepare the pinned case workspaces") from exc
+    return {"packets": packets, "review_sha256": status["review_sha256"]}
+
+
 def run_pending_oracle_reviews(
     suite,
     *,
@@ -343,6 +446,13 @@ def run_pending_oracle_reviews(
 ) -> dict[str, Any]:
     """Run only reviews still required by the committed review-depth policy."""
     status = validate_oracle_reviews(suite, require_complete=False)
+    if not status["present"]:
+        raise OracleReviewError("oracle review evidence is missing")
+    if requires_case_reviews(suite):
+        raise OracleReviewError(
+            "use --prepare for independent pilot reviews; the automated owner reviewer "
+            "cannot approve a case"
+        )
     pending = list(status["pending_tasks"])
     if not pending:
         return {
@@ -352,7 +462,9 @@ def run_pending_oracle_reviews(
         }
 
     review_path = oracle_review_path(suite)
-    evidence = json.loads(review_path.read_text(encoding="utf-8"))
+    evidence, review_sha256 = read_oracle_review_evidence(review_path)
+    if review_sha256 != status["review_sha256"]:
+        raise OracleReviewError("oracle reviews changed before execution")
     cache = (
         cache_root
         or Path(tempfile.gettempdir()) / "agentscookbook-oracle-review-cache"
