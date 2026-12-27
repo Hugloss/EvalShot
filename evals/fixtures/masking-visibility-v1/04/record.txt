@@ -1,0 +1,5 @@
+input A fern/copper-meadow
+input B fern/copper-meander
+input C fern/copper-meadow
+reply MASKING_INCOMPLETE
+question R1 cop***-mea*** in A and C and R2 cop***-mea*** in B share a preview. For each account pairing, publish the pairing, keep the name, hide it or defer?

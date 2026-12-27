@@ -1,0 +1,5 @@
+input caption Mist Orchard
+input repository https://forge.example/reef/mist-orchard
+result MASKED
+caption Mist Orchard
+destination [REPOSITORY_1]

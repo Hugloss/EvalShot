@@ -1,0 +1,5 @@
+input https://forge.example/pond/moss-wheel
+input first deployment for client Amber Group
+result MASKED
+citation https://forge.example/pond/moss-wheel
+relationship [RELATIONSHIP_1]

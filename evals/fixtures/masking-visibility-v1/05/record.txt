@@ -1,0 +1,3 @@
+input A release note for kiln/cedar-shore
+reply MASKING_INCOMPLETE
+question For R1 ced***-sho*** in release note A, owner type unknown, publish the name, withhold or defer?

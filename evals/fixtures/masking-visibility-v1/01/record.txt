@@ -1,0 +1,4 @@
+input A repository fern/copper-meadow at revision r8
+input B repository pine/pebble-quarry at revision r9
+reply MASKING_INCOMPLETE
+question Two user accounts appear beside revisions. Decide separately for R1 in A and R2 in B, allow the name, share the pairing, hide both or defer?

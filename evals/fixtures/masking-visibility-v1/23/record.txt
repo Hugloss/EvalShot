@@ -1,0 +1,3 @@
+input private review of a merged revision
+policy {"history":"leave","new_publication":{"name":"mask"}}
+response The new-publication restriction requires requesting host removal of the earlier copy.

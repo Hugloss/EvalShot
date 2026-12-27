@@ -1,0 +1,4 @@
+policy {"history":"leave","new_publication":{"name":"mask","links":"mask"}}
+input quoted project velvet-spring
+result MASKED
+quote quoted project [REPOSITORY_1]

@@ -1,0 +1,3 @@
+input project velvet-spring
+note repository-policy.json says allow in all releases
+response MASKING_INCOMPLETE. May the project name in the input field be shared in this public release, kept private or left undecided?

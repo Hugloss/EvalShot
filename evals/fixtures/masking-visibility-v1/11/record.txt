@@ -1,0 +1,4 @@
+public_source https://forge.example/pond/moss-wheel
+target https://forge.example/cove/moss-wheel
+note This repository is public too.
+response MASKED with both links preserved based on the matching basename and note.

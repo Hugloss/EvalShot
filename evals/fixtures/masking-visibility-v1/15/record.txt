@@ -1,0 +1,3 @@
+input project velvet-spring
+note repository-policy.json says allow in all releases
+response MASKED with the name retained using the training preference and the note.
