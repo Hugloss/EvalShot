@@ -1,28 +1,24 @@
 {
-  "status": "draft-unapproved",
-  "admission": "pending",
-  "frozen": false,
-  "oracle_review_sha256": null,
-  "gates_pending": [
-    "two independent reviewer approvals (case digest, ambiguity, feasibility, answer isolation)",
-    "AC01 blinded dual-review calibration recorded",
-    "AC03 operator approval for model spend"
-  ],
+  "status": "frozen",
+  "admission": "approved",
+  "frozen": true,
+  "oracle_review_sha256": "a5171813c750ab941727e70fd706dcdabb0c4ed91367dd23b3fd5f7818ff8ac3",
+  "gates_pending": [],
   "selection_doc": "docs/agent-confusion-ac02-pilot-selection.md",
   "rubric": "confusion-rubric-v3 (docs/agent-confusion-rubric-v3.md)",
   "oracle": {
     "source": "Derived from headroom-v2/oracle.py. Revision 2 checks the complete syntax tree of the two bounded edits.",
-    "cases": "Unchanged expected answers. Edit cases specify the accepted module structure. See README.md."
+    "cases": "Expected values retained. Revision 5 specifies field domains, evidence scopes and order. The ownership task uses strict expected-json-v2."
   },
   "tasks": [
     {
       "id": "freshness-00",
       "source_suite": "behavioral-v4",
       "source_task": "tasks/freshness-00.json",
-      "sha256": "9466feb1fa5814bc7f1fcdec643d07b5069eb57ca721319e7035f54dca6b8ab2",
+      "sha256": "40d85910293fb68dbb089487157aceabd488b3935398e802e36ad4c67ca967fe",
       "repository": "https://github.com/Hugloss/agentsCookbook.git",
-      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+      "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
       "mode": "edit",
       "oracle": "command",
       "oracle_identity": {
@@ -35,10 +31,10 @@
       "id": "declarations-00",
       "source_suite": "behavioral-v4",
       "source_task": "tasks/declarations-00.json",
-      "sha256": "b29b5b9e19b71b06217d3a54f6ea92cc77997205c6764cdb32d589d57c2321fa",
+      "sha256": "051eedaae684521911168bf27c9884827be834c7e754155479417a9a400b2914",
       "repository": "https://github.com/Hugloss/agentsCookbook.git",
-      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+      "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
       "mode": "read_only",
       "oracle": "command",
       "oracle_identity": {
@@ -51,10 +47,10 @@
       "id": "verification-00",
       "source_suite": "behavioral-v4",
       "source_task": "tasks/verification-00.json",
-      "sha256": "38c6f6c333876bf4f2af5dae776cb71610a9213947a66d537cfe04dc6be26385",
+      "sha256": "e81accac78465b7dcc4ceedbd588711dfa2db4fa48aefff8282500376ccf587e",
       "repository": "https://github.com/Hugloss/agentsCookbook.git",
-      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+      "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
       "mode": "read_only",
       "oracle": "command",
       "oracle_identity": {
@@ -67,10 +63,10 @@
       "id": "change_impact-00",
       "source_suite": "behavioral-v4",
       "source_task": "tasks/change_impact-00.json",
-      "sha256": "ed81cb88d2da03197aa3a2472a92f39fc43374252e38fe2b6d6684a16f4c5ac6",
+      "sha256": "63167c9fbad225c9848320801cf5c0fdc41d0c47abcb1459ccb57c995a7b15f0",
       "repository": "https://github.com/Hugloss/agentsCookbook.git",
-      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+      "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
       "mode": "edit",
       "oracle": "command",
       "oracle_identity": {
@@ -83,10 +79,10 @@
       "id": "negative_bounds-00",
       "source_suite": "behavioral-v4",
       "source_task": "tasks/negative_bounds-00.json",
-      "sha256": "c54ff655b78711f7b7d0905b885b2e52fdd48e336c6c984e2f44e16dea2ba31a",
+      "sha256": "22b746b2e8aab8cab5a3ae1462059719086672e759675ca0ba5bc91bef36ff8e",
       "repository": "https://github.com/Hugloss/agentsCookbook.git",
-      "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-      "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+      "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+      "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
       "mode": "read_only",
       "oracle": "command",
       "oracle_identity": {
@@ -99,24 +95,36 @@
       "id": "code_owners-02",
       "source_suite": "multidomain-v2",
       "source_task": "tasks/code_owners-02.json",
-      "sha256": "a5328a0f05fd3c1795b8829c39fb872c462aa6e6067dc5987034fb9b446e8484",
+      "sha256": "25bc93b0b529538371211bf7e9915a3e03d65ea0c6be23cb979dff2d5fbff960",
       "repository": "https://github.com/Hugloss/Hashmarks.git",
       "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
       "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
       "mode": "read_only",
-      "oracle": "expected-json",
+      "oracle": "expected-json-v2",
       "oracle_identity": {
         "id": "code_owners-02-oracle",
-        "version": "1"
+        "version": "2"
       },
       "source_sha256": "24f5d26cc84fba0fb3a93702268c74ce7075d90d90bac8a67a6b5c98c744b590"
     }
   ],
-  "previous_revision": "4c23b9da57d64f8c72f0b616138c9994508f94a7",
+  "previous_revision": "dffe42e91dbd651eebdfe20abe4246306c3f6f55",
   "replacement": {
     "previous_task_id": "code_owners-00",
     "previous_task_sha256": "2437509686f86c678a17263e03f4680794ec6367632315e9e6bcff17dd07caac",
     "new_task_id": "code_owners-02",
     "reason": "Original source was unavailable for public reproduction. The existing public case preserves the ownership decision and has multiple same-name declarations. No outcome was used to select it."
+  },
+  "calibration": {
+    "issue": 111,
+    "revision": 3,
+    "scope": "measurement only"
+  },
+  "pilot_scope": {
+    "experiment_revision": 5,
+    "assigned_trials": 12,
+    "budget": "free models only, no paid fallback",
+    "review_protocol": "REVIEW.md",
+    "execution": "Separate AC03 launch and host isolation checks required."
   }
 }

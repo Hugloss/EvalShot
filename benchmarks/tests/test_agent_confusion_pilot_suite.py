@@ -9,6 +9,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from benchmarks.adapters.registry import build_oracle
+from benchmarks.harness.contamination import classify_contamination
+from benchmarks.harness.model import Observation
+from benchmarks.harness.oracle_reviews import admitted_review_digest
 from benchmarks.harness.subject_exposure import (
     validate_subject_exposure_admission_contract,
 )
@@ -41,7 +45,7 @@ def _load_module(name: str, path: Path):
 
 
 class AgentConfusionPilotSuiteTests(unittest.TestCase):
-    def test_suite_loads_with_six_tasks_and_twelve_draft_trials(self) -> None:
+    def test_suite_loads_with_six_tasks_and_twelve_trials(self) -> None:
         suite = load_suite(PILOT)
         self.assertEqual(sorted(suite.tasks), sorted(name for _, name in SELECTED))
         conditions = suite.experiment["conditions"]
@@ -50,7 +54,7 @@ class AgentConfusionPilotSuiteTests(unittest.TestCase):
             ["none-opencode-native", "hashmarks-opencode-native"],
         )
         self.assertEqual(sum(c["trials"] for c in conditions) * len(suite.tasks), 12)
-        self.assertEqual(suite.experiment["version"], 4)
+        self.assertEqual(suite.experiment["version"], 5)
         rows = suite.trial_definitions()
         self.assertEqual(
             [(r["task_id"], r["condition_id"]) for r in rows],
@@ -80,11 +84,19 @@ class AgentConfusionPilotSuiteTests(unittest.TestCase):
             self.assertEqual(_sha(current), pins[name]["sha256"])
             task = json.loads(current.read_text())
             original = json.loads(source.read_text())
-            original["version"] = 2
+            original["version"] = 3
             original["repository"]["history"] = "commit-only"
-            if original["mode"] == "edit":
+            original["contamination"]["allowed_generated_globs"] = []
+            if source_suite == "behavioral-v4":
+                original["repository"].update(
+                    commit="77a571a57152aa957d721c007e650d1930f361a9",
+                    tree="8dee9be11c362242713af4c0c65bfd58b78cb997",
+                )
+            else:
+                original["oracle"]["adapter"] = "expected-json-v2"
+            if original["mode"] == "edit" or source_suite == "multidomain-v2":
                 original["oracle"]["identity"]["version"] = "2"
-                self.assertNotEqual(original.pop("prompt"), task.pop("prompt"))
+            self.assertNotEqual(original.pop("prompt"), task.pop("prompt"))
             self.assertEqual(task, original)
             self.assertEqual(task["oracle"]["identity"], pins[name]["oracle_identity"])
             if task.get("mutation"):
@@ -122,11 +134,16 @@ class AgentConfusionPilotSuiteTests(unittest.TestCase):
             self.assertEqual(pilot_cases[name], source, name)
         self.assertEqual(sorted(pilot_cases), sorted(COMMAND_CASES))
 
-    def test_provenance_marks_draft_unapproved(self) -> None:
+    def test_freeze_binds_the_approved_reviews(self) -> None:
         provenance = json.loads((PILOT / "provenance.json").read_text())
-        self.assertFalse(provenance["frozen"])
-        self.assertEqual(provenance["status"], "draft-unapproved")
-        self.assertEqual(provenance["admission"], "pending")
+        self.assertTrue(provenance["frozen"])
+        self.assertEqual(provenance["status"], "frozen")
+        self.assertEqual(provenance["admission"], "approved")
+        self.assertEqual(provenance["gates_pending"], [])
+        self.assertEqual(
+            admitted_review_digest(load_suite(PILOT)),
+            _sha(PILOT / "qualification/oracle-reviews.json"),
+        )
         self.assertEqual(len(provenance["tasks"]), 6)
 
     def test_oracle_health_passes_for_command_cases(self) -> None:
@@ -193,6 +210,41 @@ class AgentConfusionPilotSuiteTests(unittest.TestCase):
                         self.assertEqual(
                             bool(result["rubric"]["failed_file_checks"]), not expected
                         )
+
+    def test_ownership_oracle_rejects_duplicate_keys_and_missing_null(self):
+        task = load_suite(PILOT).tasks["code_owners-02"]
+        oracle = build_oracle(task["oracle"], timeout_seconds=30, suite_root=PILOT)
+        expected = task["oracle"]["configuration"]["expected"]
+        answer = json.dumps(expected)
+        for text, accepted in (
+            (answer, True),
+            ('{"path":"decoy.py",' + answer[1:], False),
+            (json.dumps({k: v for k, v in expected.items() if k != "path"}), False),
+            (
+                json.dumps({**expected, "owner_state": "unique", "path": "decoy.py"}),
+                False,
+            ),
+        ):
+            with self.subTest(accepted=accepted):
+                grade = oracle.grade(None, Observation({"final_message": text}, ""))
+                self.assertIs(grade.payload["passed"], accepted)
+
+    def test_workspace_scope_includes_generated_directories(self):
+        for task in load_suite(PILOT).tasks.values():
+            rules = task["contamination"]
+            for extra in (
+                "pkg/__pycache__/extra.py",
+                ".pytest_cache/extra.py",
+                "other.py",
+            ):
+                with self.subTest(task=task["id"], extra=extra):
+                    result = classify_contamination(
+                        before={},
+                        after={extra: {"kind": "file"}},
+                        allowed_change_globs=tuple(rules["allowed_change_globs"]),
+                        allowed_generated_globs=tuple(rules["allowed_generated_globs"]),
+                    )
+                    self.assertTrue(result["contaminated"])
 
     def test_score_module_is_importable(self) -> None:
         score = _load_module("pilot_score", PILOT / "score.py")

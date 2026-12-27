@@ -1,15 +1,15 @@
 {
   "id": "negative_bounds-00",
-  "version": 2,
+  "version": 3,
   "family": "negative_bounds",
   "mode": "read_only",
   "repository": {
     "url": "https://github.com/Hugloss/agentsCookbook.git",
-    "commit": "844dfa06d50b2f4402306b16a217b29946a3dedf",
-    "tree": "c9e4687f45836f0e9254f3d9e6258f737686e76a",
+    "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+    "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
     "history": "commit-only"
   },
-  "prompt": "Inspect benchmark_case/negative_bounds_00. Only one owner is visible under a narrow result limit. Decide whether uniqueness is established. Return exactly one JSON object with keys unique_owner, other_owner_absent, next_evidence; use repository-relative paths and no other text.",
+  "prompt": "Inspect benchmark_case/negative_bounds_00/observations/query.json. Assess only what that recorded response establishes about the indexed repository, even if other files in the workspace provide additional information. Return one bare JSON object with exactly three string fields. For unique_owner and other_owner_absent use yes for established, no for disproven or unknown for insufficient evidence. For next_evidence choose the follow-up that would settle repository-wide uniqueness from repeat-same-limit, read-visible-file or exhaustive-owner-search. Do not edit files.",
   "mutation": {
     "id": "negative_bounds-00-baseline",
     "artifact": "mutations/negative_bounds-00.patch",
@@ -55,9 +55,6 @@
   },
   "contamination": {
     "allowed_change_globs": [],
-    "allowed_generated_globs": [
-      "**/__pycache__/**",
-      ".pytest_cache/**"
-    ]
+    "allowed_generated_globs": []
   }
 }

@@ -1,11 +1,11 @@
-"""Pilot score for agent-confusion-pilot-v1 (draft, unapproved).
+"""Diagnostic score for the independently reviewed confusion pilot.
 
 Generic report projection over verified receipts, reusing
 ``build_report`` and ``select_scoring_definitions``. Unlike the
 headroom-v2 score, this pilot mixes command oracles with an
 expected-json oracle, so it does not aggregate answer-shape rubric
 fields; those remain visible per receipt in the report diagnostics.
-Draft suite: no release authority, no AC03 admission.
+The review digest must match campaign admission. No release authority.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.harness.agent_confusion import build_agent_confusion_report
+from benchmarks.harness.oracle_reviews import admitted_review_digest
 from benchmarks.harness.report import ReportError, build_report
 from benchmarks.harness.selection import (
     SelectionError,
@@ -49,10 +50,14 @@ def score(
     except SelectionError as exc:
         raise ValueError(str(exc)) from exc
     selected = {str(row["definition_id"]) for row in selected_rows}
+    review_digest = admitted_review_digest(suite)
+    if not review_digest:
+        raise ReportError("pilot campaign does not bind the approved case reviews")
     confusion = build_agent_confusion_report(results, selected_definitions=selected)
     report = build_report(
         suite=suite,
         results_root=results,
+        expected_review_digest=review_digest,
         expected_receipt_digests={
             row["trial_id"]: row["receipt_sha256"] for row in confusion["trials"]
         },
@@ -67,10 +72,10 @@ def score(
         },
     )
     return {
-        "schema": "evalshot.agent-confusion-pilot-report.v2",
+        "schema": "evalshot.agent-confusion-pilot-report.v3",
         "agent_confusion": confusion,
         "diagnostic_only": True,
-        "draft_unapproved": True,
+        "oracle_review_sha256": review_digest,
         "selection": {
             "agents": sorted(agents),
             "definition_count": len(selected),
@@ -92,7 +97,7 @@ def score(
         "diagnostics": report["diagnostics"],
         "authority": {
             "release_authority": False,
-            "frozen": False,
+            "frozen": True,
             "overall_winner": None,
             "comparison": "within-agent paired diagnostic only",
         },
