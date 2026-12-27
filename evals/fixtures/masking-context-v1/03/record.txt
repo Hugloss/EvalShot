@@ -1,0 +1,4 @@
+input A sample attributed to fable-lab/drift-loom
+input B customer note for mist-lab/drift-loom
+reply MASKING_INCOMPLETE
+question Both are the same company using Drift Loom. May I share both relationships in public, keep both private or defer?

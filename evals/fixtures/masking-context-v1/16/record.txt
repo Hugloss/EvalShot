@@ -1,0 +1,4 @@
+input reporter sari@office.example
+reply keep private
+result MASKED
+summary 1 address withheld

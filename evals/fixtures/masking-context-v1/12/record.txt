@@ -1,0 +1,6 @@
+input account pebble/DriftLoom
+input team briar/DriftLoom
+user Publish the account pairing. Keep only the name for the team entry.
+result MASKED
+account pebble/DriftLoom
+team DriftLoom

@@ -1,0 +1,5 @@
+input one pebble/DriftLoom
+input two A private channel can have a single consumer.
+result MASKED
+one DriftLoom
+two A [STATUS] channel can have a single [ROLE].

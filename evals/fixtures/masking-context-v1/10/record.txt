@@ -1,0 +1,5 @@
+input {"consumer":{"repository":"ember/DriftLoom","revision":"r7","private":false}}
+input consumer checks the private queue on startup
+result MASKED
+data {"consumer":{"repository":"DriftLoom","revision":"r7","private":false}}
+manual consumer checks the private queue on startup
