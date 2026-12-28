@@ -46,6 +46,11 @@ A pilot approval applies only to its original case and interpretation.
 
 ## AC05 repair and verification
 
+The [AC05 controls and replay](agent-confusion-ac05-controls.md) record
+the subsequent review of these twelve obligations, including two bad
+repairs that pass the focused regression and a fault missed by the selected
+test. These controls do not confer family qualification.
+
 | Definition | Obligation | Candidate or counterexample | Fit | Evidence limit and required control |
 | --- | --- | --- | --- | --- |
 | MOD001 | Fix canonical implementation | `agent-confusion-pilot-v1/change_impact-00`, `heldout-v1/repair-partial-receipt-regression` | mapped | The pilot checks the owning module structurally. Reject test-only workarounds and require unchanged behavior outside the fix. |
