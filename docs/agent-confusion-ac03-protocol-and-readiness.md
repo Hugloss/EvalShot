@@ -1,5 +1,8 @@
 # AC03 — Matched native-vs-Hashmarks pilot: V0 protocol and readiness
 
+See the [revision 5 disposition](agent-confusion-ac03-wave1.md) for the
+completed local comparison and the separate hosted interruption.
+
 This is the historical V0 proposal. See the [corrected admission
 audit](agent-confusion-ac03-admission-audit.md) and [unqualified
 investigation](agent-confusion-ac03-wave1-unapproved-run.md).

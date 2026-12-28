@@ -19,6 +19,9 @@ uv run --no-project python -m benchmarks.harness.availability_study \
 Version 3 preserves unknown outcomes when a command oracle returns an
 ungradeable or contradictory nested rubric. This matches the confusion
 report and leaves earlier reports and sealed task verdicts unchanged.
+The study reads the trace bytes verified with each receipt and checks the
+selected receipt digests against the canonical report. A changed selection
+or replaced receipt between reads prevents publication.
 
 The schema is `evalshot.native-availability-study.v3`. The command reuses bundle,
 campaign, scoring and runtime-comparability checks. It requires matching tasks,

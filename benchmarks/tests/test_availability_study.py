@@ -21,9 +21,10 @@ from benchmarks.harness.availability_study import (
 )
 from benchmarks.harness.identity import digest
 from benchmarks.harness.campaign_authority import campaign_suite_identity
+from benchmarks.harness.bundle import VerifiedBundle
 from benchmarks.harness.bundle_writer import publish_bundle
 from benchmarks.harness.identity import canonical_json
-from benchmarks.harness.report import ReportError
+from benchmarks.harness.report import ReportError, _verified_bundles
 from benchmarks.harness.suite import SuiteDefinition
 from benchmarks.adapters.codex import _metrics, parse_codex_jsonl
 from benchmarks.adapters.oracles import observe_repository_location, score_repository_location
@@ -654,7 +655,14 @@ class AvailabilityStudyTests(unittest.TestCase):
             canonical = {"campaign_qualification": {"evidence_tainted": tainted, "subject_exposure": {"status": "FAIL"}}}
             # Existing canonical report/bundle validation is tested independently;
             # these seams isolate study semantics from publication scaffolding.
-            with patch("benchmarks.harness.availability_study._receipts", return_value=receipts), \
+            bundles = [
+                VerifiedBundle(r, digest(r), (root / r["trial_id"] / "trace.jsonl").read_bytes())
+                for r in receipts
+            ]
+            # Only the checked snapshot is available to this projection.
+            for path in root.glob("trial-*/trace.jsonl"):
+                path.unlink()
+            with patch("benchmarks.harness.availability_study._verified_bundles", return_value=bundles), \
                  patch("benchmarks.harness.availability_study.build_report", return_value=canonical), \
                  patch("benchmarks.harness.availability_study.read_campaign", return_value=manifest):
                 return build_availability_study(suite=frozen, results_root=root,
@@ -922,6 +930,19 @@ class AvailabilityStudyTests(unittest.TestCase):
             report = build_availability_study(suite=frozen, results_root=root, baseline_condition="bare", available_condition="available")
             self.assertTrue(report["study_measurement_qualified"])
             self.assertEqual(report["historical_subject_use_qualification"], "FAIL")
+            # A replacement between the companion and canonical reads
+            # must fail even when the new bundle validates independently.
+            def changed_snapshot(path):
+                for bundle in _verified_bundles(path):
+                    other = dict(bundle.receipt, reason="different generation")
+                    yield VerifiedBundle(other, digest(other), bundle.agent_trace)
+
+            with patch("benchmarks.harness.availability_study._verified_bundles", changed_snapshot):
+                with self.assertRaisesRegex(ReportError, "differ from the companion report"):
+                    build_availability_study(
+                        suite=frozen, results_root=root,
+                        baseline_condition="bare", available_condition="available",
+                    )
             (root / "trial-0/agent-trace.jsonl").write_text("tampered", encoding="utf-8")
             with self.assertRaisesRegex(ReportError, "invalid published result bundle"):
                 build_availability_study(suite=frozen, results_root=root, baseline_condition="bare", available_condition="available")
