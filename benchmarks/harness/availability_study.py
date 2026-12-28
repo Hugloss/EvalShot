@@ -30,12 +30,14 @@ from benchmarks.harness.campaign_authority import (
     verify_campaign_suite_authority,
 )
 from benchmarks.harness.identity import digest
-from benchmarks.harness.report import ReportError, _receipts, _semantic_success, build_report
+from benchmarks.harness.report import (
+    ReportError, _native_semantic_success, _verified_bundles, build_report,
+)
 from benchmarks.harness.suite import SuiteDefinition, load_suite
 from benchmarks.tool_routing import classify_tool, is_subject_tool
 
 
-SCHEMA = "evalshot.native-availability-study.v2"
+SCHEMA = "evalshot.native-availability-study.v3"
 
 
 
@@ -514,43 +516,54 @@ def build_availability_study(
     if assignment_sets[0] != assignment_sets[1]:
         raise ReportError("availability conditions must select identical task/replicate assignments")
     selected = {d["definition_id"] for d in expected}
+    # Project only the bytes verified with each receipt. The canonical
+    # read below must see the same trial population and receipt digests.
+    receipts = {}
+    observations = {}
+    for bundle in _verified_bundles(results_root):
+        receipt = bundle.receipt
+        key = receipt["definition_id"]
+        if key not in selected:
+            continue
+        if key in receipts:
+            raise ReportError("multiple executions found for frozen definition")
+        receipts[key] = receipt
+        terminal = receipt.get("execution", {}).get("agent_terminal")
+        observations[key] = inspect_native_trace(
+            (bundle.agent_trace or b"").decode("utf-8"),
+            adapter=str(adapter), subject="hashmarks",
+            terminal_complete=isinstance(terminal, dict) and terminal.get("type") == "turn.completed",
+        )
     canonical = build_report(
         suite=suite, results_root=results_root, require_complete=False,
         selected_definitions=selected,
+        expected_receipt_digests={r["trial_id"]: digest(r) for r in receipts.values()},
     )
     campaign = read_campaign(results_root)
     verify_campaign_suite_authority(suite=suite, campaign=campaign)
     if not selected.issubset(set(campaign.get("selected_definitions", []))):
         raise ReportError("availability assignments exceed the frozen campaign")
-    # The ordinary report already validates bundles, launch claims, frozen plan,
-    # scoring/comparability and authority epochs. Its use-required policy remains.
-    receipts = {r["definition_id"]: r for r in _receipts(results_root) if r["definition_id"] in selected}
     catalog = _catalog_observed(campaign, "hashmarks")
     rows = []
     for definition in expected:
         receipt = receipts.get(definition["definition_id"])
-        observation = inspect_native_trace("", adapter=str(adapter), subject="hashmarks", terminal_complete=False)
         issues = []
         success = None
         if receipt is None:
             issues.append("missing-assigned-trial")
+            observation = inspect_native_trace(
+                "", adapter=str(adapter), subject="hashmarks", terminal_complete=False,
+            )
         else:
             execution = receipt.get("execution", {})
             if execution.get("campaign_id") != campaign["campaign_id"]:
                 issues.append("trial-campaign-binding-unproven")
-            evidence = execution.get("artifacts", {}).get("agent_trace")
-            if isinstance(evidence, dict):
-                terminal = execution.get("agent_terminal")
-                observation = inspect_native_trace(
-                    (results_root / receipt["trial_id"] / evidence["path"]).read_text(encoding="utf-8"),
-                    adapter=str(adapter), subject="hashmarks",
-                    terminal_complete=isinstance(terminal, dict) and terminal.get("type") == "turn.completed",
-                )
+            observation = observations[definition["definition_id"]]
             if observation["trace_state"] != "COMPLETE_MCP_TELEMETRY":
                 issues.append("native-mcp-telemetry-incomplete")
             if observation["final_answer"] != execution.get("agent_answer") or observation["final_answer"] is None:
                 issues.append("native-answer-receipt-join-unproven")
-            success = _semantic_success(receipt, require_oracle_outcome=True)
+            success = _native_semantic_success(receipt)
             if definition["condition_id"] == available_condition:
                 if not catalog:
                     issues.append("admitted-server-catalog-unproven")

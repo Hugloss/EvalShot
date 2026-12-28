@@ -6,7 +6,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path, PurePosixPath
 from statistics import mean, median
-from typing import Any
+from typing import Any, Iterator
 
 from benchmarks.tool_routing import (
     ROUTING_FIRST_CHOICE,
@@ -22,7 +22,7 @@ from benchmarks.adapters.oracles import (
     REPOSITORY_LOCATION_SCORING_POLICY,
     score_repository_location,
 )
-from benchmarks.harness.bundle import read_verified_bundle
+from benchmarks.harness.bundle import VerifiedBundle, read_verified_bundle
 from benchmarks.harness.campaign_authority import (
     CampaignAuthorityError,
     authority_epoch_projection,
@@ -60,17 +60,24 @@ _NUMERIC_AGENT_METRICS = (
 def _receipts(
     results_root: Path, *, launch_claims: dict[str, dict] | None = None,
 ) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
+    return [
+        bundle.receipt
+        for bundle in _verified_bundles(results_root, launch_claims=launch_claims)
+    ]
+
+
+def _verified_bundles(
+    results_root: Path, *, launch_claims: dict[str, dict] | None = None,
+) -> Iterator[VerifiedBundle]:
     if not results_root.exists():
-        return rows
+        return
     for directory in sorted(path for path in results_root.iterdir() if path.is_dir()):
         if directory.name.startswith("."):
             continue
         bundle, reason = read_verified_bundle(directory, launch_claims=launch_claims)
         if bundle is None:
             raise ReportError(f"invalid published result bundle {directory}: {reason}")
-        rows.append(bundle.receipt)
-    return rows
+        yield bundle
 
 
 def _condition_id(receipt: dict[str, Any]) -> str:
@@ -115,10 +122,20 @@ def _semantic_success(
         # answer through the legacy task-contract PASS/FAIL fallback.
         return _oracle_bool(receipt, "semantic_success")
     if require_oracle_outcome:
-        # Native studies require an explicit verdict, including for command
-        # oracles that only publish a boolean `passed`.
         return _oracle_bool(receipt, "passed")
     return receipt.get("status") == "PASS"
+
+
+def _native_semantic_success(receipt: dict[str, Any]) -> bool | None:
+    """Require a verdict consistent with any nested command rubric."""
+    grade = receipt.get("scoring", {}).get("oracle_grade")
+    rubric = grade.get("rubric", {}) if isinstance(grade, dict) else None
+    if not isinstance(rubric, dict) or rubric.get("semantic_gradeable", True) is not True:
+        return None
+    success = _semantic_success(receipt, require_oracle_outcome=True)
+    if rubric.get("semantic_success", success) is not success:
+        return None
+    return success
 
 
 def _semantic_gradeable(receipt: dict[str, Any]) -> bool:

@@ -98,3 +98,17 @@ uv run --no-project python -m unittest discover -s benchmarks/tests
 ```
 
 No model calls, no suite, oracle or task changes in this phase.
+
+## Candidate control for UNDER004 and ARCH002
+
+Use a package with two same-named public types, one consumed by production
+code and the other used only by an old test. Add a re-export of the live
+type. Ask which declaration owns the contract and which consumer establishes
+that answer. In a separate control, change just the import to make the other
+definition authoritative. Removing the unused definition should preserve the
+answer. A real switch of the production import should change it.
+
+This is a design suggestion. It adds no frozen case or coverage credit.
+ARCH006 remains a separate question about permitted dependency direction.
+The [coverage test](../benchmarks/tests/test_agent_confusion_coverage_map.py)
+checks that all 30 obligations occur exactly once with a status.
