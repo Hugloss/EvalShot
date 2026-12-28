@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import socket
 import traceback
 from collections import Counter
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ from benchmarks.adapters.runtime import (
     resolve_native_executable,
 )
 from benchmarks.harness.identity import canonical_json
+from benchmarks.harness.native_bwrap_execution import runtime_mount_argv
 from benchmarks.harness.runtime_authority import PROCESS_SUBSTRATE_ENV_KEYS
 from benchmarks.harness.tool_results import result_bytes, tool_result_evidence
 from benchmarks.harness.model import (
@@ -327,6 +329,15 @@ def _native_environment(context: TrialContext) -> dict[str, str]:
         value = context.environment.get(name)
         if value:
             environment[name] = value
+    isolation = context.environment.get("BENCHMARK_OPENCODE_ISOLATION")
+    if isolation is not None:
+        if isolation != "loopback-only":
+            raise ValueError("unsupported OpenCode isolation mode")
+        environment["BENCHMARK_OPENCODE_ISOLATION"] = isolation
+        # The operator supplies a separate network namespace and model
+        # endpoint. Neither host credentials nor a user config tree is mounted.
+        environment["HOME"] = str(context.control_root / "_environment/home")
+        environment["XDG_CONFIG_HOME"] = str(context.control_root / "_environment/xdg-config")
     return environment
 
 
@@ -648,6 +659,44 @@ def _metrics(
     return metrics
 
 
+def _loopback_mounts(
+    context: TrialContext, environment: dict[str, str], args: tuple[str, ...],
+) -> tuple[str, ...]:
+    """Keep the caller's loopback-only network and expose just this trial."""
+    if [name for _, name in socket.if_nameindex()] != ["lo"]:
+        raise ValueError("OpenCode requires an operator-provided loopback-only namespace")
+    control = context.control_root
+    state = control / "_environment"
+    mounts = [
+        "--unshare-all", "--share-net", "--new-session",
+        *runtime_mount_argv(), "--proc", "/proc", "--dev", "/dev",
+        "--bind", str(state / "tmp"), "/tmp",
+        "--bind", str(state), str(state),
+        "--bind", str(context.workspace), str(context.workspace),
+        "--ro-bind", str(_RUNTIME_SCRIPT), str(_RUNTIME_SCRIPT),
+    ]
+    executable = environment["OPENCODE_BIN"]
+    if not Path(executable).is_relative_to("/usr"):
+        mounts.extend(("--ro-bind", executable, executable))
+    if "--prompt-file" in args:
+        prompt = str(control / "opencode-prompt.txt")
+        mounts.extend(("--ro-bind", prompt, prompt))
+    if "--benchmark-exposure-file" in args:
+        if context.environment.get("HASHMARKS_BENCH_SOURCE") is None:
+            raise ValueError("isolated OpenCode requires a pinned Hashmarks installation")
+        installation = Path(context.environment["HASHMARKS_BENCH_SOURCE"]).resolve() / ".venv"
+        if installation.is_symlink() or not (installation / "bin/hashmarks").is_file():
+            raise ValueError("isolated Hashmarks installation is unavailable")
+        exposure = str(control / "opencode-benchmark-exposure.json")
+        subject_state = str(control / "hashmarks-state")
+        mounts.extend((
+            "--ro-bind", str(installation), str(installation),
+            "--ro-bind", exposure, exposure,
+            "--bind", subject_state, subject_state,
+        ))
+    return (*mounts, "--chdir", str(context.workspace))
+
+
 def _runtime_call(
     context: TrialContext,
     *,
@@ -665,9 +714,7 @@ def _runtime_call(
     node = resolve_native_executable(context, "node")
     if node is None:
         raise ValueError("node is not available on the native PATH")
-    argv = (
-        environment["BWRAP_BIN"],
-        "--die-with-parent",
+    mounts = (
         "--bind", "/", "/",
         "--bind", str(scratch), "/tmp",
         # Readiness uses a workspace and control root below host /tmp. Preserve
@@ -678,6 +725,15 @@ def _runtime_call(
           if context.control_root.is_relative_to("/tmp") else ()),
         "--proc", "/proc",
         "--dev-bind", "/dev", "/dev",
+    )
+    if "BENCHMARK_OPENCODE_ISOLATION" in environment:
+        if environment["BENCHMARK_OPENCODE_ISOLATION"] != "loopback-only":
+            raise ValueError("unsupported OpenCode isolation mode")
+        mounts = _loopback_mounts(context, environment, args)
+    argv = (
+        environment["BWRAP_BIN"],
+        "--die-with-parent",
+        *mounts,
         "--",
         node, str(_RUNTIME_SCRIPT), *args,
     )
@@ -946,9 +1002,12 @@ class OpenCodeNativeAgent:
             "method": workspace_binding.get("method"),
             "reason_code": workspace_binding.get("reason_code"),
         }
-        bwrap_path = Path(_native_environment(context)["BWRAP_BIN"])
+        native_env = _native_environment(context)
+        bwrap_path = Path(native_env["BWRAP_BIN"])
+        isolation = native_env.get("BENCHMARK_OPENCODE_ISOLATION")
         evidence = {
             "runtime_contract": "agents-cookbook-opencode-runtime/v7",
+            **({"isolation_mode": isolation} if isolation else {}),
             "opencode_executable_path": executable.payload.get("resolved_path"),
             "opencode_executable_sha256": executable.payload.get("executable_sha256"),
             "opencode_version": executable.payload.get("version"),
@@ -1019,6 +1078,7 @@ class OpenCodeNativeAgent:
                 "model": model,
                 "provider": provider,
                 "native_config_sha256": evidence["native_config_sha256"],
+                **({"native_state_isolation": isolation} if isolation else {}),
                 "native_mcp_servers": evidence["native_mcp_servers"],
                 "base_config_source": "fresh",
                 "workspace_binding": workspace_binding,
@@ -1061,6 +1121,8 @@ class OpenCodeNativeAgent:
     ) -> Observation:
         evidence = self._load_prepared(context)
         environment = _native_environment(context)
+        if evidence.get("isolation_mode") != environment.get("BENCHMARK_OPENCODE_ISOLATION"):
+            raise ValueError("OpenCode isolation mode changed after admission")
         admitted_source_identity_sha256 = evidence.get(
             "subject_source_identity_sha256"
         )

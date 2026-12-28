@@ -115,10 +115,20 @@ def _semantic_success(
         # answer through the legacy task-contract PASS/FAIL fallback.
         return _oracle_bool(receipt, "semantic_success")
     if require_oracle_outcome:
-        # Native studies require an explicit verdict, including for command
-        # oracles that only publish a boolean `passed`.
         return _oracle_bool(receipt, "passed")
     return receipt.get("status") == "PASS"
+
+
+def _native_semantic_success(receipt: dict[str, Any]) -> bool | None:
+    """Require a verdict consistent with any nested command rubric."""
+    grade = receipt.get("scoring", {}).get("oracle_grade")
+    rubric = grade.get("rubric", {}) if isinstance(grade, dict) else None
+    if not isinstance(rubric, dict) or rubric.get("semantic_gradeable", True) is not True:
+        return None
+    success = _semantic_success(receipt, require_oracle_outcome=True)
+    if rubric.get("semantic_success", success) is not success:
+        return None
+    return success
 
 
 def _semantic_gradeable(receipt: dict[str, Any]) -> bool:

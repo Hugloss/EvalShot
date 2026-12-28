@@ -679,7 +679,7 @@ class AvailabilityStudyTests(unittest.TestCase):
 
     def test_ungradeable_baseline_cannot_establish_a_measured_gain(self):
         study = self.report(baseline_answer="{}")
-        self.assertEqual(study["schema"], "evalshot.native-availability-study.v2")
+        self.assertEqual(study["schema"], "evalshot.native-availability-study.v3")
         primary = study["primary_availability_intention_to_treat"]
         bare = primary["conditions"]["bare"]
         self.assertEqual(bare["assigned_trials"], 2)
@@ -694,6 +694,18 @@ class AvailabilityStudyTests(unittest.TestCase):
             [row["issues"] for row in study["trials"] if row["condition_id"] == "bare"],
             [["oracle-outcome-unknown"]] * 2,
         )
+
+    def test_nested_command_rubric_cannot_turn_unknown_into_a_gain(self):
+        for rubric in (None, {"semantic_gradeable": False}, {"semantic_success": None},
+                       {"semantic_success": True}):
+            with self.subTest(rubric=rubric):
+                study = self.report(baseline_grade={
+                    "valid": True, "passed": False, "rubric": rubric,
+                })
+                primary = study["primary_availability_intention_to_treat"]
+                self.assertEqual(primary["conditions"]["bare"]["unknown_outcomes"], 2)
+                self.assertEqual(primary["known_pair_deltas"], 0)
+                self.assertIsNone(primary["mean_paired_delta"])
 
     def test_gradeable_wrong_location_still_counts_as_a_failure(self):
         study = self.report(baseline_answer='{"path":"other.py","symbol":"resolve"}')

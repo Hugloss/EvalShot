@@ -197,6 +197,23 @@ The Makefile passes only `.env` and fixed smoke task selectors to the CLI. The c
 
 OpenCode benchmark trials use one task prompt and preserve the native host/provider compaction policy. EvalShot does not choose a context reserve or impose a separate model-limit threshold; admission verifies that the subject overlay preserves the observed policy. Missing token limits remain unknown. OpenCode runs inside a Bubblewrap mount namespace with `/tmp` bound to the isolated trial `$TMPDIR`; both overlay paths therefore reach the same trial scratch directory. The runtime verifies that mount before granting `/tmp` access. Bubblewrap must be installed for native OpenCode benchmark trials. The shared trial prompt directs temporary work to `$TMPDIR`. These execution changes are versioned separately from earlier single-turn receipts. Model/provider and repository-local native config remain observed and frozen. Every model invocation gets a unique operation ID in its session title, and session discovery rejects sessions older than that operation's start time. Native OpenCode config, executable bytes, selected-subject runtime identity, and source-backed subject identity are revalidated around execution; a generation change makes the result incomplete. After a successful OpenCode process exits, the shared runtime may boundedly reread the same session export while terminal text is being persisted. This does not invoke the model again and leaves a genuinely textless session incomplete after the observation bound. A nonzero OpenCode CLI exit can be treated as complete only when the raw event stream shows a context overflow, a compaction continuation, and a later stopped assistant turn whose text matches the final exported assistant message; the original exit status remains in the receipt.
 
+For a local OpenCode endpoint, the operator can opt into stricter mounts.
+Pass `BENCHMARK_OPENCODE_ISOLATION=loopback-only` through
+`BENCHMARK_PASSTHROUGH_ENV_KEYS` along with the explicit
+`OPENCODE_CONFIG_CONTENT`. Supply a private network namespace with only
+loopback and the selected local service. The adapter rejects other interfaces
+and shares this operator network with the child. Any services in that
+namespace remain reachable. Check the actual network and filesystem from a
+child before admission. This mode does not attest exclusive egress.
+
+Use a disposable home and no credential passthrough. In this mode the child
+uses trial-local home and XDG state. The runtime mounts system roots read-only,
+the OpenCode executable and runtime script, trial scratch, workspace and prompt.
+For Hashmarks it also mounts the exposure file, writable trial state and
+the selected source's read-only, non-editable `.venv` installation. Keep
+evaluator files, credentials, history and results outside all mounted roots.
+The default scratch-only mode still exposes the host filesystem.
+
 `benchmark-check` answers only **“can each suite agent/subject combination be wired on this machine right now?”** For held-out v1 it checks Codex and OpenCode with bare tools, Hashmarks, and Enola: six pair outcomes, independent of `BENCHMARK_AGENT`. OpenCode's assisted probes supply a live stdio connection check. Only when that connection fails does readiness launch the selected MCP executable and args in the selected cwd and environment with stdin closed and a five-second bound, solely to capture a direct startup failure. A clean exit after stdin closes is inconclusive and adds no diagnostic. Codex readiness proves its native config plus the exact ephemeral subject exposure without invoking a model; it is reported as ready rather than falsely labelled connected. No readiness command retries automatically.
 
 `benchmark-check-all` is an optional intentionally expensive diagnostic: it preflights every frozen definition for the explicitly selected agents. It is not a prerequisite for `make benchmark`, `make benchmark-new`, or `make benchmark-resume`. Held-out v1 has 108 definitions for one agent or 216 when both are listed.

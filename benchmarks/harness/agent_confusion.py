@@ -29,7 +29,7 @@ from .report import (
     ReportError,
     _check_localization_grades,
     _pair_input_id,
-    _semantic_success,
+    _native_semantic_success,
     repository_location_outcome_topology,
 )
 from .trace_diagnostics import (
@@ -563,20 +563,7 @@ def classify_trial(
         final, telemetry = None, "UNKNOWN"
     observable = telemetry == "COMPLETE_MCP_TELEMETRY"
     joined = observable and final is not None and final == execution.get("agent_answer")
-    grade = receipt.get("scoring", {}).get("oracle_grade")
-    # Lexigram carries these observations inside its rubric. A failed
-    # command can represent an ungradeable answer, not a wrong decision.
-    rubric = grade.get("rubric", {}) if isinstance(grade, dict) else None
-    semantic_success = (
-        _semantic_success(receipt, require_oracle_outcome=True)
-        if isinstance(rubric, dict) and rubric.get("semantic_gradeable", True) is True
-        else None
-    )
-    if (
-        semantic_success is not None
-        and rubric.get("semantic_success", semantic_success) is not semantic_success
-    ):
-        semantic_success = None
+    semantic_success = _native_semantic_success(receipt)
     answers = _answer_signals(receipt, joined=joined, success=semantic_success)
     categories: list[dict[str, Any]] = []
     for category in CATEGORIES:
