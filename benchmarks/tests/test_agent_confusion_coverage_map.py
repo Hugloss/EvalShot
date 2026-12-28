@@ -25,6 +25,7 @@ class CoverageMapTests(unittest.TestCase):
             for number in range(1, 7)
         }
         seen = Counter()
+        fits = {"AC04": Counter(), "AC05": Counter()}
         suites = {}
         for line in MAP.read_text(encoding="utf-8").splitlines():
             if not re.match(r"^\|\s*[A-Z]+[0-9]+\s*\|", line):
@@ -35,6 +36,8 @@ class CoverageMapTests(unittest.TestCase):
             key, obligation, candidates, fit, control = cells
             self.assertIn(fit, {"gap", "partial", "mapped"}, line)
             seen[key] += 1
+            group = "AC05" if key.startswith(("MOD", "VERIFY")) else "AC04"
+            fits[group][fit] += 1
             if key == "ARCH006":
                 self.assertIn("boundary", obligation.lower())
                 self.assertIn("direction", obligation.lower())
@@ -57,6 +60,8 @@ class CoverageMapTests(unittest.TestCase):
                 if key.startswith("MOD"):
                     self.assertIn("edit", modes, line)
         self.assertEqual(seen, Counter(expected))
+        self.assertEqual(fits["AC04"], Counter(partial=10, gap=7, mapped=1))
+        self.assertEqual(fits["AC05"], Counter(partial=5, gap=5, mapped=2))
 
     def test_strict_owner_control_rejects_conflicting_and_partial_answers(self):
         # Exercise the existing strict adapter before proposing reuse. Never
@@ -89,5 +94,238 @@ class CoverageMapTests(unittest.TestCase):
                     ('{"path":"decoy.py",' + correct[1:], False),
                 ):
                     result = oracle.grade(context, Observation({"final_message": answer}, ""))
+                    self.assertIs(result.payload["valid"], True)
+                    self.assertIs(result.payload["passed"], passes)
+
+
+DRAFT = SUITES / "agent-confusion-draft-v1"
+
+
+class DraftSuiteTests(unittest.TestCase):
+    def test_suite_loads_and_plans_three_matched_pairs(self):
+        suite = load_suite(DRAFT)
+        self.assertEqual(
+            set(suite.tasks),
+            {"under004-reexport-00", "under004-reexport-01", "flow006-affected-00"},
+        )
+        trials = suite.trial_definitions()
+        self.assertEqual(len(trials), 6)
+        self.assertEqual(
+            {t["condition_id"] for t in trials},
+            {"none-opencode-native", "hashmarks-opencode-native"},
+        )
+        bare, assisted = "none-opencode-native", "hashmarks-opencode-native"
+        self.assertEqual(
+            [(t["task_id"], t["condition_id"], t["replicate_id"]) for t in trials],
+            [
+                (task, arm, 1)
+                for i, task in enumerate(suite.experiment["tasks"])
+                for arm in ((assisted, bare) if i % 2 else (bare, assisted))
+            ],
+        )
+        sources = {
+            t["repository"]["url"]
+            for t in suite.tasks.values()
+            if t["family"] == "under004"
+        }
+        self.assertEqual(len(sources), 2)
+
+    def test_draft_is_not_admissible(self):
+        from dataclasses import replace
+
+        from benchmarks.harness.oracle_reviews import (
+            OracleReviewError,
+            admitted_review_digest,
+            validate_oracle_reviews,
+        )
+
+        suite = load_suite(DRAFT)
+        reviews = validate_oracle_reviews(suite, require_complete=False)
+        self.assertEqual(reviews["approved_tasks"], 0)
+        self.assertFalse(reviews["admission_approved"])
+        with self.assertRaisesRegex(OracleReviewError, "reviews incomplete"):
+            admitted_review_digest(suite)
+        stripped = dict(suite.experiment)
+        del stripped["oracle_reviews"]
+        with self.assertRaisesRegex(OracleReviewError, "requires declared"):
+            admitted_review_digest(replace(suite, experiment=stripped))
+
+    def test_no_prompt_supplies_an_answer_path_even_across_tasks(self):
+        suite = load_suite(DRAFT)
+        for task in suite.tasks.values():
+            self.assertEqual(task["repository"]["history"], "commit-only")
+            expected = task["oracle"]["configuration"]["expected"]
+            for value in expected.values():
+                for path in value if isinstance(value, list) else [value]:
+                    if path.endswith(".py"):
+                        for other in suite.tasks.values():
+                            self.assertNotIn(path, other["prompt"])
+
+    def test_strict_oracle_distinguishes_implementation_from_reexport(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            control = root / "control"
+            context = TrialContext(root, control, isolated_environment(control))
+            suite = load_suite(DRAFT)
+            task = suite.tasks["under004-reexport-00"]
+            oracle = build_oracle(
+                task["oracle"], timeout_seconds=30, suite_root=suite.root
+            )
+            expected = task["oracle"]["configuration"]["expected"]
+            cases = [
+                (json.dumps(expected), True),
+                (json.dumps(dict(reversed(list(expected.items())))), True),
+                # Import-site confusion: __init__ is not the implementation.
+                (
+                    json.dumps(
+                        dict(expected, implementation_path="hashmarks/__init__.py")
+                    ),
+                    False,
+                ),
+                # Swapped fields.
+                (
+                    json.dumps(
+                        dict(
+                            expected,
+                            implementation_path=expected["reexport_path"],
+                            reexport_path=expected["implementation_path"],
+                        )
+                    ),
+                    False,
+                ),
+                # Missing field.
+                (
+                    json.dumps(
+                        {
+                            "symbol": expected["symbol"],
+                            "implementation_path": expected["implementation_path"],
+                        }
+                    ),
+                    False,
+                ),
+                # Direct-import decoy module as re-export.
+                (json.dumps(dict(expected, reexport_path="hashmarks/cas.py")), False),
+                # Duplicate key must fail strict parsing.
+                ('{"symbol":"hash_bytes",' + json.dumps(expected)[1:], False),
+            ]
+            for answer, passes in cases:
+                with self.subTest(answer=answer):
+                    result = oracle.grade(
+                        context, Observation({"final_message": answer}, "")
+                    )
+                    self.assertIs(result.payload["valid"], True)
+                    self.assertIs(result.payload["passed"], passes)
+
+    def test_second_instance_distinguishes_lazy_export_from_consumer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            control = root / "control"
+            context = TrialContext(root, control, isolated_environment(control))
+            suite = load_suite(DRAFT)
+            task = suite.tasks["under004-reexport-01"]
+            oracle = build_oracle(
+                task["oracle"], timeout_seconds=30, suite_root=suite.root
+            )
+            expected = task["oracle"]["configuration"]["expected"]
+            cases = [
+                (json.dumps(expected), True),
+                # The CLI imports the function but does not define it.
+                (
+                    json.dumps(
+                        dict(
+                            expected,
+                            implementation_path="scripts/agent_economics/refactor_focus_cli.py",
+                        )
+                    ),
+                    False,
+                ),
+                (
+                    json.dumps(
+                        dict(
+                            expected,
+                            implementation_path=expected["reexport_path"],
+                            reexport_path=expected["implementation_path"],
+                        )
+                    ),
+                    False,
+                ),
+                (json.dumps(dict(expected, symbol="__getattr__")), False),
+            ]
+            for answer, passes in cases:
+                with self.subTest(answer=answer):
+                    result = oracle.grade(
+                        context, Observation({"final_message": answer}, "")
+                    )
+                    self.assertIs(result.payload["valid"], True)
+                    self.assertIs(result.payload["passed"], passes)
+            self.assertNotIn(
+                "scripts/agent_economics/refactor_focus_workflow.py", task["prompt"]
+            )
+            self.assertNotIn("scripts/agent_economics/__init__.py", task["prompt"])
+
+    def test_flow006_oracle_requires_complete_sorted_importer_sets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            control = root / "control"
+            context = TrialContext(root, control, isolated_environment(control))
+            suite = load_suite(DRAFT)
+            task = suite.tasks["flow006-affected-00"]
+            oracle = build_oracle(
+                task["oracle"], timeout_seconds=30, suite_root=suite.root
+            )
+            expected = task["oracle"]["configuration"]["expected"]
+            cases = [
+                (json.dumps(expected), True),
+                # Direct-only answer misses the indirect chain.
+                (json.dumps(dict(expected, indirect_importers=[])), False),
+                # Test files are decoys, not production importers.
+                (
+                    json.dumps(
+                        dict(
+                            expected,
+                            indirect_importers=sorted(
+                                expected["indirect_importers"]
+                                + ["tests/test_hashmarks.py"]
+                            ),
+                        )
+                    ),
+                    False,
+                ),
+                # context_cache is direct, not indirect.
+                (
+                    json.dumps(
+                        dict(
+                            expected,
+                            direct_importers=[
+                                p
+                                for p in expected["direct_importers"]
+                                if not p.endswith("/context_cache.py")
+                            ],
+                            indirect_importers=sorted(
+                                expected["indirect_importers"]
+                                + ["hashmarks/codemap/context_cache.py"]
+                            ),
+                        )
+                    ),
+                    False,
+                ),
+                # Unsorted arrays are not the frozen answer form.
+                (
+                    json.dumps(
+                        dict(
+                            expected,
+                            direct_importers=list(
+                                reversed(expected["direct_importers"])
+                            ),
+                        )
+                    ),
+                    False,
+                ),
+            ]
+            for answer, passes in cases:
+                with self.subTest(answer=answer):
+                    result = oracle.grade(
+                        context, Observation({"final_message": answer}, "")
+                    )
                     self.assertIs(result.payload["valid"], True)
                     self.assertIs(result.payload["passed"], passes)

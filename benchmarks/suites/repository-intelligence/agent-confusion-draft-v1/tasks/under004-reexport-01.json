@@ -1,0 +1,38 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": []
+  },
+  "family": "under004",
+  "fixtures": [],
+  "id": "under004-reexport-01",
+  "mode": "read_only",
+  "mutation": null,
+  "oracle": {
+    "adapter": "expected-json-v2",
+    "configuration": {
+      "expected": {
+        "implementation_path": "scripts/agent_economics/refactor_focus_workflow.py",
+        "reexport_path": "scripts/agent_economics/__init__.py",
+        "symbol": "refactor_focus_audit"
+      }
+    },
+    "identity": {
+      "id": "under004-reexport-01-oracle",
+      "version": "2"
+    }
+  },
+  "prompt": "Trace the public package import `from scripts.agent_economics import refactor_focus_audit` in the pinned repository. Return one bare JSON object with exactly three keys. symbol is the requested name. implementation_path is the repository-relative path of the file that defines the function. reexport_path is the repository-relative path of the file that re-exports it through the package import. Do not edit files.",
+  "repository": {
+    "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+    "history": "commit-only",
+    "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
+    "url": "https://github.com/Hugloss/agentsCookbook.git"
+  },
+  "version": 2
+}

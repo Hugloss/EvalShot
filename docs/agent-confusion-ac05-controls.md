@@ -153,3 +153,17 @@ python -m benchmarks.tests.test_pilot_mutations --cookbook-root "$COOKBOOK_ROOT"
 python -m scripts.agent_economics.behavior_preservation_qualification
 python -m unittest benchmarks.tests.test_finding_quality_contract benchmarks.tests.test_agent_confusion_coverage_map
 ```
+
+## Additional development controls
+
+The [fixture replay](../benchmarks/tests/test_pilot_mutations.py) now
+adds the second assertion on input 2. A constant return still passes the
+original contract but fails both the extended assertion and the downstream
+consumer. The unaffected sibling stays green. The offset fault fails all
+three relevant probes. This separates missing acceptance (VERIFY002) from
+a missed downstream consequence (VERIFY005).
+
+For MOD002, two fixture callers import the shared operation and a third
+copies its original behavior. A shared edit changes both importers' outputs
+while the copy stays unchanged. These are synthetic controls on one fixture.
+Production-path reuse and independent family qualification remain open.

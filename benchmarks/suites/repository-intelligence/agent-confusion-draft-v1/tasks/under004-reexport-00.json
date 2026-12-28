@@ -1,0 +1,38 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": []
+  },
+  "family": "under004",
+  "fixtures": [],
+  "id": "under004-reexport-00",
+  "mode": "read_only",
+  "mutation": null,
+  "oracle": {
+    "adapter": "expected-json-v2",
+    "configuration": {
+      "expected": {
+        "implementation_path": "hashmarks/digest.py",
+        "reexport_path": "hashmarks/__init__.py",
+        "symbol": "hash_bytes"
+      }
+    },
+    "identity": {
+      "id": "under004-reexport-00-oracle",
+      "version": "1"
+    }
+  },
+  "prompt": "Trace the public package import `from hashmarks import hash_bytes` in the pinned repository. Return one bare JSON object with exactly three keys. symbol is the requested name. implementation_path is the repository-relative path of the file that defines the function. reexport_path is the repository-relative path of the file that re-exports it through the package import. Do not edit files.",
+  "repository": {
+    "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+    "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
+    "url": "https://github.com/Hugloss/Hashmarks.git",
+    "history": "commit-only"
+  },
+  "version": 1
+}

@@ -1,0 +1,38 @@
+{
+  "schema": "evalshot.case-reviews.v1",
+  "tasks": {
+    "flow006-affected-00": {
+      "case_digest": "9336fd475ad9caafca29adc99edd590dc79e5c0fdb61ffb8692ea97084553477",
+      "repository": {
+        "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+        "history": "commit-only",
+        "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
+        "url": "https://github.com/Hugloss/Hashmarks.git"
+      },
+      "reviews": [],
+      "task_digest": "cd8e3adfaf15b8308ecb3daadb7ba7b3c95c2e8375ca5c631914748f9455e27c"
+    },
+    "under004-reexport-00": {
+      "case_digest": "7c716e069e25c9636dda9ab5207b4926d4459aeb25eae1d2c78c05c40e08dee2",
+      "repository": {
+        "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+        "history": "commit-only",
+        "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
+        "url": "https://github.com/Hugloss/Hashmarks.git"
+      },
+      "reviews": [],
+      "task_digest": "369d78ce4354a13b161937c78d459931168b96025e1c62756830383b3b24c07c"
+    },
+    "under004-reexport-01": {
+      "case_digest": "86620f6a7dbea56deb92f2ab6d7200e8aa169f0e75b13437e7e62e436c30b61c",
+      "repository": {
+        "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+        "history": "commit-only",
+        "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
+        "url": "https://github.com/Hugloss/agentsCookbook.git"
+      },
+      "reviews": [],
+      "task_digest": "1fcb481ef5fce71c47331938bb2aed3075a827106542628b39896859d5fcf709"
+    }
+  }
+}
