@@ -263,6 +263,17 @@ class DraftSuiteTests(unittest.TestCase):
             )
             self.assertNotIn("scripts/agent_economics/__init__.py", task["prompt"])
 
+    def test_flow006_explains_the_static_import_boundary(self):
+        prompt = load_suite(DRAFT).tasks["flow006-affected-00"]["prompt"]
+        for clause in (
+            "under the hashmarks package",
+            "including type-only imports",
+            "or any name from it",
+            "Stop at this second hop",
+        ):
+            with self.subTest(clause=clause):
+                self.assertIn(clause, prompt)
+
     def test_flow006_oracle_requires_complete_sorted_importer_sets(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -322,6 +333,27 @@ class DraftSuiteTests(unittest.TestCase):
                     False,
                 ),
             ]
+            indirect = expected["indirect_importers"]
+            # At the pinned revision merkle imports only for type checking.
+            # The other three import only an exception from file_store.
+            for path in (
+                "hashmarks/merkle.py",
+                "hashmarks/codemap/indexing_lifecycle.py",
+                "hashmarks/codemap/repository_delta.py",
+                "hashmarks/repository_retry.py",
+            ):
+                self.assertIn(path, indirect)
+                partial = [item for item in indirect if item != path]
+                cases.append(
+                    (json.dumps(dict(expected, indirect_importers=partial)), False)
+                )
+            # repository_cli imports repository_retry, one hop too far.
+            third_hop = "hashmarks/repository_cli.py"
+            self.assertNotIn(third_hop, indirect)
+            extended = sorted([*indirect, third_hop])
+            cases.append(
+                (json.dumps(dict(expected, indirect_importers=extended)), False)
+            )
             for answer, passes in cases:
                 with self.subTest(answer=answer):
                     result = oracle.grade(
