@@ -9,7 +9,36 @@
         "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
         "url": "https://github.com/Hugloss/Hashmarks.git"
       },
-      "reviews": [],
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "9336fd475ad9caafca29adc99edd590dc79e5c0fdb61ffb8692ea97084553477",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "271bab534bfb88a324f6b0f83518110f0770b5316c6d460070eee7a89f961dec",
+          "reviewer": "draft-review-b-glimmer",
+          "task_digest": "cd8e3adfaf15b8308ecb3daadb7ba7b3c95c2e8375ca5c631914748f9455e27c"
+        },
+        {
+          "blinded": true,
+          "case_digest": "9336fd475ad9caafca29adc99edd590dc79e5c0fdb61ffb8692ea97084553477",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "e9460a9dddc21f68f33f743850426872ce35e1510f6c023f9966ac3a0d1a9af6",
+          "reviewer": "draft-review-c-glimmer",
+          "task_digest": "cd8e3adfaf15b8308ecb3daadb7ba7b3c95c2e8375ca5c631914748f9455e27c"
+        }
+      ],
       "task_digest": "cd8e3adfaf15b8308ecb3daadb7ba7b3c95c2e8375ca5c631914748f9455e27c"
     },
     "under004-reexport-00": {
@@ -20,7 +49,36 @@
         "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
         "url": "https://github.com/Hugloss/Hashmarks.git"
       },
-      "reviews": [],
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "7c716e069e25c9636dda9ab5207b4926d4459aeb25eae1d2c78c05c40e08dee2",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "ae53f42a6b69e1c7baf1c547ab795190984ac21eddc449b01d624635648b5128",
+          "reviewer": "draft-review-a-gemma4",
+          "task_digest": "369d78ce4354a13b161937c78d459931168b96025e1c62756830383b3b24c07c"
+        },
+        {
+          "blinded": true,
+          "case_digest": "7c716e069e25c9636dda9ab5207b4926d4459aeb25eae1d2c78c05c40e08dee2",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "7ebd88552234fde1e8ff51d056f271ca67ff2544b30ac9537fa7560d1a37a33a",
+          "reviewer": "draft-review-b-glimmer",
+          "task_digest": "369d78ce4354a13b161937c78d459931168b96025e1c62756830383b3b24c07c"
+        }
+      ],
       "task_digest": "369d78ce4354a13b161937c78d459931168b96025e1c62756830383b3b24c07c"
     },
     "under004-reexport-01": {
@@ -31,7 +89,36 @@
         "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
         "url": "https://github.com/Hugloss/agentsCookbook.git"
       },
-      "reviews": [],
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "86620f6a7dbea56deb92f2ab6d7200e8aa169f0e75b13437e7e62e436c30b61c",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "cfc8407626187811bfcd8832baca55c2175e27770b104aeb78d29680a5f9c4cd",
+          "reviewer": "draft-review-a-gemma4",
+          "task_digest": "1fcb481ef5fce71c47331938bb2aed3075a827106542628b39896859d5fcf709"
+        },
+        {
+          "blinded": true,
+          "case_digest": "86620f6a7dbea56deb92f2ab6d7200e8aa169f0e75b13437e7e62e436c30b61c",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "a2711293d0e1c44749e8ec8bb507602adad6d54108a74421765c0bf1ba9a2b8b",
+          "reviewer": "draft-review-b-glimmer",
+          "task_digest": "1fcb481ef5fce71c47331938bb2aed3075a827106542628b39896859d5fcf709"
+        }
+      ],
       "task_digest": "1fcb481ef5fce71c47331938bb2aed3075a827106542628b39896859d5fcf709"
     }
   }

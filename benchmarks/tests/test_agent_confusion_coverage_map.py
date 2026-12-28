@@ -130,7 +130,7 @@ class DraftSuiteTests(unittest.TestCase):
         }
         self.assertEqual(len(sources), 2)
 
-    def test_draft_is_not_admissible(self):
+    def test_draft_is_frozen_with_two_approvals_per_case(self):
         from dataclasses import replace
 
         from benchmarks.harness.oracle_reviews import (
@@ -140,11 +140,12 @@ class DraftSuiteTests(unittest.TestCase):
         )
 
         suite = load_suite(DRAFT)
-        reviews = validate_oracle_reviews(suite, require_complete=False)
-        self.assertEqual(reviews["approved_tasks"], 0)
-        self.assertFalse(reviews["admission_approved"])
-        with self.assertRaisesRegex(OracleReviewError, "reviews incomplete"):
-            admitted_review_digest(suite)
+        reviews = validate_oracle_reviews(suite, require_complete=True)
+        self.assertEqual(reviews["approved_tasks"], 3)
+        self.assertTrue(reviews["complete"])
+        self.assertTrue(reviews["frozen"])
+        self.assertTrue(reviews["admission_approved"])
+        self.assertEqual(admitted_review_digest(suite), reviews["review_sha256"])
         stripped = dict(suite.experiment)
         del stripped["oracle_reviews"]
         with self.assertRaisesRegex(OracleReviewError, "requires declared"):

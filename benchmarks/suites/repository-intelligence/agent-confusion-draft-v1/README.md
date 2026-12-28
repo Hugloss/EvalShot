@@ -1,10 +1,11 @@
 # Public development cases for UNDER004 and FLOW006
 
-**Draft revision 2. Admission is blocked.** The six assignments alternate
-the starting condition. No reviews, trial results or authorization are
-recorded. The review file binds each pending row to the full task and
-experiment. The existing two-review and freeze checks apply even if
-someone tries to omit the review declaration.
+**Frozen 29 December 2026 after two independent blinded approvals per
+case** (see `docs/agent-confusion-draft-review-2026-12-29.md`).
+Development batch only: this confers no family qualification. The
+six assignments alternate the starting condition. The review file
+binds each row to the full task and experiment, and the freeze
+checks apply even if someone tries to omit the review declaration.
 
 - On Hashmarks, trace the package import to the definition in
   `hashmarks/digest.py`. A consumer that also imports the function is

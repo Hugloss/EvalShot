@@ -1,10 +1,8 @@
 {
-  "admission": "pending",
-  "frozen": false,
-  "gates_pending": [
-    "independent reviews",
-    "development headroom",
-    "execution authorization"
-  ],
-  "status": "draft"
+  "admission": "approved",
+  "frozen": true,
+  "gates_pending": [],
+  "oracle_review_sha256": "cbc453344f981ba5a5c77d59dff27a69c0ef37f37e3c1863e45b094c3d5be6f3",
+  "review_record": "docs/agent-confusion-draft-review-2026-12-29.md",
+  "status": "frozen"
 }
