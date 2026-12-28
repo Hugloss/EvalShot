@@ -6,7 +6,13 @@ This offline check addresses the initial source assessment in
 The design starts from EvalShot `db3e2c764439b36a8e6db4eeed54768c3ad81225`.
 It leaves the frozen public benchmarks, oracles and campaign admission unchanged.
 
-## What can proceed
+## Current disposition
+
+See the [edition-specific status](SWEDISH_SOURCE_EDITIONS.md#scope-check-for-issue-100).
+The offline checker still reports only structural completeness. The local
+verification and its exclusions are separate from campaign admission.
+
+## Historical starting point
 
 Both sources have discovery records. As of 15 December 2026 the linked issues
 provide no reviewed permission or verified original-byte receipts for either.
