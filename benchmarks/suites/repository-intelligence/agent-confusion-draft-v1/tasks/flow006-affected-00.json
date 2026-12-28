@@ -1,0 +1,49 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": []
+  },
+  "family": "flow006",
+  "fixtures": [],
+  "id": "flow006-affected-00",
+  "mode": "read_only",
+  "mutation": null,
+  "oracle": {
+    "adapter": "expected-json-v2",
+    "configuration": {
+      "expected": {
+        "direct_importers": [
+          "hashmarks/cas.py",
+          "hashmarks/codemap/context_cache.py",
+          "hashmarks/file_store.py"
+        ],
+        "indirect_importers": [
+          "hashmarks/codemap/engine.py",
+          "hashmarks/codemap/indexing_lifecycle.py",
+          "hashmarks/codemap/repository_delta.py",
+          "hashmarks/engine.py",
+          "hashmarks/merkle.py",
+          "hashmarks/repository_retry.py"
+        ],
+        "symbol": "hash_bytes"
+      }
+    },
+    "identity": {
+      "id": "flow006-affected-00-oracle",
+      "version": "2"
+    }
+  },
+  "prompt": "Trace static dependencies of hash_bytes under the hashmarks package. Count explicit Python imports at any nesting depth, including type-only imports. Resolve relative imports. Exclude package initializers and tests throughout. Return one bare JSON object with exactly three keys. symbol is the requested name. direct_importers lists modules importing the name from its defining module. indirect_importers lists modules importing a direct importer or any name from it, excluding direct importers themselves. Stop at this second hop. Use sorted, duplicate-free arrays of repository-relative file paths. Do not edit files.",
+  "repository": {
+    "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+    "history": "commit-only",
+    "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
+    "url": "https://github.com/Hugloss/Hashmarks.git"
+  },
+  "version": 2
+}

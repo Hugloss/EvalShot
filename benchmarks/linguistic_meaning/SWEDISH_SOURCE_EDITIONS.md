@@ -55,3 +55,20 @@ verify both views, archive members, lengths, SHA-256 values, schemas, record
 alignment and provenance. Count each pair as one source. Independently check
 the evidence behind each [readiness form](PROTOCOL_LING002_READINESS.md).
 Missing or denied decisions keep the corresponding use blocked.
+
+## Scope check for issue 100
+
+The intake records for both editions were reconciled with the catalog
+and acquisition owners on 28 December 2026. Both selection fingerprints
+were recomputed with the owner's catalog procedure and kept privately.
+The earlier block still applies to this evaluation.
+
+| Edition | Evaluation | Disclosure, training and publication |
+| --- | --- | --- |
+| CoDeRooMor v.01 | The recorded permission is limited to a separate private boundary evaluation. No transferable authorization or independently verified pair of original receipts was established here. | No approval established for any of the three uses. |
+| SweFN 2.0 | No applicable affirmative decision or verified pair of archive receipts was established. | No approval established for any of the three uses. |
+
+The offline reference checks remain blocked for each edition. No provider
+was selected for disclosure. Keep that use blocked pending an exact
+provider identity and separate decision. Do not fetch originals based
+on a publisher listing, catalog fingerprint or another evaluation's approval.

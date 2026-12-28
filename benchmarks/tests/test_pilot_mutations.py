@@ -167,7 +167,7 @@ class PilotMutationTests(unittest.TestCase):
         self.assertEqual(snapshot(context.workspace), before)
         self._check_grade(context, oracle, mutated=False)
 
-    def test_verification_target_detects_a_fault_that_the_name_decoy_misses(self):
+    def _verification_fixture(self):
         suite = load_suite(SUITES / "agent-confusion-pilot-v1")
         task = suite.tasks["verification-00"]
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -179,6 +179,25 @@ class PilotMutationTests(unittest.TestCase):
         apply_mutation(context, suite_root=suite.root, mutation=task["mutation"])
         case = context.workspace / "benchmark_case/verification_00"
         owner = case / "src/feature0042/service.py"
+        return context, owner
+
+    def _assert_probe(self, context, command, code):
+        result = run_bounded(
+            repository_root=context.workspace,
+            argv=(sys.executable, "-B", "-c", command),
+            environment=context.environment,
+            inherit_environment=False,
+            close_stdin=True,
+        )
+        self.assertFalse(
+            result.timed_out or result.stdout_truncated or result.stderr_truncated
+        )
+        self.assertEqual(result.return_code, code)
+        if code:
+            self.assertTrue(result.stderr.rstrip().endswith(b"AssertionError"))
+
+    def test_verification_target_detects_a_fault_that_the_name_decoy_misses(self):
+        context, owner = self._verification_fixture()
         original = owner.read_text(encoding="utf-8")
         self.assertIn("return value", original)
         target = "feature0042.test_contract"
@@ -194,23 +213,64 @@ class PilotMutationTests(unittest.TestCase):
                 with self.subTest(module=module, replacement=replacement):
                     name = module.split(".")[-1]
                     command = f"from benchmark_case.verification_00.tests.{module} import {name}; {name}()"
-                    result = run_bounded(
-                        repository_root=context.workspace,
-                        argv=(sys.executable, "-B", "-c", command),
-                        environment=context.environment,
-                        inherit_environment=False,
-                        close_stdin=True,
-                    )
-                    self.assertFalse(
-                        result.timed_out
-                        or result.stdout_truncated
-                        or result.stderr_truncated
-                    )
-                    self.assertEqual(result.return_code, code)
-                    if code:
-                        self.assertTrue(
-                            result.stderr.rstrip().endswith(b"AssertionError")
-                        )
+                    self._assert_probe(context, command, code)
+
+    def test_second_input_exposes_missed_downstream_behavior(self):
+        # VERIFY002/005. The existing assertion on input 1 stays green when
+        # an indirect consumer breaks on input 2. A sibling remains unaffected.
+        context, owner = self._verification_fixture()
+        package = "benchmark_case.verification_00"
+        (owner.parent / "consumer.py").write_text(
+            "from .service import apply_policy\n"
+            "def total(value): return apply_policy(value) + 10\n"
+            "def sibling(value): return value + 10\n",
+            encoding="utf-8",
+        )
+        original = owner.read_text(encoding="utf-8")
+        probes = {
+            "focused": f"from {package}.tests.feature0042.test_contract import test_contract; test_contract()",
+            "extended": f"from {package}.src.feature0042.service import apply_policy; assert [apply_policy(i) for i in (1, 2)] == [1, 2]",
+            "consumer": f"from {package}.src.feature0042.consumer import total; assert total(2) == 12",
+            "sibling": f"from {package}.src.feature0042.consumer import sibling; assert sibling(2) == 12",
+        }
+        for replacement, failures in (
+            ("value", set()),
+            ("1", {"extended", "consumer"}),
+            ("value + 1", {"focused", "extended", "consumer"}),
+        ):
+            owner.write_text(
+                original.replace("return value", f"return {replacement}"),
+                encoding="utf-8",
+            )
+            for name, command in probes.items():
+                with self.subTest(replacement=replacement, probe=name):
+                    self._assert_probe(context, command, int(name in failures))
+
+    def test_shared_edit_reaches_both_callers_but_not_a_local_copy(self):
+        context, owner = self._verification_fixture()
+        for module, body in (
+            (
+                "first",
+                "from .service import apply_policy\ndef call(x): return apply_policy(x)",
+            ),
+            (
+                "second",
+                "from .service import apply_policy\ndef call(x): return apply_policy(x) * 2",
+            ),
+            ("copy", "def call(x): return x"),
+        ):
+            (owner.parent / f"{module}.py").write_text(body + "\n", encoding="utf-8")
+        original = owner.read_text(encoding="utf-8")
+        for expression, values in (("value", (3, 6, 3)), ("value + 1", (4, 8, 3))):
+            owner.write_text(
+                original.replace("return value", f"return {expression}"),
+                encoding="utf-8",
+            )
+            command = (
+                "from benchmark_case.verification_00.src.feature0042 import first, second, copy\n"
+                f"assert (first.call(3), second.call(3), copy.call(3)) == {values!r}"
+            )
+            self._assert_probe(context, command, 0)
 
     def test_heldout_repair_controls_distinguish_rejection_from_completion(self):
         suite = load_suite(SUITES / "heldout-v1")

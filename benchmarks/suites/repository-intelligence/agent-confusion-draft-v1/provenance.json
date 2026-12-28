@@ -1,0 +1,10 @@
+{
+  "admission": "pending",
+  "frozen": false,
+  "gates_pending": [
+    "independent reviews",
+    "development headroom",
+    "execution authorization"
+  ],
+  "status": "draft"
+}

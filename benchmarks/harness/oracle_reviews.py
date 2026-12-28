@@ -19,8 +19,11 @@ class OracleReviewError(ValueError):
 
 
 def requires_case_reviews(suite: SuiteDefinition) -> bool:
-    """The pilot's two-review rule cannot be lowered by the file being reviewed."""
-    return suite.experiment.get("id") == "repository-intelligence-agent-confusion-pilot-v1"
+    """A suite requiring two reviews cannot lower that requirement in the review file."""
+    return suite.experiment.get("id") in (
+        "repository-intelligence-agent-confusion-pilot-v1",
+        "repository-intelligence-agent-confusion-draft-v1",
+    )
 
 
 def case_digest(suite: SuiteDefinition, task: dict) -> str:
