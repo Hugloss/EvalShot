@@ -1,10 +1,8 @@
 # Swedish source editions for LING002
 
-For [#100](https://github.com/Hugloss/EvalShot/issues/100) the two source
-selections were checked against the merged catalog on 15 December 2026.
-**Both sources remain blocked.** These public references identify the
-requested editions. Original files, permissions and independent verification
-are still outstanding.
+The [source review for #100](https://github.com/Hugloss/EvalShot/issues/100)
+is complete for the restricted local scope. See the [current disposition](#scope-check-for-issue-100)
+before using either edition. No cohort has been selected or admitted.
 
 Keep the exact catalog revision and the two selection digests with the
 private evidence. Recompute each digest with the catalog owner's procedure
@@ -35,7 +33,7 @@ The [2.0 record](https://github.com/spraakbanken/metadata/blob/5fc3e7e6a36efb9fd
 lists 1,329 frames and the two selected archives, `swefn-2-0.json.zip` and
 `swefn-2-0.tsv.zip`. [Språkbanken](https://sprakbanken.se/en/resources/swefn-2-0)
 dates both archives to 16 October 2024 and the catalog update to 22 October.
-Confirm actual member names after authorized acquisition.
+Verify the archive members separately from the outer files.
 
 The [previous edition, updated 21 December 2021](https://sprakbanken.se/en/resources/swefn) shares
 DOI [10.23695/f1sz-0572](https://api.datacite.org/dois/10.23695/f1sz-0572).
@@ -58,17 +56,17 @@ Missing or denied decisions keep the corresponding use blocked.
 
 ## Scope check for issue 100
 
-The intake records for both editions were reconciled with the catalog
-and acquisition owners on 28 December 2026. Both selection fingerprints
-were recomputed with the owner's catalog procedure and kept privately.
-The earlier block still applies to this evaluation.
+Local verification covered both views of each edition and the associated
+receipt and permission records. Each pair counts as one source. The checks
+covered edition identity, integrity, schema and alignment. The earlier
+discovery status is superseded for this limited review only.
 
-| Edition | Evaluation | Disclosure, training and publication |
-| --- | --- | --- |
-| CoDeRooMor v.01 | The recorded permission is limited to a separate private boundary evaluation. No transferable authorization or independently verified pair of original receipts was established here. | No approval established for any of the three uses. |
-| SweFN 2.0 | No applicable affirmative decision or verified pair of archive receipts was established. | No approval established for any of the three uses. |
+| Edition | Local use | Provider disclosure | Training | Publication of source material |
+| --- | --- | --- | --- | --- |
+| CoDeRooMor v.01 | Verified with exclusions. Scoring restricted. | Blocked | Blocked | Blocked |
+| SweFN 2.0 | Verified with exclusions. Scoring restricted. | Blocked | Blocked | Blocked |
 
-The offline reference checks remain blocked for each edition. No provider
-was selected for disclosure. Keep that use blocked pending an exact
-provider identity and separate decision. Do not fetch originals based
-on a publisher listing, catalog fingerprint or another evaluation's approval.
+Keep ambiguous records and fields of uncertain provenance out of scoring.
+Check the applicable retention limits and field scope before any further use.
+The private records remain with their custodians. This status grants no
+permission to acquire new material, release data or run an evaluation.
