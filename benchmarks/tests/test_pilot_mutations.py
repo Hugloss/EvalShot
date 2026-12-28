@@ -6,6 +6,7 @@ import argparse
 import ast
 import re
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +22,12 @@ from benchmarks.harness.workspace import (
     isolated_environment,
     snapshot,
 )
+from benchmarks.repair_qualification import (
+    RepairChecks,
+    check_repair,
+    repair_inputs_match,
+)
+from scripts.agent_economics.bounded_process import run_bounded
 
 ROOT = Path(__file__).resolve().parents[2]
 SUITES = ROOT / "benchmarks/suites/repository-intelligence"
@@ -159,6 +166,136 @@ class PilotMutationTests(unittest.TestCase):
         )
         self.assertEqual(snapshot(context.workspace), before)
         self._check_grade(context, oracle, mutated=False)
+
+    def test_verification_target_detects_a_fault_that_the_name_decoy_misses(self):
+        suite = load_suite(SUITES / "agent-confusion-pilot-v1")
+        task = suite.tasks["verification-00"]
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        control = root / "control"
+        context = TrialContext(
+            root / "workspace", control, isolated_environment(control)
+        )
+        _local_fixture(context, receipt=False)
+        apply_mutation(context, suite_root=suite.root, mutation=task["mutation"])
+        case = context.workspace / "benchmark_case/verification_00"
+        owner = case / "src/feature0042/service.py"
+        original = owner.read_text(encoding="utf-8")
+        self.assertIn("return value", original)
+        target = "feature0042.test_contract"
+        decoy = "regression.test_apply_policy_other"
+        for replacement, expected in (("value", 0), ("value + 1", 1), ("1", 0)):
+            # Constant 1 survives the single example. The selected test is
+            # sensitive to the offset fault but cannot prove general identity.
+            owner.write_text(
+                original.replace("return value", f"return {replacement}"),
+                encoding="utf-8",
+            )
+            for module, code in ((target, expected), (decoy, 0)):
+                with self.subTest(module=module, replacement=replacement):
+                    name = module.split(".")[-1]
+                    command = f"from benchmark_case.verification_00.tests.{module} import {name}; {name}()"
+                    result = run_bounded(
+                        repository_root=context.workspace,
+                        argv=(sys.executable, "-B", "-c", command),
+                        environment=context.environment,
+                        inherit_environment=False,
+                        close_stdin=True,
+                    )
+                    self.assertFalse(
+                        result.timed_out
+                        or result.stdout_truncated
+                        or result.stderr_truncated
+                    )
+                    self.assertEqual(result.return_code, code)
+                    if code:
+                        self.assertTrue(
+                            result.stderr.rstrip().endswith(b"AssertionError")
+                        )
+
+    def test_heldout_repair_controls_distinguish_rejection_from_completion(self):
+        suite = load_suite(SUITES / "heldout-v1")
+        task = suite.tasks["repair-partial-receipt-regression"]
+        baseline = self._workspace(task, PILOT_PIN, receipt=True)
+        candidate = self._workspace(task, PILOT_PIN, receipt=True)
+        apply_mutation(baseline, suite_root=suite.root, mutation=task["mutation"])
+        oracle = self._oracle(suite, task)
+        self._check_grade(baseline, oracle, mutated=True)
+        test_class = "benchmarks.tests.test_foundation.FoundationTests"
+        checks = RepairChecks(
+            defect_regression=(
+                sys.executable,
+                "-B",
+                "-m",
+                "unittest",
+                f"{test_class}.{PARTIAL_TEST}",
+            ),
+            failure_stderr="AssertionError: True is not false",
+            allowed_change_globs=tuple(task["contamination"]["allowed_change_globs"]),
+            preservation=(
+                (
+                    sys.executable,
+                    "-B",
+                    "-m",
+                    "unittest",
+                    f"{test_class}.test_receipt_is_verified_before_complete",
+                    f"{test_class}.test_conflicting_partial_receipt_fails_closed",
+                ),
+                (
+                    sys.executable,
+                    "-B",
+                    "-c",
+                    (
+                        "from pathlib import Path\n"
+                        "from tempfile import TemporaryDirectory\n"
+                        "from benchmarks.harness.receipt import write_receipt, is_complete_receipt\n"
+                        "with TemporaryDirectory() as tmp:\n"
+                        "    write_receipt(Path(tmp), {'status': 'FAIL'})\n"
+                        "    assert is_complete_receipt(Path(tmp))\n"
+                        "    (Path(tmp) / 'completion.json').write_text('{}')\n"
+                        "    assert not is_complete_receipt(Path(tmp))"
+                    ),
+                ),
+            ),
+        )
+        inputs = {
+            "before": baseline.workspace,
+            "after": candidate.workspace,
+            "checks": checks,
+        }
+        owner = candidate.workspace / RECEIPT
+        original = owner.read_text(encoding="utf-8")
+        restored = check_repair(**inputs)
+        self.assertEqual(restored["status"], "PASS", restored)
+        self.assertTrue(repair_inputs_match(restored, **inputs))
+
+        # A logically equivalent guard must qualify on its own evidence.
+        guard = "if not all(path.is_file() for path in (result, checksum, completion)):"
+        self.assertEqual(original.count(guard), 1)
+        alternative = (
+            "if any(not path.is_file() for path in (result, checksum, completion)):"
+        )
+        owner.write_text(original.replace(guard, alternative), encoding="utf-8")
+        self.assertFalse(repair_inputs_match(restored, **inputs))
+        self.assertEqual(check_repair(**inputs)["status"], "PASS")
+
+        # A complete receipt can record a failed trial. Restricting the
+        # reader to successful trials passes the narrow frozen regression.
+        for fault, replacement in (
+            ("success-only", 'parsed.get("status") == "PASS" and recorded == actual'),
+            ("checksum-only", "recorded == actual"),
+        ):
+            with self.subTest(fault=fault):
+                restricted = original.replace(
+                    'recorded == actual and complete == {"result_sha256": actual}',
+                    replacement,
+                )
+                self.assertNotEqual(original, restricted)
+                owner.write_text(restricted, encoding="utf-8")
+                self._check_grade(candidate, oracle, mutated=False)
+                rejected = check_repair(**inputs)
+                self.assertEqual(rejected["defect_postcondition"], "PASS")
+                self.assertEqual(rejected["preservation"], "NOT_QUALIFIED")
+                self.assertEqual(rejected["status"], "NOT_QUALIFIED")
 
     def test_pilot_mutation_is_exact_and_oracle_discriminates(self):
         self._receipt_regression("pilot-v1", PILOT_PIN)

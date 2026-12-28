@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import stat
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -68,6 +69,7 @@ def snapshot(
     max_paths: int = 200_000,
     max_file_bytes: int = 100_000_000,
     max_total_bytes: int = 2_000_000_000,
+    regular_files_with_modes: bool = False,
 ) -> dict[str, dict[str, object]]:
     root = root.resolve()
     out: dict[str, dict[str, object]] = {}
@@ -87,6 +89,8 @@ def snapshot(
         for name in sorted(directories):
             path = current_path / name
             if path.is_symlink():
+                if regular_files_with_modes:
+                    raise WorkspaceError("expected a regular-file workspace without symlinks")
                 _record_symlink(out, root=root, path=path)
             else:
                 retained_directories.append(name)
@@ -96,9 +100,14 @@ def snapshot(
             path = current_path / name
             relative = path.relative_to(root).as_posix()
             if path.is_symlink():
+                if regular_files_with_modes:
+                    raise WorkspaceError("expected a regular-file workspace without symlinks")
                 _record_symlink(out, root=root, path=path)
             else:
-                size = path.stat().st_size
+                metadata = path.stat()
+                if regular_files_with_modes and not stat.S_ISREG(metadata.st_mode):
+                    raise WorkspaceError(f"unsupported special file: {relative}")
+                size = metadata.st_size
                 if size > max_file_bytes:
                     raise WorkspaceError(
                         f"workspace file exceeds configured bound: {relative}"
@@ -117,6 +126,8 @@ def snapshot(
                     "size": size,
                     "sha256": digest.hexdigest(),
                 }
+                if regular_files_with_modes:
+                    out[relative]["mode"] = stat.S_IMODE(metadata.st_mode)
 
             if len(out) > max_paths:
                 raise WorkspaceError("workspace path count exceeds configured bound")

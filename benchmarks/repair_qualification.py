@@ -1,25 +1,93 @@
-"""Independent repair-behavior qualification over existing bounded-process evidence.
+"""Declared behavior checks on two disposable, evaluator-controlled workspaces."""
 
-This is a small qualification consumer, not a process runner, agent loop, or
-replacement for the frozen campaign/scoring authority.
-"""
-
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Sequence
 
-from scripts.agent_economics.bounded_process import ProcessLimits, ProcessResult, run_bounded
+from benchmarks.harness.contamination import classify_contamination
+from benchmarks.harness.identity import digest
+from benchmarks.harness.workspace import snapshot
+from scripts.agent_economics.bounded_process import (
+    ProcessLimits,
+    ProcessResult,
+    run_bounded,
+)
+
+SCHEMA = "evalshot.repair-behavior-qualification.v2"
+DEFAULT_LIMITS = ProcessLimits(timeout_seconds=10)
 
 
 @dataclass(frozen=True)
 class RepairChecks:
     defect_regression: tuple[str, ...]
     preservation: tuple[tuple[str, ...], ...]
+    allowed_change_globs: tuple[str, ...]
+    failure_stderr: str
 
 
-def _qualified(result: ProcessResult) -> bool:
+def _inputs(before: Path, after: Path, checks: RepairChecks, limits: ProcessLimits):
+    if (
+        not isinstance(checks.preservation, tuple)
+        or not checks.preservation
+        or not checks.allowed_change_globs
+        or not isinstance(checks.failure_stderr, str)
+        or not checks.failure_stderr.strip()
+        or checks.failure_stderr.splitlines() != [checks.failure_stderr]
+    ):
+        raise ValueError(
+            "declare preservation controls, edit scope and a failure diagnostic"
+        )
+    for parts in (
+        checks.defect_regression,
+        *checks.preservation,
+        checks.allowed_change_globs,
+    ):
+        if (
+            not isinstance(parts, tuple)
+            or not parts
+            or not all(isinstance(s, str) and s for s in parts)
+        ):
+            raise ValueError("empty or malformed repair command or scope")
+    roots = (before.resolve(), after.resolve())
+    if not all(root.is_dir() for root in roots):
+        raise ValueError("both workspaces must exist")
+    if roots[0].is_relative_to(roots[1]) or roots[1].is_relative_to(roots[0]):
+        raise ValueError("before and after must be disjoint workspaces")
+    old, new = (snapshot(root, regular_files_with_modes=True) for root in roots)
+    scope = classify_contamination(
+        before=old,
+        after=new,
+        allowed_change_globs=checks.allowed_change_globs,
+        allowed_generated_globs=(),
+    )
+    identity = {
+        "before_sha256": digest(old),
+        "after_sha256": digest(new),
+        "checks_sha256": digest(asdict(checks)),
+        "limits_sha256": digest(asdict(limits)),
+    }
+    return roots, identity, scope
+
+
+def repair_inputs_match(
+    evidence: dict[str, object],
+    *,
+    before: Path,
+    after: Path,
+    checks: RepairChecks,
+    limits: ProcessLimits = DEFAULT_LIMITS,
+) -> bool:
+    """Compare trusted evidence with current inputs, without running commands.
+
+    Matching inputs alone establish neither the origin nor the verdict.
+    """
+    _, identity, _ = _inputs(before, after, checks, limits)
+    return evidence.get("schema") == SCHEMA and evidence.get("inputs") == identity
+
+
+def _observed(result: ProcessResult, code: int) -> bool:
     return (
-        result.return_code == 0
+        result.return_code == code
+        and result.signal is None
         and not result.timed_out
         and not result.executable_missing
         and not result.stdout_truncated
@@ -32,61 +100,74 @@ def check_repair(
     before: Path,
     after: Path,
     checks: RepairChecks,
-    limits: ProcessLimits = ProcessLimits(timeout_seconds=10),
+    limits: ProcessLimits = DEFAULT_LIMITS,
 ) -> dict[str, object]:
-    """Run one frozen set of commands on disposable before/after workspaces.
-
-    A repaired defect must fail its independent regression before the change,
-    pass after it, and preserve all declared behavior on both versions.
-    Missing or unstable evidence is not a repair success.
-    """
-    if not checks.defect_regression or not checks.preservation:
-        raise ValueError("repair checks require a defect regression and preservation controls")
-    if not all(checks.preservation) or any(not a for a in checks.defect_regression):
-        raise ValueError("empty command is not a valid repair check")
-    if before.resolve() == after.resolve():
-        raise ValueError("before and after must be distinct workspaces")
-    roots = (before.resolve(), after.resolve())
-    if any(not root.is_dir() for root in roots):
-        raise ValueError("both workspaces must exist")
-
-    def execute(root: Path, argv: Sequence[str]) -> ProcessResult:
-        return run_bounded(
-            repository_root=root, argv=argv, limits=limits,
-            inherit_environment=False,
-            environment={"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"},
-            close_stdin=True,
-        )
-
-    old_regression = execute(roots[0], checks.defect_regression)
-    new_regression = execute(roots[1], checks.defect_regression)
-    controls = [
-        (execute(roots[0], argv), execute(roots[1], argv))
-        for argv in checks.preservation
-    ]
-    before_failure_observed = (
-        old_regression.return_code is not None
-        and old_regression.return_code != 0
-        and not old_regression.timed_out
-        and not old_regression.executable_missing
-        and not old_regression.stdout_truncated
-        and not old_regression.stderr_truncated
-    )
-    after_pass = _qualified(new_regression)
-    control_pass = all(_qualified(old) and _qualified(new) for old, new in controls)
-    qualified = before_failure_observed and after_pass and control_pass
-    return {
-        "schema": "evalshot.repair-behavior-qualification.v1",
-        "status": "PASS" if qualified else "NOT_QUALIFIED",
-        "defect_precondition": "OBSERVED_FAILURE" if before_failure_observed else "NOT_ESTABLISHED",
-        "defect_postcondition": "PASS" if after_pass else "NOT_QUALIFIED",
-        "preservation": "PASS" if control_pass else "NOT_QUALIFIED",
-        "before": old_regression.metrics(),
-        "after": new_regression.metrics(),
-        "controls": [
-            {"before": old.metrics(), "after": new.metrics()}
-            for old, new in controls
-        ],
+    """Qualify observable behavior only. Stop if either workspace changes."""
+    roots, identity, scope = _inputs(before, after, checks, limits)
+    controls: list[dict[str, object]] = []
+    report: dict[str, object] = {
+        "schema": SCHEMA,
+        "inputs": identity,
+        "scope": scope,
+        "status": "NOT_QUALIFIED",
+        "defect_precondition": "NOT_ESTABLISHED",
+        "defect_postcondition": "NOT_QUALIFIED",
+        "preservation": "NOT_QUALIFIED",
+        "before": None,
+        "after": None,
+        "controls": controls,
         "semantic_root_cause": "NOT_ADJUDICATED",
         "agent_improvement": "NOT_MEASURED",
     }
+    if scope["contaminated"] or identity["before_sha256"] == identity["after_sha256"]:
+        report["reason"] = (
+            "outside-edit-scope" if scope["contaminated"] else "no-change"
+        )
+        return report
+
+    preserved = True
+    for index, argv in enumerate((checks.defect_regression, *checks.preservation)):
+        pair = report
+        if index:
+            pair = {"before": None, "after": None}
+            controls.append(pair)
+        for side, root in zip(("before", "after"), roots, strict=True):
+            result = run_bounded(
+                repository_root=root,
+                argv=argv,
+                limits=limits,
+                inherit_environment=False,
+                environment={"PATH": "/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE": "1"},
+                close_stdin=True,
+            )
+            pair[side] = result.metrics()
+            # A command can affect either workspace. Do not execute another
+            # command against inputs different from the ones just checked.
+            if not repair_inputs_match(
+                report,
+                before=before,
+                after=after,
+                checks=checks,
+                limits=limits,
+            ):
+                report["reason"] = "verification-input-drift"
+                return report
+            if index:
+                preserved &= _observed(result, 0)
+            elif side == "before":
+                if (
+                    _observed(result, 1)
+                    and checks.failure_stderr.encode() in result.stderr.splitlines()
+                ):
+                    report["defect_precondition"] = "OBSERVED_FAILURE"
+            elif _observed(result, 0):
+                report["defect_postcondition"] = "PASS"
+
+    if preserved:
+        report["preservation"] = "PASS"
+        if (
+            report["defect_precondition"] == "OBSERVED_FAILURE"
+            and report["defect_postcondition"] == "PASS"
+        ):
+            report["status"] = "PASS"
+    return report
