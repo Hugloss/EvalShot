@@ -118,6 +118,7 @@ def check_comparability(cells: list[dict]) -> dict:
         reasons.append("expected two arms differing by one factor")
     for field in (
         "suite_revision",
+        "family",
         "task_id",
         "input_sha256",
         "settings_sha256",
@@ -174,10 +175,28 @@ def check_comparability(cells: list[dict]) -> dict:
     }
 
 
+def _cell_identity(row: dict) -> tuple:
+    return tuple(
+        row.get(field)
+        for field in ("suite_revision", "family", "host", "engine_revision", "arm")
+    )
+
+
+def _identified(key: tuple) -> bool:
+    return all(map(_known, key)) and key[-1] in ARMS
+
+
 def economics(rows: list[dict]) -> dict:
     """Summarize one assigned cell without imputing missing usage or outcomes."""
-    if len({(r.get("host"), r.get("engine_revision"), r.get("arm")) for r in rows}) > 1:
-        raise ValueError("separate hosts, revisions and arms")
+    seen = set()
+    for row in rows:
+        identity = _cell_identity(row)
+        if not _identified(identity) or identity != _cell_identity(rows[0]):
+            raise ValueError("separate suites, families, hosts, revisions and arms")
+        key = (row.get("task_id"), row.get("replicate_id"))
+        if not _known(key[0]) or type(key[1]) is not int or key[1] < 1 or key in seen:
+            raise ValueError("invalid or duplicate assignment")
+        seen.add(key)
     summary = _outcomes([{"success": r.get("verified_success")} for r in rows])
     summary["invocation"] = {
         tool: {
@@ -213,8 +232,8 @@ def by_host_revision(rows: list[dict]) -> dict:
     groups = {}
     unknown = 0
     for row in rows:
-        key = (row.get("host"), row.get("engine_revision"), row.get("arm"))
-        if not all(map(_known, key)) or key[2] not in ARMS:
+        key = _cell_identity(row)
+        if not _identified(key):
             unknown += 1
         else:
             groups.setdefault(key, []).append(row)
@@ -222,8 +241,15 @@ def by_host_revision(rows: list[dict]) -> dict:
         "assigned": len(rows),
         "unknown_identity": unknown,
         "cells": [
-            {"host": host, "engine_revision": revision, "arm": arm, **economics(group)}
-            for (host, revision, arm), group in sorted(groups.items())
+            {
+                "suite_revision": suite,
+                "family": family,
+                "host": host,
+                "engine_revision": revision,
+                "arm": arm,
+                **economics(group),
+            }
+            for (suite, family, host, revision, arm), group in sorted(groups.items())
         ],
     }
 

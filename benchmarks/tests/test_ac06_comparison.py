@@ -30,6 +30,7 @@ SUBJECT = {"source_commit": "a" * 40, "clean_tree": True, "executable_sha256": "
 def cell(arm, **changes):
     return {
         "suite_revision": "v1",
+        "family": "UNDER",
         "task_id": "task",
         "input_sha256": "a" * 64,
         "settings_sha256": "b" * 64,
@@ -111,7 +112,13 @@ class ComparisonTests(unittest.TestCase):
     def test_missing_costs_are_not_zero_and_failures_stay_in_cost_numerator(self):
         rows = [
             cell("C", verified_success=True, tokens=4, hashmarks_invoked=True),
-            cell("C", verified_success=False, tokens=6, hashmarks_invoked=None),
+            cell(
+                "C",
+                replicate_id=2,
+                verified_success=False,
+                tokens=6,
+                hashmarks_invoked=None,
+            ),
         ]
         result = economics(rows)
         self.assertEqual(result["success_rate"], 0.5)
@@ -141,6 +148,18 @@ class ComparisonTests(unittest.TestCase):
         self.assertEqual(result["unknown_identity"], 1)
         with self.assertRaises(ValueError):
             economics(rows)
+
+    def test_duplicate_or_cross_family_economics_cannot_be_pooled(self):
+        one = cell("C", verified_success=True, tokens=1)
+        two = cell("C", family="MOD", verified_success=False, tokens=20)
+        self.assertEqual(len(by_host_revision([one, two])["cells"]), 2)
+        self.assertFalse(check_comparability([cell("A"), two])["comparable"])
+        for rows in ([one, two], [one, one], [cell("C", replicate_id=True)]):
+            with self.assertRaises(ValueError):
+                economics(rows)
+        self.assertEqual(
+            by_host_revision([cell("A", family=None)])["unknown_identity"], 1
+        )
 
     def test_request_requires_capture(self):
         values = {

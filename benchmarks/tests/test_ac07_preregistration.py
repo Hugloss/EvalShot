@@ -3,6 +3,8 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from benchmarks.ac07_preregistration import (
     CONCLUSIONS,
@@ -16,6 +18,7 @@ from benchmarks.ac07_preregistration import (
     freeze_blockers,
     paired_difference_interval,
     paired_sample_size,
+    planning_evidence,
 )
 
 MAP = (
@@ -39,6 +42,72 @@ class DefinitionAccountingTests(unittest.TestCase):
             path.write_text(MAP.read_text().replace("| mapped |", "| approved |", 1))
             with self.assertRaises(ValueError):
                 account_definitions(path)
+
+
+class PlanningTests(unittest.TestCase):
+    def evidence(self, pairs, qualified=True, count=None):
+        rows = [
+            {
+                "task_id": key,
+                "replicate_id": replicate,
+                "baseline_success": a,
+                "available_success": b,
+                "delta": None if a is None or b is None else int(b) - int(a),
+            }
+            for key, replicate, a, b in pairs
+        ]
+        study = {
+            "campaign_id": "synthetic",
+            "study_measurement_qualified": qualified,
+            "voluntary_adoption": {"assigned_trials": len(rows)},
+            "primary_availability_intention_to_treat": {
+                "expected_pairs": len(rows) if count is None else count,
+                "pairs": rows,
+            },
+        }
+        suite = SimpleNamespace(
+            tasks={"a": {"family": "flow"}, "b": {"family": "repair"}}
+        )
+        with patch(
+            "benchmarks.ac07_preregistration.build_availability_study",
+            return_value=study,
+        ):
+            return planning_evidence(
+                suite=suite,
+                results_root=Path("unused"),
+                baseline_condition="A",
+                available_condition="C",
+            )
+
+    def test_floor_is_known_zero_discordance_not_missing_data(self):
+        facts = self.evidence([("a", 1, False, False)])
+        row = facts["families"]["flow"]
+        self.assertEqual(row["both_fail"], 1)
+        self.assertIs(row["discordance_observed"], False)
+        self.assertEqual(row["baseline_only_rate"], 0)
+        self.assertFalse(facts["confirmation_authorized"])
+
+    def test_opposite_directions_remain_separate(self):
+        rows = self.evidence([("a", 1, True, False), ("b", 1, False, True)])["families"]
+        self.assertEqual(rows["flow"]["baseline_only_rate"], 1)
+        self.assertEqual(rows["repair"]["candidate_only_rate"], 1)
+
+    def test_unqualified_evidence_cannot_become_zero_effect(self):
+        result = self.evidence(
+            [("a", 1, True, True), ("b", 1, None, False)], qualified=False
+        )
+        self.assertEqual(result["assigned_pairs"], 2)
+        for row in result["families"].values():
+            self.assertEqual(row["unresolved"], 1)
+            self.assertIsNone(row["candidate_only_rate"])
+            self.assertIsNone(row["discordance_observed"])
+
+    def test_reject_duplicate_and_missing_assignments(self):
+        row = ("a", 1, True, False)
+        with self.assertRaises(ValueError):
+            self.evidence([row, row])
+        with self.assertRaises(ValueError):
+            self.evidence([row], count=2)
 
 
 class FreezeGateTests(unittest.TestCase):
