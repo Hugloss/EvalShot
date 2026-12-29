@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from benchmarks.harness.availability_study import (
+    NOTICE_SCHEMA,
     _completed_tool_order_diagnostic,
     _tool_order_summary,
     build_availability_study,
@@ -79,6 +80,58 @@ def catalog():
 class AvailabilityStudyTests(unittest.TestCase):
     def inspect(self, raw, adapter="codex", complete=True):
         return inspect_native_trace(raw, adapter=adapter, subject="hashmarks", terminal_complete=complete)
+
+    def test_instruction_notice_is_neither_a_call_nor_an_answer(self):
+        sources = ["core/codemode", "core/mcp-guidance"]
+        notice = {
+            "type": "system", "id": "msg_notice", "time": {"created": 100},
+            "description": "Instructions updated: " + ", ".join(sources),
+            "metadata": {
+                "notice": "instructions", "instructionSources": sources,
+                "instructionDelta": dict.fromkeys(sources, "1" * 64),
+            },
+            "text": "Code Mode catalog updated.\nhashmarks_task_evidence",
+        }
+        call = {"type": "tool", "name": "read", "state": {"status": "completed"}}
+        first = {"type": "assistant", "content": [call]}
+        last = {"type": "assistant", "content": [{"type": "text", "text": ANSWER}]}
+
+        def inspect(messages, complete=True):
+            return inspect_native_trace(
+                json.dumps({"messages": messages}), adapter="opencode-native",
+                subject="hashmarks", terminal_complete=complete, schema=NOTICE_SCHEMA,
+            )
+
+        messages = [first, notice, last]
+        old = self.inspect(json.dumps({"messages": messages}), "opencode-native")
+        self.assertEqual(old["trace_state"], "UNKNOWN")
+        result = inspect(messages)
+        self.assertEqual(result["final_answer"], ANSWER)
+        self.assertIs(result["subject_invoked"], False)
+        self.assertEqual(result["trace_state"], "COMPLETE_MCP_TELEMETRY")
+        self.assertEqual(inspect(messages, False)["trace_state"], "UNKNOWN")
+        self.assertIsNone(inspect([first, notice])["final_answer"])
+        duplicate = json.dumps({"messages": messages}).replace(
+            '"type": "system"', '"type": "assistant", "type": "system"'
+        )
+        self.assertEqual(
+            inspect_native_trace(
+                duplicate, adapter="opencode-native", subject="hashmarks",
+                terminal_complete=True, schema=NOTICE_SCHEMA,
+            )["trace_state"],
+            "UNKNOWN",
+        )
+        for invalid in (
+            dict(notice, content=[call]), dict(notice, parts=[call]),
+            dict(notice, type="other"), dict(notice, text="unknown event"),
+            dict(notice, metadata=dict(notice["metadata"], instructionDelta={})),
+            dict(notice, metadata=dict(notice["metadata"], tool=call)),
+        ):
+            unknown = inspect([first, invalid, last])
+            self.assertEqual(unknown["trace_state"], "UNKNOWN")
+            self.assertIsNone(unknown["subject_invoked"])
+        call["name"] = "hashmarks_task_evidence"
+        self.assertTrue(inspect(messages)["subject_invoked"])
 
     def test_both_native_formats_prove_observed_zero_but_never_model_delivery(self):
         for adapter in ("codex", "opencode-native"):

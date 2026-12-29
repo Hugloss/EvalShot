@@ -12,7 +12,9 @@ request and no voluntary Hashmarks use. Hosted inference stopped at a free
 usage limit. Neither result demonstrates usable baseline performance for
 expansion. The [revised diagnostic design](agent-confusion-family-review.md)
 has independent acceptance for the five reviewed development cases only.
-Trial authorization, fresh admission and live evidence remain outstanding.
+The [development wave](agent-confusion-development-wave.md) launched nine
+of ten assignments. The two studies remain unqualified. The named gaps
+below still apply, including wrapper delegation and dynamic impact.
 
 **Mapped** means a cited oracle directly grades at least one instance of
 the requested decision in the required mode. **Partial** means a related

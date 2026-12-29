@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ from benchmarks.adapters.opencode_native import (
     _parts,
     _tool_name,
 )
+from benchmarks.adapters.oracles import _unique_json_object
 from benchmarks.harness.campaign_authority import (
     CampaignAuthorityError,
     read_campaign,
@@ -38,6 +40,7 @@ from benchmarks.tool_routing import classify_tool, is_subject_tool
 
 
 SCHEMA = "evalshot.native-availability-study.v3"
+NOTICE_SCHEMA = "evalshot.native-availability-study.v4"
 
 
 
@@ -237,8 +240,36 @@ def _codex_items_within_turn(events: list[dict[str, Any]]) -> bool:
     )
 
 
+def _instruction_notice(message: dict[str, Any]) -> bool:
+    """Recognize only a text-only native catalog update, never a tool event."""
+    if set(message) != {"type", "id", "time", "metadata", "description", "text"}:
+        return False
+    meta = message["metadata"]
+    if not isinstance(meta, dict) or set(meta) != {
+        "notice", "instructionSources", "instructionDelta",
+    }:
+        return False
+    sources = meta["instructionSources"]
+    delta = meta["instructionDelta"]
+    timestamp = message["time"]
+    return (
+        message["type"] == "system"
+        and isinstance(message["id"], str) and message["id"].startswith("msg_")
+        and isinstance(timestamp, dict) and set(timestamp) == {"created"}
+        and type(timestamp["created"]) is int
+        and meta["notice"] == "instructions"
+        and sources == ["core/codemode", "core/mcp-guidance"]
+        and isinstance(delta, dict) and set(delta) == set(sources)
+        and all(isinstance(v, str) and re.fullmatch(r"[a-f0-9]{64}", v) for v in delta.values())
+        and message["description"] == "Instructions updated: " + ", ".join(sources)
+        and isinstance(message["text"], str)
+        and message["text"].startswith("Code Mode catalog updated.\n")
+    )
+
+
 def inspect_opencode_export(
     exported: object, *, subject: str, terminal_complete: bool,
+    schema: str = SCHEMA,
 ) -> tuple[dict[str, Any], str | None, str]:
     """Use the same telemetry completeness gate for availability and confusion."""
     if not isinstance(exported, dict) or not isinstance(exported.get("messages"), list):
@@ -247,6 +278,10 @@ def inspect_opencode_export(
     for message in messages:
         if not isinstance(message, dict):
             return {}, None, "UNKNOWN"
+        if schema == NOTICE_SCHEMA and message.get("type") == "system":
+            if not _instruction_notice(message):
+                return {}, None, "UNKNOWN"
+            continue
         if isinstance(message.get("info"), dict) and "parts" in message:
             role = message["info"].get("role")
             parts = message["parts"]
@@ -292,6 +327,7 @@ def inspect_opencode_export(
 
 def inspect_native_trace(
     raw: str, *, adapter: str, subject: str, terminal_complete: bool,
+    schema: str = SCHEMA,
 ) -> dict[str, Any]:
     """Read native formats using the production adapters, without host attestations.
 
@@ -359,11 +395,13 @@ def inspect_native_trace(
             state = "COMPLETE_MCP_TELEMETRY"
     elif adapter == "opencode-native":
         try:
-            exported = json.loads(raw)
+            exported = json.loads(
+                raw, object_pairs_hook=_unique_json_object if schema == NOTICE_SCHEMA else None
+            )
         except ValueError:
             exported = None
         metrics, final, state = inspect_opencode_export(
-            exported, subject=subject, terminal_complete=terminal_complete
+            exported, subject=subject, terminal_complete=terminal_complete, schema=schema
         )
     invoked = metrics.get("subject_tool_invoked")
     # An explicit positive remains observable in a partial trace. A negative
@@ -466,12 +504,15 @@ def _tool_order_summary(
 def build_availability_study(
     *, suite: SuiteDefinition, results_root: Path,
     baseline_condition: str, available_condition: str,
+    schema: str = SCHEMA,
 ) -> dict[str, Any]:
     """Compare one native configuration with and without optional Hashmarks.
 
     The explicit command is the study opt-in. It does not reinterpret historical
     campaign qualification or exclude assigned non-invokers from the comparison.
     """
+    if schema not in (SCHEMA, NOTICE_SCHEMA):
+        raise ReportError("unsupported availability study schema")
     conditions = {c["id"]: c for c in suite.experiment["conditions"]}
     if baseline_condition == available_condition or any(
         name not in conditions for name in (baseline_condition, available_condition)
@@ -531,6 +572,7 @@ def build_availability_study(
         terminal = receipt.get("execution", {}).get("agent_terminal")
         observations[key] = inspect_native_trace(
             (bundle.agent_trace or b"").decode("utf-8"),
+            schema=schema,
             adapter=str(adapter), subject="hashmarks",
             terminal_complete=isinstance(terminal, dict) and terminal.get("type") == "turn.completed",
         )
@@ -612,7 +654,7 @@ def build_availability_study(
                           "delta": int(after) - int(before) if not tainted and before is not None and after is not None else None})
     qualified = not tainted and all(not r["issues"] for r in rows)
     return {
-        "schema": SCHEMA, "campaign_id": campaign["campaign_id"],
+        "schema": schema, "campaign_id": campaign["campaign_id"],
         "study_measurement_qualified": qualified,
         "historical_subject_use_qualification": canonical["campaign_qualification"]["subject_exposure"]["status"],
         "authority_epoch_tainted": tainted,
@@ -666,14 +708,16 @@ def main() -> int:
     parser.add_argument("--results-root", type=Path, required=True)
     parser.add_argument("--baseline-condition", required=True)
     parser.add_argument("--available-condition", required=True)
+    parser.add_argument("--schema", choices=(SCHEMA, NOTICE_SCHEMA), default=SCHEMA)
     args = parser.parse_args()
     try:
         report = build_availability_study(
             suite=load_suite(args.suite), results_root=args.results_root,
+            schema=args.schema,
             baseline_condition=args.baseline_condition, available_condition=args.available_condition,
         )
     except (OSError, ValueError, KeyError, TypeError, CampaignAuthorityError) as exc:
-        print(json.dumps({"schema": SCHEMA, "study_measurement_qualified": False, "error": str(exc)}))
+        print(json.dumps({"schema": args.schema, "study_measurement_qualified": False, "error": str(exc)}))
         return 2
     print(json.dumps(report, indent=2, sort_keys=True))
     return 0 if report["study_measurement_qualified"] else 2
