@@ -58,8 +58,10 @@ def publish(
     observation=None,
     name="case",
     suite=None,
+    experiment=None,
+    repair_candidate=None,
 ):
-    experiment = {"id": "synthetic-control", "version": 1}
+    experiment = experiment or {"id": "synthetic-control", "version": 1}
     condition = {
         "id": "bare",
         "subject": "none",
@@ -179,6 +181,7 @@ def publish(
         for i, (k, v) in enumerate(records)
     )
     seal = {
+        "trial_id": trial_id,
         "event_count": len(records),
         "events_sha256": hashlib.sha256(events).hexdigest(),
     }
@@ -187,6 +190,8 @@ def publish(
         trial_id=trial_id,
         artifacts={
             "agent_trace": ("trace", trace),
+            **({"repair_candidate": ("repair-candidate.bin", repair_candidate)}
+               if repair_candidate is not None else {}),
             "events": ("events", events),
             "events_seal": ("seal", canonical_json(seal)),
         },
@@ -243,6 +248,104 @@ def location(root, *, path="decoy.py", symbol=None, **options):
 
 
 class NativeAnswerTests(unittest.TestCase):
+    def test_exact_graded_repair_kept_without_executing_candidate(self):
+        from benchmarks.harness.bundle import read_verified_bundle
+        from benchmarks.harness.bundle_writer import BundlePublicationError
+        from benchmarks.harness.runner import _publish_bundle
+        from benchmarks.harness.workspace import snapshot
+        from benchmarks.repair_qualification import (
+            capture_repair_candidate,
+            repair_candidate_digest,
+        )
+
+        suite = load_suite(BASE / "agent-confusion-repair-v1")
+        task = suite.tasks["mod001-receipt-00"]
+        oracle = _load_module("receipt_case", suite.root / "oracle.py")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            work = root / "subject"
+            owner = work / "benchmarks/harness/receipt.py"
+            owner.parent.mkdir(parents=True)
+            content = b"raise RuntimeError('never execute a captured edit')\n"
+            owner.write_bytes(content)
+            answer = "{}"
+            grade = oracle.grade(answer, work)
+            self.assertFalse(grade["passed"])
+            expected = repair_candidate_digest(suite.experiment, task, "FAIL", grade)
+            self.assertEqual(expected, hashlib.sha256(content).hexdigest())
+            state = snapshot(work)
+            retained = capture_repair_candidate(work, state, expected)
+            self.assertEqual(retained, content)
+            owner.write_bytes(content.replace(b"never", b"truly"))
+            with self.assertRaisesRegex(ValueError, "changed during capture"):
+                capture_repair_candidate(work, state, expected)
+            with self.assertRaisesRegex(ValueError, "differs from the graded"):
+                capture_repair_candidate(work, snapshot(work), expected)
+
+            for candidate in (None, b"unrelated", retained):
+                with (
+                    self.subTest(candidate=candidate),
+                    tempfile.TemporaryDirectory() as destination,
+                ):
+                    result = Path(destination)
+                    options = {
+                        "experiment": suite.experiment,
+                        "repair_candidate": candidate,
+                    }
+                    if candidate != retained:
+                        with self.assertRaisesRegex(
+                            BundlePublicationError, "sealed oracle grade"
+                        ):
+                            publish(result, task, answer, grade, **options)
+                        continue
+                    publish(result, task, answer, grade, **options)
+                    directory = result / digest("case")
+                    bundle, error = read_verified_bundle(directory)
+                    self.assertIsNone(error)
+                    self.assertEqual(bundle.repair_candidate, retained)
+                    with tempfile.TemporaryDirectory() as output:
+                        republished = _publish_bundle(
+                            results_root=Path(output),
+                            trial_id=bundle.receipt["trial_id"],
+                            event_path=directory / "events",
+                            event_seal_path=directory / "seal",
+                            agent_trace=bundle.agent_trace.decode(),
+                            receipt=json.loads((directory / "result.json").read_bytes()),
+                            repair_candidate=retained,
+                        )
+                        checked, error = read_verified_bundle(republished)
+                        self.assertIsNone(error)
+                        self.assertEqual(checked.repair_candidate, content)
+                    artifact = directory / "repair-candidate.bin"
+                    artifact.write_bytes(b"tamper")
+                    self.assertIsNone(read_verified_bundle(directory)[0])
+                    self.assertEqual(bundle.repair_candidate, retained)
+
+            for status in ("INCOMPLETE", "CONTAMINATED", "INVALID"):
+                self.assertIsNone(
+                    repair_candidate_digest(suite.experiment, task, status, grade)
+                )
+            self.assertIsNone(
+                repair_candidate_digest(
+                    suite.experiment, dict(task, version=9), "PASS", grade
+                )
+            )
+            self.assertIsNone(repair_candidate_digest({}, task, "PASS", grade))
+            with self.assertRaises(ValueError):
+                repair_candidate_digest(
+                    suite.experiment,
+                    task,
+                    "PASS",
+                    {"rubric": {"candidate_sha256": None}},
+                )
+            # An identical file behind a linked parent must not be captured.
+            owner.write_bytes(content)
+            parent = owner.parent
+            parent.rename(work / "other")
+            parent.symlink_to(work / "other", target_is_directory=True)
+            with self.assertRaises(OSError):
+                capture_repair_candidate(work, state, expected)
+
     def test_family_cases_nominate_only_observable_decisions(self):
         for suite_name, key, category, field in (
             ("draft", "under004-reexport-01", "wrong_owner", "implementation_path"),

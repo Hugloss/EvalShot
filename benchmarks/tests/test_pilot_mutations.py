@@ -385,6 +385,47 @@ class PilotMutationTests(unittest.TestCase):
         self.assertEqual(restored["status"], "PASS", restored)
         self.assertTrue(repair_inputs_match(restored, **inputs))
 
+        # Exercise only the replay-to-bundle join on this synthetic record.
+        # Neither the temporary record nor its status is a trial outcome.
+        import hashlib
+
+        from benchmarks.harness.bundle import VerifiedBundle
+        from benchmarks.harness.identity import digest
+
+        development = load_suite(SUITES / "agent-confusion-repair-v1")
+        reader = owner.read_bytes()
+        binding = VerifiedBundle(
+            receipt={
+                "experiment": development.experiment,
+                "task": development.tasks["mod001-receipt-00"],
+                "status": "PASS",
+                "execution": {
+                    "admitted_state_sha256": digest(snapshot(baseline.workspace))
+                },
+                "scoring": {
+                    "oracle_grade": {
+                        "rubric": {
+                            "candidate_sha256": hashlib.sha256(reader).hexdigest()
+                        }
+                    }
+                },
+            },
+            receipt_sha256="a" * 64,
+            agent_trace=None,
+            repair_candidate=reader,
+        )
+        self.assertTrue(
+            repair_inputs_match(restored, verified_bundle=binding, **inputs)
+        )
+        with self.subTest("different admitted baseline"):
+            binding.receipt["execution"]["admitted_state_sha256"] = "0" * 64
+            self.assertFalse(
+                repair_inputs_match(restored, verified_bundle=binding, **inputs)
+            )
+            binding.receipt["execution"]["admitted_state_sha256"] = digest(
+                snapshot(baseline.workspace)
+            )
+
         # A logically equivalent guard must qualify on its own evidence.
         guard = "if not all(path.is_file() for path in (result, checksum, completion)):"
         self.assertEqual(original.count(guard), 1)
@@ -393,7 +434,11 @@ class PilotMutationTests(unittest.TestCase):
         )
         owner.write_text(original.replace(guard, alternative), encoding="utf-8")
         self.assertFalse(repair_inputs_match(restored, **inputs))
-        self.assertEqual(check_repair(**inputs)["status"], "PASS")
+        alternate = check_repair(**inputs)
+        self.assertEqual(alternate["status"], "PASS")
+        self.assertFalse(
+            repair_inputs_match(alternate, verified_bundle=binding, **inputs)
+        )
 
         # A complete receipt can record a failed trial. Restricting the
         # reader to successful trials passes the narrow frozen regression.

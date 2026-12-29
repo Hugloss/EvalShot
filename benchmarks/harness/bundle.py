@@ -19,6 +19,7 @@ from benchmarks.harness.identity import (
     score_projection_id,
 )
 from benchmarks.harness.receipt import is_complete_receipt
+from benchmarks.repair_qualification import MAX_REPAIR_BYTES, repair_candidate_digest
 
 
 def _sha256(payload: bytes) -> str:
@@ -80,6 +81,7 @@ class VerifiedBundle:
     receipt: dict
     receipt_sha256: str
     agent_trace: bytes | None
+    repair_candidate: bytes | None = None
 
 
 def verify_bundle(
@@ -112,7 +114,9 @@ def read_verified_bundle(
     valid, reason = _verify_contents(directory, receipt, loaded, launch_claims)
     if not valid:
         return None, reason
-    return VerifiedBundle(receipt, _sha256(raw), loaded.get("agent_trace")), None
+    return VerifiedBundle(
+        receipt, _sha256(raw), loaded.get("agent_trace"), loaded.get("repair_candidate")
+    ), None
 
 
 def _verify_contents(
@@ -147,7 +151,20 @@ def _verify_contents(
         except (OSError, ValueError):
             return False, f"artifact {name} resolves outside result bundle"
         try:
-            payload = path.read_bytes()
+            if name == "repair_candidate":
+                if (
+                    relative != "repair-candidate.bin"
+                    or not path.is_file()
+                    or receipt.get("backend") == "harbor"
+                    or execution.get("outcome_contract") != TRIAL_OUTCOME_CONTRACT
+                ):
+                    return False, "invalid repair candidate artifact"
+                with path.open("rb") as stream:
+                    payload = stream.read(MAX_REPAIR_BYTES + 1)
+                if len(payload) > MAX_REPAIR_BYTES:
+                    return False, "oversized repair candidate"
+            else:
+                payload = path.read_bytes()
         except OSError:
             return False, f"artifact {name} is missing"
         if evidence.get("bytes") != len(payload):
@@ -240,6 +257,20 @@ def _verify_contents(
                 return False, "sealed launch attempt differs from claim"
     if error := _projection_error(receipt, observations):
         return False, error
+    try:
+        expected = repair_candidate_digest(
+            receipt.get("experiment"),
+            receipt.get("task"),
+            receipt.get("status"),
+            observations.get("oracle.graded", {}).get("payload"),
+        )
+    except ValueError as exc:
+        return False, str(exc)
+    if expected is not None or "repair_candidate" in loaded:
+        candidate = loaded.get("repair_candidate")
+        if candidate is None or _sha256(candidate) != expected:
+            return False, "repair candidate differs from the sealed oracle grade"
+
     contract = execution.get("evidence_contract")
     if "outcome_contract" in execution and contract is None:
         return False, "terminal outcome lacks execution evidence"
