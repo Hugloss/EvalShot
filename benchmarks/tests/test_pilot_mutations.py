@@ -385,6 +385,25 @@ class PilotMutationTests(unittest.TestCase):
         self.assertEqual(restored["status"], "PASS", restored)
         self.assertTrue(repair_inputs_match(restored, **inputs))
 
+        # A matching partial write must become recoverable. This is a
+        # second regression, since the mutation breaks the writer too.
+        def check_recovery(context, *, broken):
+            test = f"{test_class}.test_matching_partial_receipt_can_resume_finalization"
+            result = run_bounded(
+                repository_root=context.workspace,
+                argv=(sys.executable, "-B", "-m", "unittest", test),
+                inherit_environment=False,
+                close_stdin=True,
+            )
+            self.assertFalse(result.timed_out or result.stderr_truncated)
+            self.assertEqual(result.return_code, 1 if broken else 0)
+            self.assertIn(b"Ran 1 test", result.stderr)
+            if broken:
+                self.assertIn(b"ReceiptExistsError: trial receipt already complete:", result.stderr)
+
+        check_recovery(baseline, broken=True)
+        check_recovery(candidate, broken=False)
+
         # Exercise only the replay-to-bundle join on this synthetic record.
         # Neither the temporary record nor its status is a trial outcome.
         import hashlib
@@ -436,6 +455,7 @@ class PilotMutationTests(unittest.TestCase):
         self.assertFalse(repair_inputs_match(restored, **inputs))
         alternate = check_repair(**inputs)
         self.assertEqual(alternate["status"], "PASS")
+        check_recovery(candidate, broken=False)
         self.assertFalse(
             repair_inputs_match(alternate, verified_bundle=binding, **inputs)
         )

@@ -45,7 +45,7 @@ class DefinitionAccountingTests(unittest.TestCase):
 
 
 class PlanningTests(unittest.TestCase):
-    def evidence(self, pairs, qualified=True, count=None):
+    def evidence(self, pairs, qualified=True, count=None, trials=None):
         rows = [
             {
                 "task_id": key,
@@ -56,7 +56,19 @@ class PlanningTests(unittest.TestCase):
             }
             for key, replicate, a, b in pairs
         ]
+        if trials is None:
+            trials = [
+                {
+                    "task_id": key,
+                    "replicate_id": replicate,
+                    "condition_id": arm,
+                    "status": {True: "PASS", False: "FAIL", None: "MISSING"}[value],
+                }
+                for key, replicate, a, b in pairs
+                for arm, value in (("A", a), ("C", b))
+            ]
         study = {
+            "trials": trials,
             "campaign_id": "synthetic",
             "study_measurement_qualified": qualified,
             "voluntary_adoption": {"assigned_trials": len(rows)},
@@ -97,10 +109,37 @@ class PlanningTests(unittest.TestCase):
             [("a", 1, True, True), ("b", 1, None, False)], qualified=False
         )
         self.assertEqual(result["assigned_pairs"], 2)
+        self.assertEqual(
+            result["families"]["repair"]["assigned_statuses"],
+            {"A": {"MISSING": 1}, "C": {"FAIL": 1}},
+        )
         for row in result["families"].values():
             self.assertEqual(row["unresolved"], 1)
             self.assertIsNone(row["candidate_only_rate"])
             self.assertIsNone(row["discordance_observed"])
+
+    def test_contamination_preserves_observations_without_qualifying_a_rate(self):
+        pairs = [("a", 1, True, True), ("a", 2, True, None)]
+        trials = [
+            dict(task_id="a", replicate_id=i, condition_id=arm, status=status)
+            for i, arm, status in (
+                (2, "C", "CONTAMINATED"), (1, "A", "PASS"),
+                (1, "C", "PASS"), (2, "A", "PASS"),
+            )
+        ]
+        row = self.evidence(pairs, qualified=False, trials=trials)["families"]["flow"]
+        self.assertEqual(row["assigned_statuses"], {
+            "A": {"PASS": 2}, "C": {"PASS": 1, "CONTAMINATED": 1},
+        })
+        self.assertEqual(row["unresolved"], 2)
+        self.assertIsNone(row["candidate_only_rate"])
+        for invalid in (
+            trials[:-1],
+            trials[:-1] + [trials[0]],
+            trials[:-1] + [dict(trials[-1], task_id="b")],
+        ):
+            with self.assertRaisesRegex(ValueError, "planning trial"):
+                self.evidence(pairs, qualified=False, trials=invalid)
 
     def test_reject_duplicate_and_missing_assignments(self):
         row = ("a", 1, True, False)

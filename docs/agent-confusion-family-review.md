@@ -1,15 +1,15 @@
 # Development review for the first two family batches
 
 Two independent reviewers accepted a bounded diagnostic after the
-[pilot](agent-confusion-ac03-wave1.md). **No participant trials ran.**
+[pilot](agent-confusion-ac03-wave1.md). The [first execution](agent-confusion-development-wave.md) followed a separate one-time approval.
 The freeze binds the public tasks and review records. It leaves campaign
 admission disabled. No accuracy, adoption, confusion rate or product
 comparison can be inferred from reviewer agreement.
 
-| Issue | Reviewed cases | Approved decisions | Planned assignments | Executed |
+| Issue | Reviewed cases | Approved decisions | Assigned | Launched |
 | --- | --- | ---: | ---: | ---: |
-| [#114](https://github.com/Hugloss/EvalShot/issues/114) | [Two re-exports and one static dependency case](../benchmarks/suites/repository-intelligence/agent-confusion-draft-v1/README.md) | 6 | 6 | 0 |
-| [#115](https://github.com/Hugloss/EvalShot/issues/115) | [Guided receipt repair and test selection](../benchmarks/suites/repository-intelligence/agent-confusion-repair-v1/README.md) | 4 | 4 | 0 |
+| [#114](https://github.com/Hugloss/EvalShot/issues/114) | [Two re-exports and one static dependency case](../benchmarks/suites/repository-intelligence/agent-confusion-draft-v1/README.md) | 6 | 6 | 6 |
+| [#115](https://github.com/Hugloss/EvalShot/issues/115) | [Guided receipt repair and test selection](../benchmarks/suites/repository-intelligence/agent-confusion-repair-v1/README.md) | 4 | 4 | 3 |
 
 ## Review evidence and limits
 

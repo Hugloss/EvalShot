@@ -188,6 +188,27 @@ def planning_evidence(*, suite, results_root, baseline_condition, available_cond
             totals["losses" if left else "gains"] += 1
     if len(seen) != primary["expected_pairs"]:
         raise ValueError("planning evidence does not cover the assignment")
+    # Keep raw assignment counts even when one contaminated or missing
+    # receipt withholds all study-level transitions. Never derive correctness
+    # or a rate from a receipt status.
+    remaining = {
+        (task, replicate, arm)
+        for task, replicate in seen
+        for arm in (baseline_condition, available_condition)
+    }
+    for trial in study["trials"]:
+        task = trial["task_id"]
+        arm = trial["condition_id"]
+        slot = (task, trial.get("replicate_id", trial.get("seed")), arm)
+        if slot not in remaining:
+            raise ValueError("unexpected or duplicate planning trial")
+        remaining.remove(slot)
+        totals = families[suite.tasks[task]["family"]]
+        counts = totals.setdefault("assigned_statuses", {}).setdefault(arm, {})
+        status = trial["status"]
+        counts[status] = counts.get(status, 0) + 1
+    if remaining:
+        raise ValueError("missing planning trial")
     for totals in families.values():
         n = totals["assigned_pairs"]
         known = not totals["unresolved"]

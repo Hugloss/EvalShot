@@ -112,7 +112,10 @@ and drift through the final command. Both reviewers flagged file permissions.
 The updated snapshot addresses that point. The checker cannot attest
 changes hidden between observations, Git state or an agent's own claim.
 
-## Admission limits
+## Admission limits at design review
+
+The later [development wave](agent-confusion-development-wave.md) tested
+one guided repair pair. Test selection stopped at a free usage limit.
 
 The [pilot disposition](agent-confusion-ac03-wave1.md) supports developing
 stronger controls. The completed model made no successful repairs and
