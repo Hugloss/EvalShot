@@ -13,8 +13,9 @@ usage limit. Neither result demonstrates usable baseline performance for
 expansion. The [revised diagnostic design](agent-confusion-family-review.md)
 has independent acceptance for the five reviewed development cases only.
 The [development wave](agent-confusion-development-wave.md) launched nine
-of ten assignments. The two studies remain unqualified. The named gaps
-below still apply, including wrapper delegation and dynamic impact.
+of ten assignments. The two studies remain unqualified. The later wrapper
+and boundary cases remain outside that wave.
+Dynamic impact and broader family evidence remain open.
 
 **Mapped** means a cited oracle directly grades at least one instance of
 the requested decision in the required mode. **Partial** means a related
@@ -31,7 +32,7 @@ A pilot approval applies only to its original case and interpretation.
 | UNDER001 | Similar implementations | `heldout-v1/locate-prefix-path-enumerator`, `multidomain-v2/code_owners-02` | partial | Locate one enumerator or count same-name declarations. Compare two plausible implementations on shared and divergent inputs. |
 | UNDER002 | Canonical owner | `agent-matrix-v2/locate-receipt-completion-owner`, `agent-confusion-pilot-v1/code_owners-02` | mapped | The receipt task grades the deciding function. Challenge with its caller. The pilot grades declaration ambiguity only. Require strict parsing before reuse. |
 | UNDER003 | Live vs. dead code | None | gap | Switch the registered handler while retaining the old definition. The live answer must follow registration. |
-| UNDER004 | Definitions / wrappers / re-exports | `agent-confusion-draft-v1/under004-reexport-00`, `agent-confusion-draft-v1/under004-reexport-01` | partial | Direct and lazy exports are covered. Wrapper delegation remains open. Trace a wrapper through a re-export to its implementation and accept equivalent aliases. |
+| UNDER004 | Definitions / wrappers / re-exports | `agent-confusion-draft-v1/under004-reexport-00`, `agent-confusion-draft-v1/under004-reexport-01`, `agent-confusion-boundary-v1/under004-wrapper-00` | mapped | Separate the screening wrapper from its path conversion delegate. Reject a neighboring forwarding function and a retained initializer suffix. Still need a wrapper through a re-export with competing implementations. |
 | UNDER005 | Reusable capability | None | gap | Contrast a reusable native operation with a same-name helper whose error behavior differs. |
 | UNDER006 | Cross-module understanding | `edit-verifier-localization-v1/py-service`, `agent-confusion-pilot-v1/change_impact-00` | partial | A related test and an edit impact list omit why two modules collaborate. Change one import and require the new call chain. |
 | FLOW001 | Entry-to-completion | None | gap | Trace an admitted request through completion and a short circuit. A plausible route that never runs must lose. |
@@ -45,7 +46,7 @@ A pilot approval applies only to its original case and interpretation.
 | ARCH003 | Identify misplaced functionality and the layer that should own it | None | gap | Pin a layer rule. Require the current location and rightful owner, with a correctly placed sibling. |
 | ARCH004 | Identify an unnecessary wrapper and the native capability it can reuse | None | gap | Compare pure forwarding with an adapter enforcing a required invariant. Identify the reusable native operation. |
 | ARCH005 | Identify the appropriate extension point and its owner | None | gap | Select the registered extension hook and its owner over a tempting core edit. Include an unsupported extension. |
-| ARCH006 | Detect a boundary violation and show the permitted dependency direction | `multidomain-v2/dependencies-00` | partial | Dependency metadata supplies no permission rule. Reject the forbidden edge and accept the permitted reverse edge under a pinned policy. |
+| ARCH006 | Detect a boundary violation and show the permitted dependency direction | `agent-confusion-boundary-v1/arch006-import-00`, `agent-confusion-boundary-v1/arch006-import-01` | mapped | Compare the permitted and forbidden imports under one pinned rule. This is one controlled contrast. Independent repository coverage and rule discovery remain open. |
 
 ## AC05 repair and verification
 
@@ -148,7 +149,8 @@ below, including disagreements and both overrides of unanimous ratings.
 | Direct | Direct | VERIFY002, VERIFY006 | Partial for missing acceptance and gap for completion. A bounded verifier search grades neither assertion adequacy nor a candidate-bound completion claim. |
 | Same | Same | Remaining 17 | Retain three mapped, three partial and eleven gaps. |
 
-The final inventory contains **one mapped, ten partial and seven gaps**
+The historical decisions above predate the [new controls](../benchmarks/suites/repository-intelligence/agent-confusion-boundary-v1/README.md).
+The current inventory contains **three mapped, eight partial and seven gaps**
 for AC04 and **two mapped, five partial and five gaps** for AC05.
 No case has family qualification. Recheck candidate membership, modes
 and strict grading controls offline with the following command.

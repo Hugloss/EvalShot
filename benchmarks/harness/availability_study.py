@@ -32,6 +32,7 @@ from benchmarks.harness.campaign_authority import (
     verify_campaign_suite_authority,
 )
 from benchmarks.harness.identity import digest
+from benchmarks.harness.oracle_reviews import admitted_review_digest
 from benchmarks.harness.report import (
     ReportError, _native_semantic_success, _verified_bundles, build_report,
 )
@@ -41,6 +42,8 @@ from benchmarks.tool_routing import classify_tool, is_subject_tool
 
 SCHEMA = "evalshot.native-availability-study.v3"
 NOTICE_SCHEMA = "evalshot.native-availability-study.v4"
+CAMPAIGN_SCHEMA = "evalshot.native-availability-study.v5"
+SCHEMAS = (SCHEMA, NOTICE_SCHEMA, CAMPAIGN_SCHEMA)
 
 
 
@@ -278,7 +281,7 @@ def inspect_opencode_export(
     for message in messages:
         if not isinstance(message, dict):
             return {}, None, "UNKNOWN"
-        if schema == NOTICE_SCHEMA and message.get("type") == "system":
+        if schema in (NOTICE_SCHEMA, CAMPAIGN_SCHEMA) and message.get("type") == "system":
             if not _instruction_notice(message):
                 return {}, None, "UNKNOWN"
             continue
@@ -396,7 +399,7 @@ def inspect_native_trace(
     elif adapter == "opencode-native":
         try:
             exported = json.loads(
-                raw, object_pairs_hook=_unique_json_object if schema == NOTICE_SCHEMA else None
+                raw, object_pairs_hook=_unique_json_object if schema in (NOTICE_SCHEMA, CAMPAIGN_SCHEMA) else None
             )
         except ValueError:
             exported = None
@@ -511,7 +514,7 @@ def build_availability_study(
     The explicit command is the study opt-in. It does not reinterpret historical
     campaign qualification or exclude assigned non-invokers from the comparison.
     """
-    if schema not in (SCHEMA, NOTICE_SCHEMA):
+    if schema not in SCHEMAS:
         raise ReportError("unsupported availability study schema")
     conditions = {c["id"]: c for c in suite.experiment["conditions"]}
     if baseline_condition == available_condition or any(
@@ -541,6 +544,26 @@ def build_availability_study(
         raise ReportError(
             "availability conditions contain duplicate trial definition identities"
         )
+    # v5 takes the entire admitted population, never a filter over results.
+    # Keep the older full-suite projections stable for existing studies.
+    admission = None
+    review_digest = None
+    if schema == CAMPAIGN_SCHEMA:
+        admission = read_campaign(results_root)
+        verify_campaign_suite_authority(suite=suite, campaign=admission)
+        ids = admission.get("selected_definitions")
+        if (
+            not isinstance(ids, list) or not ids
+            or not all(isinstance(key, str) for key in ids)
+            or len(ids) != len(set(ids)) or not set(ids).issubset(definition_ids)
+        ):
+            raise ReportError("expected a nonempty campaign confined to the two arms")
+        review_digest = admitted_review_digest(suite)
+        if admission.get("oracle_review_sha256") != review_digest:
+            raise ReportError("campaign review binding differs from the suite")
+        admitted = set(ids)
+        expected = [d for d in expected if d["definition_id"] in admitted]
+
     def pair_key(row: dict[str, Any]) -> tuple[str, int]:
         return str(row["task_id"]), row.get("replicate_id", row.get("seed"))
     assignments = [
@@ -565,6 +588,8 @@ def build_availability_study(
         receipt = bundle.receipt
         key = receipt["definition_id"]
         if key not in selected:
+            if admission is not None:
+                raise ReportError("receipt outside the admitted availability campaign")
             continue
         if key in receipts:
             raise ReportError("multiple executions found for frozen definition")
@@ -579,10 +604,13 @@ def build_availability_study(
     canonical = build_report(
         suite=suite, results_root=results_root, require_complete=False,
         selected_definitions=selected,
+        expected_review_digest=review_digest,
         expected_receipt_digests={r["trial_id"]: digest(r) for r in receipts.values()},
     )
     campaign = read_campaign(results_root)
     verify_campaign_suite_authority(suite=suite, campaign=campaign)
+    if admission is not None and admission != campaign:
+        raise ReportError("campaign authority changed during availability readback")
     if not selected.issubset(set(campaign.get("selected_definitions", []))):
         raise ReportError("availability assignments exceed the frozen campaign")
     catalog = _catalog_observed(campaign, "hashmarks")
@@ -708,7 +736,7 @@ def main() -> int:
     parser.add_argument("--results-root", type=Path, required=True)
     parser.add_argument("--baseline-condition", required=True)
     parser.add_argument("--available-condition", required=True)
-    parser.add_argument("--schema", choices=(SCHEMA, NOTICE_SCHEMA), default=SCHEMA)
+    parser.add_argument("--schema", choices=SCHEMAS, default=SCHEMA)
     args = parser.parse_args()
     try:
         report = build_availability_study(

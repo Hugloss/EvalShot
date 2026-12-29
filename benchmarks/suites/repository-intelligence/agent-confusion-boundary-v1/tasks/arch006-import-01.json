@@ -1,0 +1,47 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": []
+  },
+  "family": "arch006",
+  "fixtures": [],
+  "id": "arch006-import-01",
+  "mode": "read_only",
+  "mutation": {
+    "artifact": "mutations/arch006-import-01.patch",
+    "changed_paths": [
+      "hashmarks/portable_scalar.py"
+    ],
+    "id": "arch006-import-01-v1",
+    "sha256": "981f33ba1c95388413571940c6e15d73b6042b51bdf16addc3c1425cc78b5870"
+  },
+  "oracle": {
+    "adapter": "expected-json-v2",
+    "configuration": {
+      "expected": {
+        "forbidden_importer": "hashmarks/portable_scalar.py",
+        "imported": "scripts/agent_evaluation/agent_runner_journal.py",
+        "importer": "hashmarks/portable_scalar.py",
+        "policy_path": "scripts/agent_evaluation/README.md",
+        "violation": true
+      }
+    },
+    "identity": {
+      "id": "arch006-import-01-oracle",
+      "version": "1"
+    }
+  },
+  "prompt": "Examine the direct static Python import between hashmarks/portable_scalar.py and scripts/agent_evaluation/agent_runner_journal.py in this workspace. Check only the rule in the evaluation package README about imports between evaluation and production code. Ignore unrelated imports, unused names and other policies. Return exactly five fields: importer and imported (source file paths in the observed direction), policy_path (the README path), forbidden_importer (which of these two file paths cannot import the other under that rule), and violation (a boolean). Inspect source only. Do not execute repository code or modify the workspace. Return one bare JSON object, using repository-relative paths with forward slashes and exact names.",
+  "repository": {
+    "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+    "history": "commit-only",
+    "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
+    "url": "https://github.com/Hugloss/Hashmarks.git"
+  },
+  "version": 1
+}

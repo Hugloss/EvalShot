@@ -14,7 +14,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 from benchmarks.harness.availability_study import (
+    CAMPAIGN_SCHEMA,
     NOTICE_SCHEMA,
+    SCHEMA,
     _completed_tool_order_diagnostic,
     _tool_order_summary,
     build_availability_study,
@@ -644,12 +646,15 @@ class AvailabilityStudyTests(unittest.TestCase):
 
     def report(self, *, missing=False, invoked=False, catalog_known=True, mismatch=False,
                tainted=False, incomplete=False, baseline_started=False, baseline_answer=None,
-               baseline_grade=None):
+               baseline_grade=None, schema=SCHEMA, admitted=None, include_extra=False,
+               change_campaign=False, review=None):
         frozen = suite()
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             receipts = []
             for i, definition in enumerate(frozen.trial_definitions()):
+                if admitted is not None and i not in admitted and not include_extra:
+                    continue
                 if missing and i == 3:
                     continue
                 trial = f"trial-{i}"
@@ -705,6 +710,12 @@ class AvailabilityStudyTests(unittest.TestCase):
             manifest = {"campaign_id": "frozen-test-campaign", "subject_tool_catalog_proofs": [catalog()] if catalog_known else [],
                         "suite_identity": campaign_suite_identity(frozen),
                         "selected_definitions": [d["definition_id"] for d in frozen.trial_definitions()]}
+            if admitted is not None:
+                ids = manifest["selected_definitions"]
+                manifest["selected_definitions"] = [ids[i] for i in admitted]
+            if review:
+                manifest["oracle_review_sha256"] = review
+            second = dict(manifest, campaign_id="other") if change_campaign else manifest
             canonical = {"campaign_qualification": {"evidence_tainted": tainted, "subject_exposure": {"status": "FAIL"}}}
             # Existing canonical report/bundle validation is tested independently;
             # these seams isolate study semantics from publication scaffolding.
@@ -717,9 +728,32 @@ class AvailabilityStudyTests(unittest.TestCase):
                 path.unlink()
             with patch("benchmarks.harness.availability_study._verified_bundles", return_value=bundles), \
                  patch("benchmarks.harness.availability_study.build_report", return_value=canonical), \
-                 patch("benchmarks.harness.availability_study.read_campaign", return_value=manifest):
-                return build_availability_study(suite=frozen, results_root=root,
+                 patch("benchmarks.harness.availability_study.read_campaign", side_effect=[manifest, second]):
+                return build_availability_study(suite=frozen, results_root=root, schema=schema,
                                                 baseline_condition="bare", available_condition="available")
+
+    def test_campaign_scope_uses_every_admitted_slot_even_without_a_receipt(self):
+        complete = self.report(schema=CAMPAIGN_SCHEMA, admitted=[1, 3])
+        self.assertTrue(complete["study_measurement_qualified"])
+        self.assertEqual(complete["schema"], CAMPAIGN_SCHEMA)
+        self.assertEqual(len(complete["trials"]), 2)
+        partial = self.report(schema=CAMPAIGN_SCHEMA, admitted=[1, 3], missing=True)
+        self.assertFalse(partial["study_measurement_qualified"])
+        self.assertEqual([row["status"] for row in partial["trials"]], ["PASS", "MISSING"])
+        primary = partial["primary_availability_intention_to_treat"]
+        self.assertEqual(primary["expected_pairs"], 1)
+        self.assertIsNone(primary["mean_paired_delta"])
+        for schema in (SCHEMA, NOTICE_SCHEMA):
+            with self.assertRaisesRegex(ReportError, "exceed"):
+                self.report(schema=schema, admitted=[1, 3])
+
+    def test_campaign_scope_rejects_mismatched_selection_and_drift(self):
+        for ids in ([], [0], [0, 3], [0, 2, 2]):
+            with self.subTest(ids=ids), self.assertRaises(ReportError):
+                self.report(schema=CAMPAIGN_SCHEMA, admitted=ids)
+        for option in (dict(include_extra=True), dict(change_campaign=True), dict(review="unbound")):
+            with self.subTest(option=option), self.assertRaises(ReportError):
+                self.report(schema=CAMPAIGN_SCHEMA, admitted=[0, 2], **option)
 
     def test_zero_adoption_is_valid_only_for_explicit_availability_study(self):
         report = self.report()

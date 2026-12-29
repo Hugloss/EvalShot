@@ -152,3 +152,26 @@ fresh study protocol, task/oracle provenance, cost budget and sampling analysis
 before a live campaign; do not rewrite historical frozen suites to reuse their
 identity for a different experiment. Host-request capture, inference/adoption
 effects and power for held-out confirmation remain separate follow-up work.
+
+## Reporting a separately admitted pair
+
+The default v3 reader and the v4 catalog-notice reader expect the full
+suite selection for the two arms. For a campaign admitted with a smaller
+selection, use the v5 diagnostic with the original approved suite and
+that campaign's own store.
+
+```sh
+python -m benchmarks.harness.availability_study \
+  --suite "$APPROVED_SUITE" --results-root "$RESULTS" \
+  --baseline-condition none-opencode-native \
+  --available-condition hashmarks-opencode-native \
+  --schema evalshot.native-availability-study.v5
+```
+
+Version 5 uses the v4 trace rules. It selects every definition from the
+saved campaign authority before reading results. It rejects an empty,
+duplicate, unknown, mixed-arm or unmatched selection, extra receipts,
+review mismatches and authority changes during readback. A missing
+receipt remains an assigned unknown and withholds qualification. An
+unqualified study returns exit code 2. The planning reader accepts the
+same explicit schema. No caller-supplied task filter can remove a failure.
