@@ -218,6 +218,11 @@ The default scratch-only mode still exposes the host filesystem.
 
 `benchmark-check-all` is an optional intentionally expensive diagnostic: it preflights every frozen definition for the explicitly selected agents. It is not a prerequisite for `make benchmark`, `make benchmark-new`, or `make benchmark-resume`. Held-out v1 has 108 definitions for one agent or 216 when both are listed.
 
+For a separate live check of repeated tool use, see the
+[native read-chain diagnostic](../docs/native-read-chain.md). The offline
+reader checks an existing export. Neither preflight nor the reader
+launches inference.
+
 ### Host-neutral tool-routing diagnostics
 
 Tool-selection diagnostics score semantic routing rather than host-specific tool names. Trace projection classifies calls as `subject-repository-intelligence`, `native-search`, `native-read`, `shell`, `tool-router`, or `other`. The required subject call must complete before the first native repository-discovery class; wrapper/router calls do not count by themselves.

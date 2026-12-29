@@ -6,6 +6,12 @@ import argparse
 import json
 from pathlib import Path
 
+from benchmarks.adapters.opencode_native import (
+    _assistant_messages,
+    _observed_model,
+    _parts,
+)
+from benchmarks.harness.availability_study import NOTICE_SCHEMA, inspect_opencode_export
 from benchmarks.harness.report import build_report
 from benchmarks.harness.suite import load_suite
 from benchmarks.harness.trace_diagnostics import build_trace_diagnostics
@@ -15,6 +21,96 @@ from benchmarks.tool_routing import (
     required_before_native_discovery,
     required_call_result,
 )
+
+
+def read_chain_gate(
+    export: dict,
+    *,
+    selector: str,
+    files: tuple[str, ...],
+    values: tuple[str, ...],
+    terminal_complete: bool,
+) -> None:
+    """Verify three dependent native reads in a separate OpenCode v2 smoke run.
+
+    The operator supplies the pinned selector and private fixture manifest.
+    This checks one export only. It cannot grant admission or prove quota.
+    """
+    if (
+        not isinstance(files, tuple) or not isinstance(values, tuple)
+        or len(files) != 3 or len(values) != 3
+        or not all(isinstance(s, str) and s and not any(c.isspace() for c in s)
+                   for s in (*files, *values))
+        or len(set(files)) != 3 or len(set(values)) != 3
+        or any(Path(name).name != name or name == ".." for name in files)
+        or not isinstance(selector, str) or not selector
+    ):
+        raise ValueError("invalid read-chain manifest")
+    _, final, state = inspect_opencode_export(
+        export, subject="none", terminal_complete=terminal_complete is True,
+        schema=NOTICE_SCHEMA,
+    )
+    if state != "COMPLETE_MCP_TELEMETRY" or final != " ".join(values):
+        raise ValueError("read-chain answer or telemetry incomplete")
+    messages = export["messages"]
+    if (
+        messages[0].get("type") != "user"
+        or any(m.get("type") not in {"assistant", "idle"} for m in messages[1:])
+        or any("info" in m or "error" in m for m in messages)
+    ):
+        raise ValueError("expected one independent read-chain request")
+    turns = _assistant_messages(export)
+    if len(turns) != 4 or turns[-1].get("finish") != "stop":
+        raise ValueError("expected three separate read rounds and a final answer")
+    call_ids = set()
+    previous_end = 0
+    for index, turn in enumerate(turns):
+        cost = turn.get("cost")
+        if (
+            _observed_model({"messages": [turn]})[0] != selector
+            or type(cost) not in (int, float) or cost != 0
+        ):
+            raise ValueError("unverified read-chain runtime or charge")
+        calls = [part for part in _parts([turn]) if part.get("type") == "tool"]
+        if index == 3:
+            if calls:
+                raise ValueError("unexpected tool call in final answer")
+            break
+        if len(calls) != 1 or turn.get("finish") != "tool-calls":
+            raise ValueError("expected one read per round")
+        call = calls[0]
+        identity = call.get("id")
+        result = call["state"]
+        args = result.get("input")
+        if (
+            not isinstance(identity, str) or not identity or identity in call_ids
+            or call.get("name") != "read" or "tool" in call or "toolName" in call
+            or result.get("status") != "completed"
+            or not isinstance(args, dict)
+            or args.get("path") not in (files[index], "/workspace/" + files[index])
+        ):
+            raise ValueError("missing, repeated or out-of-order read")
+        call_ids.add(identity)
+        times = call.get("time")
+        if (
+            not isinstance(times, dict)
+            or any(type(times.get(k)) is not int for k in ("created", "ran", "completed"))
+            or not previous_end <= times["created"] <= times["ran"] <= times["completed"]
+        ):
+            raise ValueError("unverified read sequence")
+        previous_end = times["completed"]
+        content = result.get("content")
+        if (
+            "output" in result or not isinstance(content, list) or len(content) != 1
+            or not isinstance(content[0], dict) or content[0].get("type") != "text"
+            or not isinstance(content[0].get("text"), str)
+        ):
+            raise ValueError("invalid native read result")
+        link = files[index + 1] if index < 2 else None
+        line = json.dumps({"value": values[index], "next": link})
+        if "1: " + line not in content[0]["text"].splitlines():
+            raise ValueError("read did not return the expected link and value")
+
 
 def smoke_gate(
     score: dict[str, object],
