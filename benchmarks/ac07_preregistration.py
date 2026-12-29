@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 from statistics import NormalDist
 
+from benchmarks.harness.availability_study import build_availability_study
 from benchmarks.harness.evaluation_assurance import _bootstrap
 
 # Provisional discussion targets from #117 - explicitly NOT thresholds.
@@ -141,6 +142,68 @@ def freeze_blockers(
             "budget: operator authorization for the confirmation run missing"
         )
     return blockers
+
+
+def planning_evidence(*, suite, results_root, baseline_condition, available_condition):
+    """Read one verified study for planning only, preserving every assigned pair."""
+    study = build_availability_study(
+        suite=suite,
+        results_root=results_root,
+        baseline_condition=baseline_condition,
+        available_condition=available_condition,
+    )
+    primary = study["primary_availability_intention_to_treat"]
+    qualified = study["study_measurement_qualified"]
+    families = {}
+    seen = set()
+    for pair in primary["pairs"]:
+        key = (pair["task_id"], pair["replicate_id"])
+        if key in seen:
+            raise ValueError("duplicate assignment in planning evidence")
+        seen.add(key)
+        family = suite.tasks[key[0]]["family"]
+        totals = families.setdefault(
+            family,
+            {
+                "assigned_pairs": 0,
+                "gains": 0,
+                "losses": 0,
+                "both_pass": 0,
+                "both_fail": 0,
+                "unresolved": 0,
+            },
+        )
+        totals["assigned_pairs"] += 1
+        left, right = pair["baseline_success"], pair["available_success"]
+        if (
+            not qualified
+            or type(left) is not bool
+            or type(right) is not bool
+            or pair["delta"] is None
+        ):
+            totals["unresolved"] += 1
+        elif left == right:
+            totals["both_pass" if left else "both_fail"] += 1
+        else:
+            totals["losses" if left else "gains"] += 1
+    if len(seen) != primary["expected_pairs"]:
+        raise ValueError("planning evidence does not cover the assignment")
+    for totals in families.values():
+        n = totals["assigned_pairs"]
+        known = not totals["unresolved"]
+        totals["baseline_only_rate"] = totals["losses"] / n if known else None
+        totals["candidate_only_rate"] = totals["gains"] / n if known else None
+        totals["discordance_observed"] = (
+            bool(totals["losses"] + totals["gains"]) if known else None
+        )
+    return {
+        "campaign_id": study["campaign_id"],
+        "assigned_pairs": len(seen),
+        "study_measurement_qualified": qualified,
+        "families": families,
+        "voluntary_adoption": study["voluntary_adoption"],
+        "confirmation_authorized": False,
+    }
 
 
 def paired_sample_size(
