@@ -60,3 +60,35 @@ and independent architectural review separate. The existing
 [behavior preservation receipt](../scripts/agent_economics/behavior_preservation.py)
 owns the broader join of test references, change evidence and repository
 gates. A repair report cannot replace that receipt.
+
+## Retaining the graded repair
+
+The native runner retains the graded receipt-reader file for the exact
+reviewed MOD001 development task. The allowlist binds the complete task
+digest and fixes the file path. A changed task must be reviewed before
+extending retention. No participant-supplied path selects the artifact.
+Other tasks and private completion profiles do not opt in.
+
+The runner requires a single-link regular file of at most 128 KiB.
+Its content must match the independent grade and the post-work snapshot.
+Capture failure makes the observation incomplete. A failed answer can
+still carry a file for failure analysis. A failed task with no observable
+candidate digest supplies no candidate. The original task and oracle
+verdicts retain their meaning.
+
+Keep `repair-candidate.bin` with the private result bundle. Never upload
+it to CI or execute it during readback. The bundle verifier checks both
+the artifact manifest and the grade from the sealed events. Use the
+verified bytes returned by `read_verified_bundle`, with launch claims
+from the same campaign. Do not recover the edit from a trace or substitute
+a manually repaired version.
+
+For an independently authorized replay, reconstruct the original admitted
+baseline in a disposable workspace. Reproduce the exact candidate bytes
+in a separate copy. Apply the trusted checks under the required isolation.
+Pass the verified bundle as `verified_bundle` to `repair_inputs_match`
+along with the behavioral evidence, both workspaces, checks and limits.
+That comparison ties the behavioral replay to the admitted baseline and
+the graded file. Even two behaviorally valid implementations cannot share
+evidence. The comparison does not authorize code execution, establish
+architectural correctness or promote a failed trial.

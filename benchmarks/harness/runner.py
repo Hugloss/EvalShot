@@ -46,6 +46,7 @@ from benchmarks.harness.schema_validation import (
 )
 from benchmarks.harness.suite import SuiteDefinition, effective_prompt
 from benchmarks.harness.workspace import snapshot
+from benchmarks.repair_qualification import capture_repair_candidate, repair_candidate_digest
 
 
 class TrialRunnerError(RuntimeError):
@@ -205,6 +206,7 @@ def _publish_bundle(
     event_seal_path: Path,
     agent_trace: str,
     receipt: dict[str, Any],
+    repair_candidate: bytes | None = None,
 ) -> Path:
     try:
         return publish_bundle(
@@ -214,6 +216,11 @@ def _publish_bundle(
                 "events": ("events.jsonl", event_path.read_bytes()),
                 "events_seal": ("events.jsonl.seal.json", event_seal_path.read_bytes()),
                 "agent_trace": ("agent-trace.jsonl", agent_trace.encode("utf-8")),
+                **(
+                    {"repair_candidate": ("repair-candidate.bin", repair_candidate)}
+                    if repair_candidate is not None
+                    else {}
+                ),
             },
             receipt=receipt,
             validate=_validate_result_receipt,
@@ -815,6 +822,23 @@ def run_trial(
                 diagnostic_detail = _bounded_diagnostic(traceback.format_exc())
                 emit("subject.cleanup_failed", {"reason": reason})
 
+            repair_candidate = None
+            if not private_trial:
+                try:
+                    expected = repair_candidate_digest(
+                        suite.experiment, task, status.value, grade.payload
+                    )
+                    if expected is not None:
+                        repair_candidate = capture_repair_candidate(
+                            context.workspace, observed_state, expected
+                        )
+                except (ValueError, OSError):
+                    status = TrialStatus.INCOMPLETE
+                    reason = "graded repair evidence could not be retained"
+                    stage = "workspace-observation"
+                    reason_code = "repair-candidate-unavailable"
+                    diagnostic_detail = None
+
             agent_answer = agent_observation.payload.get("final_message")
             workspace_root = str(context.workspace.resolve())
             trace_sha256 = hashlib.sha256(
@@ -946,6 +970,7 @@ def run_trial(
                 event_seal_path=event_seal_path,
                 agent_trace=agent_observation.raw,
                 receipt=receipt,
+                repair_candidate=repair_candidate,
             )
             if launch_attempt is not None:
                 try:
