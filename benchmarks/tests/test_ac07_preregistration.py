@@ -224,6 +224,7 @@ class FreezeGateTests(unittest.TestCase):
             {"budget_authorized": "UNKNOWN"},
             {"thresholds_justified": 1},
             {"uncertainty_method": " "},
+            {"uncertainty_method": " Unknown "},
             {"ac06_arms": ["A", "D"]},
             {"reserve": {**positive["reserve"], "independent_oracle_reviews": True}},
             {"ac03": {**positive["ac03"], "paired_base_rates": "unknown"}},

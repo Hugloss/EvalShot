@@ -140,3 +140,40 @@ were the same reviewers used for design, in fresh sessions. Neither
 participated in the trials. The private review commitments are
 `e1342374f689562d5b11d05c0f678ef9bafc51b0e751605ea00975f7fc46ddf1`
 and `f158ee30a831d66e9e86d4805a2f0580adcef33c57b30ef02545cc53c4ebaab8`.
+
+## Two separately authorized verification follow-ups
+
+Each follow-up selected only the two frozen definitions of
+`verify001-target-00` from AC05 revision 1. Both started from
+[the same public base](https://github.com/Hugloss/EvalShot/commit/5190c91a1eb5c11912ef2c14bee3948b6880baa2).
+The operator used new stores and two distinct free selectors, both
+different from the first wave. The original interruption and unlaunched
+control remain in their original store.
+
+| Run | Private pin | Saved authority SHA-256 |
+| --- | --- | --- |
+| First follow-up | `87db6ea2fd01c8f63c9611e9f2675e3cccbba0e0` | `20aac767e7fb58573bfae9bca10092793dbcdf525951b67339d1ee8e19f742be` |
+| Second follow-up | `8a653e9a366f78ed5f4e90c9da2ba61df644d6f4` | `a1eadb343d9c9d65c95906b7a756ddf0a454cb61bea1cc255ba522cef10a2eeb` |
+
+Both inputs matched the two reviewers' commitments. The operator ran
+`plan`, `campaign-audit` and `preflight` with `--task verify001-target-00`.
+Both assignments in each run passed the isolation probes and preflight.
+The arm with optional access went first under the frozen order.
+
+| Run | Attempt | Control | Calls | Seconds | Standard output bytes |
+| --- | --- | --- | ---: | ---: | ---: |
+| First follow-up | INCOMPLETE | Unlaunched | 2 | 15.35 | 16257 |
+| Second follow-up | INCOMPLETE | Unlaunched | 1 | 15.29 | 10600 |
+
+Each provider response reported HTTP 429 at the free limit. Each host
+failure stopped its campaign. Both verified launch histories contain one
+claim, one sealed bundle and no retries. Neither snapshot changed. No
+paid fallback was used. Full usage, invocation and correctness remain
+unknown. Neither interruption establishes a test-selection error.
+
+The original full-suite projections cannot score a verification-only
+selection. A separate [v5 readback](native-availability-study.md) on
+each store retained both assignments, one unresolved pair and zero
+nominated confusion events in the companion rubric check. No cross-store
+pairing, adoption rate, success rate or effect estimate follows. Another
+run needs fresh authorization and a host able to sustain multiple turns.

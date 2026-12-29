@@ -1,0 +1,9 @@
+diff --git a/scripts/agent_evaluation/agent_runner_journal.py b/scripts/agent_evaluation/agent_runner_journal.py
+--- a/scripts/agent_evaluation/agent_runner_journal.py
++++ b/scripts/agent_evaluation/agent_runner_journal.py
+@@ -1,3 +1,4 @@
+ from __future__ import annotations
+-
++import hashmarks.portable_scalar as support
++
+ import argparse

@@ -1,0 +1,40 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": []
+  },
+  "family": "under004",
+  "fixtures": [],
+  "id": "under004-wrapper-00",
+  "mode": "read_only",
+  "mutation": null,
+  "oracle": {
+    "adapter": "expected-json-v2",
+    "configuration": {
+      "expected": {
+        "implementation_path": "scripts/agent_economics/refactor_focus_paths.py",
+        "implementation_symbol": "module_path_for_file",
+        "module": "api.views",
+        "wrapper_path": "scripts/agent_economics/change_impact.py",
+        "wrapper_symbol": "_module_for_changed_path"
+      }
+    },
+    "identity": {
+      "id": "under004-wrapper-00-oracle",
+      "version": "1"
+    }
+  },
+  "prompt": "Trace the preview of changed modules in change_impact_audit. Which local wrapper screens changed paths and which function does it call directly to construct a dotted module name? For source root src, package name api and changed file src/views/__init__.py, give the resulting module name. Use exactly five string fields: wrapper_path and wrapper_symbol for the screening function, implementation_path and implementation_symbol for its direct delegate, and module for the result. Inspect source only. Do not execute repository code or modify the workspace. Return one bare JSON object, using repository-relative paths with forward slashes and exact names.",
+  "repository": {
+    "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+    "history": "commit-only",
+    "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
+    "url": "https://github.com/Hugloss/agentsCookbook.git"
+  },
+  "version": 1
+}

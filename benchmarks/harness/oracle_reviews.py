@@ -24,6 +24,7 @@ def requires_case_reviews(suite: SuiteDefinition) -> bool:
         "repository-intelligence-agent-confusion-pilot-v1",
         "repository-intelligence-agent-confusion-draft-v1",
         "repository-intelligence-agent-confusion-repair-v1",
+        "repository-intelligence-agent-confusion-boundary-v1",
     )
 
 

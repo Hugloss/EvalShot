@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from statistics import NormalDist
 
-from benchmarks.harness.availability_study import build_availability_study
+from benchmarks.harness.availability_study import SCHEMA, build_availability_study
 from benchmarks.harness.evaluation_assurance import _bootstrap
 
 # Provisional discussion targets from #117 - explicitly NOT thresholds.
@@ -128,9 +128,9 @@ def freeze_blockers(
         )
     if sample_size_justified is not True:
         blockers.append("sample size: not justified from paired pilot rates")
-    if not isinstance(uncertainty_method, str) or uncertainty_method.strip() in (
+    if not isinstance(uncertainty_method, str) or uncertainty_method.strip().casefold() in (
         "",
-        "UNKNOWN",
+        "unknown",
     ):
         blockers.append("uncertainty method: not chosen and recorded before outcomes")
     if regression_bounds_justified is not True:
@@ -144,13 +144,14 @@ def freeze_blockers(
     return blockers
 
 
-def planning_evidence(*, suite, results_root, baseline_condition, available_condition):
+def planning_evidence(*, suite, results_root, baseline_condition, available_condition, schema=SCHEMA):
     """Read one verified study for planning only, preserving every assigned pair."""
     study = build_availability_study(
         suite=suite,
         results_root=results_root,
         baseline_condition=baseline_condition,
         available_condition=available_condition,
+        schema=schema,
     )
     primary = study["primary_availability_intention_to_treat"]
     qualified = study["study_measurement_qualified"]

@@ -104,7 +104,7 @@ def validate_hashmarks_pin(pin: dict) -> dict:
 
 
 def _known(value):
-    return isinstance(value, str) and value.strip() not in ("", UNKNOWN)
+    return isinstance(value, str) and value.strip().casefold() not in ("", UNKNOWN.casefold())
 
 
 def check_comparability(cells: list[dict]) -> dict:

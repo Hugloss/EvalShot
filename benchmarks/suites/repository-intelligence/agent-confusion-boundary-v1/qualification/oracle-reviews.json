@@ -1,0 +1,125 @@
+{
+  "schema": "evalshot.case-reviews.v1",
+  "tasks": {
+    "arch006-import-00": {
+      "case_digest": "879a3ad3cb9e14d2668b804c54b1bdf5e7d9e7ecedab15efd82b873ce6775a59",
+      "repository": {
+        "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+        "history": "commit-only",
+        "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
+        "url": "https://github.com/Hugloss/Hashmarks.git"
+      },
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "879a3ad3cb9e14d2668b804c54b1bdf5e7d9e7ecedab15efd82b873ce6775a59",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "f79817d957d3b034222e740f9c4289e7a6e7875c1c23ed62d8dea8665b7e9349",
+          "reviewer": "family-review-a",
+          "task_digest": "728c9522bb14b09a96a7941ef1c9282962e1f1d35f21c3cf66845744f7be4984"
+        },
+        {
+          "blinded": true,
+          "case_digest": "879a3ad3cb9e14d2668b804c54b1bdf5e7d9e7ecedab15efd82b873ce6775a59",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "e625e70c61328fb54bba9c4d2fcd26e23e183db940d1653ab157e712c4d9c801",
+          "reviewer": "family-review-b",
+          "task_digest": "728c9522bb14b09a96a7941ef1c9282962e1f1d35f21c3cf66845744f7be4984"
+        }
+      ],
+      "task_digest": "728c9522bb14b09a96a7941ef1c9282962e1f1d35f21c3cf66845744f7be4984"
+    },
+    "arch006-import-01": {
+      "case_digest": "5e34ee319af861d253f46c9435ab16bb2dea5cb1988fed5ca07b7b085f8a99e2",
+      "repository": {
+        "commit": "85453be578e8ff46b8d79b363f140a915d6804f6",
+        "history": "commit-only",
+        "tree": "667b7066be9ef6cab6e1ce3a28a603481f07387e",
+        "url": "https://github.com/Hugloss/Hashmarks.git"
+      },
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "5e34ee319af861d253f46c9435ab16bb2dea5cb1988fed5ca07b7b085f8a99e2",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "2bbfe5c828db498a58354fb8deca763f73e1d6e11e42e37eca767ff03bf884ae",
+          "reviewer": "family-review-a",
+          "task_digest": "ac9ac2dc3950df6e0e991352b4a877f0c93cb802295933ab186eed6cc4f7f80e"
+        },
+        {
+          "blinded": true,
+          "case_digest": "5e34ee319af861d253f46c9435ab16bb2dea5cb1988fed5ca07b7b085f8a99e2",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "f2fd7bd68d251c909eadaa399443b4628e88835106369ecd64d4145477c073dd",
+          "reviewer": "family-review-b",
+          "task_digest": "ac9ac2dc3950df6e0e991352b4a877f0c93cb802295933ab186eed6cc4f7f80e"
+        }
+      ],
+      "task_digest": "ac9ac2dc3950df6e0e991352b4a877f0c93cb802295933ab186eed6cc4f7f80e"
+    },
+    "under004-wrapper-00": {
+      "case_digest": "559fa8379d7ee102dd187d0c5b17a1035414d0b3855c4eb07f63bad3019b602e",
+      "repository": {
+        "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+        "history": "commit-only",
+        "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
+        "url": "https://github.com/Hugloss/agentsCookbook.git"
+      },
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "559fa8379d7ee102dd187d0c5b17a1035414d0b3855c4eb07f63bad3019b602e",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "d9e66cc4f98c0a7ecea7c805d17067f83a7e8f32fb5ad69ed390e4f583120284",
+          "reviewer": "family-review-a",
+          "task_digest": "02faf4c336e7492b0bbe1ef0f21727f3dace385c00b89febff33e47e45525f66"
+        },
+        {
+          "blinded": true,
+          "case_digest": "559fa8379d7ee102dd187d0c5b17a1035414d0b3855c4eb07f63bad3019b602e",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "170fe1bce8bc8808b9023e8ab8812327a2159f44410afe581365b84a300ab527",
+          "reviewer": "family-review-b",
+          "task_digest": "02faf4c336e7492b0bbe1ef0f21727f3dace385c00b89febff33e47e45525f66"
+        }
+      ],
+      "task_digest": "02faf4c336e7492b0bbe1ef0f21727f3dace385c00b89febff33e47e45525f66"
+    }
+  }
+}

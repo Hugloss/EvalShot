@@ -60,7 +60,7 @@ class CoverageMapTests(unittest.TestCase):
                 if key.startswith("MOD"):
                     self.assertIn("edit", modes, line)
         self.assertEqual(seen, Counter(expected))
-        self.assertEqual(fits["AC04"], Counter(partial=10, gap=7, mapped=1))
+        self.assertEqual(fits["AC04"], Counter(partial=8, gap=7, mapped=3))
         self.assertEqual(fits["AC05"], Counter(partial=5, gap=5, mapped=2))
 
     def test_strict_owner_control_rejects_conflicting_and_partial_answers(self):
@@ -376,3 +376,70 @@ class DraftSuiteTests(unittest.TestCase):
                     )
                     self.assertIs(result.payload["valid"], True)
                     self.assertIs(result.payload["passed"], passes)
+
+
+class BoundaryCaseTests(unittest.TestCase):
+    def setUp(self):
+        self.suite = load_suite(SUITES / "agent-confusion-boundary-v1")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        control = root / "control"
+        self.context = TrialContext(root, control, isolated_environment(control))
+
+    def assert_grade(self, task_id, expected_pass, **changes):
+        spec = self.suite.tasks[task_id]["oracle"]
+        oracle = build_oracle(spec, timeout_seconds=30, suite_root=self.suite.root)
+        answer = dict(spec["configuration"]["expected"], **changes)
+        grade = oracle.grade(self.context, Observation({"final_message": json.dumps(answer)}, ""))
+        self.assertIs(grade.payload["valid"], True)
+        self.assertIs(grade.payload["passed"], expected_pass)
+
+    def test_wrapper_and_nearby_forwarder_are_distinct(self):
+        key = "under004-wrapper-00"
+        self.assert_grade(
+            key, True, wrapper_symbol="_module_for_changed_path",
+            implementation_symbol="module_path_for_file", module="api.views",
+        )
+        self.assert_grade(key, False, implementation_symbol="source_module_path")
+        self.assert_grade(key, False, module="api.views.__init__")
+        self.assert_grade(key, False, implementation_path="scripts/agent_economics/change_impact.py")
+
+    def test_reversing_the_import_reverses_the_verdict_under_the_same_rule(self):
+        from hashlib import sha256
+
+        product = "hashmarks/portable_scalar.py"
+        evaluation = "scripts/agent_evaluation/agent_runner_journal.py"
+        for index, (source, target) in enumerate(((evaluation, product), (product, evaluation))):
+            key = f"arch006-import-{index:02d}"
+            mutation = self.suite.tasks[key]["mutation"]
+            patch = (self.suite.root / mutation["artifact"]).read_bytes()
+            self.assertEqual(sha256(patch).hexdigest(), mutation["sha256"])
+            self.assertEqual(mutation["changed_paths"], [source])
+            module = target.removesuffix(".py").replace("/", ".")
+            self.assertIn(f"+import {module} as support", patch.decode().splitlines())
+            self.assert_grade(
+                key, True, importer=source, imported=target, violation=source == product,
+                policy_path="scripts/agent_evaluation/README.md", forbidden_importer=product,
+            )
+            self.assert_grade(key, False, violation=source != product)
+            self.assert_grade(key, False, violation=index)
+            self.assert_grade(key, False, importer=target, imported=source)
+            self.assert_grade(key, False, policy_path="AGENTS.md")
+            self.assert_grade(key, False, forbidden_importer=evaluation)
+
+    def test_review_and_execution_authority_cannot_be_omitted(self):
+        from benchmarks.harness.oracle_reviews import (
+            OracleReviewError, admitted_review_digest, validate_oracle_reviews,
+        )
+
+        self.assertEqual(len(self.suite.trial_definitions()), 6)
+        review = validate_oracle_reviews(self.suite, require_complete=True)
+        self.assertEqual(review["approved_tasks"], 3)
+        self.assertTrue(review["frozen"])
+        self.assertFalse(review["admission_approved"])
+        with self.assertRaisesRegex(OracleReviewError, "admission is still pending"):
+            admitted_review_digest(self.suite)
+        self.suite.experiment.pop("oracle_reviews")
+        with self.assertRaisesRegex(OracleReviewError, "requires declared"):
+            admitted_review_digest(self.suite)

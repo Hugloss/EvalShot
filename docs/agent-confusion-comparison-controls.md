@@ -73,9 +73,12 @@ These checks do not run trials, create hidden cases or confer admission.
 ## Development eligibility after the case reviews
 
 The [independent review](agent-confusion-family-review.md) accepted two
-limited development batches. Neither has paired results. The pilot has
-zero baseline successes and no voluntary returns. These facts block a
-live comparison even before checking its separate budget.
+limited development batches. The [first wave and verification follow-ups](agent-confusion-development-wave.md)
+have observed passes but no qualified family comparison. The read-only
+baseline had no failures and test selection stopped before a complete
+pair. The newer [boundary cases](../benchmarks/suites/repository-intelligence/agent-confusion-boundary-v1/README.md)
+have case reviews only. Live comparison still needs qualified coverage,
+eligible arms and separate authorization.
 
 ### Offline Ruff applicability check
 
@@ -102,6 +105,14 @@ installation was inaccessible. This is a point-in-time observation.
 The explicit CLI probe does not establish a participant's tool access.
 No cell qualifies for a Ruff contrast without a verified presence and
 absence policy, actual invocation telemetry and matched native tools.
+
+A later offline probe used the same pin and options on the two modules
+in each boundary case. The wrapper files produced one F401 diagnostic.
+Each ARCH006 variant also produced one F401 at line 2, on opposite sides
+of the import boundary. This points to an added import in either direction
+without resolving which direction the policy prohibits. Ruff remains
+diagnostic only here. None of the six prospective participant mounts
+exposed the operator binary or a Ruff executable on the search path.
 
 ### Budget and custody
 
