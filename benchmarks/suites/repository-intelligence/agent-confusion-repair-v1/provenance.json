@@ -1,0 +1,10 @@
+{
+  "admission": "pending",
+  "frozen": true,
+  "gates_pending": [
+    "execution budget and authorization",
+    "fresh runtime and isolation checks"
+  ],
+  "oracle_review_sha256": "0669e25356877fcdd97f54d7697075408665246c28e7017291ef326cc8309bc4",
+  "status": "frozen"
+}

@@ -1,9 +1,10 @@
 # Public development cases for UNDER004 and FLOW006
 
-**Draft revision 2. Admission is blocked.** The six assignments alternate
-the starting condition. No reviews, trial results or authorization are
-recorded. The review file binds each pending row to the full task and
-experiment. The existing two-review and freeze checks apply even if
+**Development revision 2 is frozen. Execution is blocked.** The six
+assignments alternate the starting condition. Two independent reviewers
+approved each task and the limited diagnostic design. Neither approval
+authorizes a trial. The suite directory retains its original name.
+The review file binds each row to the task and experiment. The existing two-review and freeze checks apply even if
 someone tries to omit the review declaration.
 
 - On Hashmarks, trace the package import to the definition in
@@ -18,10 +19,17 @@ someone tries to omit the review declaration.
   every affected dependency. The prompt withholds the definition path
   also tested in UNDER004.
 
+First-pass answers were derived independently from native inspection
+of isolated commit-only workspaces. Both reviewers returned correct
+answers for all three cases. After both responses were locked, each
+reviewer checked their own answers against the grading rules, alternatives
+and offline controls. Public records contain only opaque commitments.
+[Review and execution limits](../../../../docs/agent-confusion-family-review.md)
+apply to every assignment.
+
 The task files contain answer keys and must remain outside participant
-workspaces. Prepare isolated packets with the existing oracle review
-command. Require two independent approvals per case, a separate freeze,
-an accepted development design and an authorized budget before execution.
+workspaces. Any new version needs fresh case reviews. Verify the current
+freeze without launching a participant.
 
 ```sh
 suite=benchmarks/suites/repository-intelligence/agent-confusion-draft-v1
@@ -30,6 +38,6 @@ suite=benchmarks/suites/repository-intelligence/agent-confusion-draft-v1
 ./benchmark oracle-review-check --suite "$suite" --require-complete
 ```
 
-The last command must fail while reviews are pending. These design cases
-confer no family qualification. ARCH006 still needs an authoritative
+The review check passes, but campaign admission must still refuse launch.
+These cases confer no family qualification. ARCH006 still needs an authoritative
 boundary rule and both permitted and forbidden edges.

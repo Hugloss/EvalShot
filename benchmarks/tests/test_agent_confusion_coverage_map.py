@@ -130,21 +130,36 @@ class DraftSuiteTests(unittest.TestCase):
         }
         self.assertEqual(len(sources), 2)
 
-    def test_draft_is_not_admissible(self):
-        from dataclasses import replace
-
+    def test_both_development_batches_bind_reviews_without_admitting_execution(self):
         from benchmarks.harness.oracle_reviews import (
             OracleReviewError,
             admitted_review_digest,
             validate_oracle_reviews,
         )
 
+        for root, tasks in ((DRAFT, 3), (SUITES / "agent-confusion-repair-v1", 2)):
+            with self.subTest(suite=root.name):
+                suite = load_suite(root)
+                result = validate_oracle_reviews(suite, require_complete=True)
+                self.assertEqual(result["approved_tasks"], tasks)
+                self.assertTrue(result["frozen"])
+                self.assertFalse(result["admission_approved"])
+                self.assertEqual(len(suite.trial_definitions()), 2 * tasks)
+                self.assertTrue((root / "score.py").is_file())
+                with self.assertRaisesRegex(
+                    OracleReviewError, "admission is still pending"
+                ):
+                    admitted_review_digest(suite)
+
+    def test_review_requirement_cannot_be_removed(self):
+        from dataclasses import replace
+
+        from benchmarks.harness.oracle_reviews import (
+            OracleReviewError,
+            admitted_review_digest,
+        )
+
         suite = load_suite(DRAFT)
-        reviews = validate_oracle_reviews(suite, require_complete=False)
-        self.assertEqual(reviews["approved_tasks"], 0)
-        self.assertFalse(reviews["admission_approved"])
-        with self.assertRaisesRegex(OracleReviewError, "reviews incomplete"):
-            admitted_review_digest(suite)
         stripped = dict(suite.experiment)
         del stripped["oracle_reviews"]
         with self.assertRaisesRegex(OracleReviewError, "requires declared"):

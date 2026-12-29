@@ -1,10 +1,10 @@
 {
   "admission": "pending",
-  "frozen": false,
+  "frozen": true,
   "gates_pending": [
-    "independent reviews",
-    "development headroom",
-    "execution authorization"
+    "execution budget and authorization",
+    "fresh runtime and isolation checks"
   ],
-  "status": "draft"
+  "oracle_review_sha256": "d230c4a8f87df395688c799cfb8e085345ae49a39c97de65dbe33f3859810f5a",
+  "status": "frozen"
 }

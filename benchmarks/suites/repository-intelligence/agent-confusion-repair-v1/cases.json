@@ -1,0 +1,11 @@
+{
+  "accepted_ast_sha256": [
+    "54b8deaa5189aa282077ca0ace2d2309b3298ef54f881f044bd54aac4b2c86de",
+    "8e612cfd41a68ce36fcee8bed9d68ef30423f3b85a1a20f7ff0aad292498d505"
+  ],
+  "answer": {
+    "partial_complete": false,
+    "path": "benchmarks/harness/receipt.py",
+    "symbol": "is_complete_receipt"
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "conditions": [
+    {
+      "agent": "opencode-native",
+      "id": "none-opencode-native",
+      "replicate_ids": [
+        1
+      ],
+      "subject": "none",
+      "trials": 1
+    },
+    {
+      "agent": "opencode-native",
+      "id": "hashmarks-opencode-native",
+      "replicate_ids": [
+        1
+      ],
+      "subject": "hashmarks",
+      "trials": 1
+    }
+  ],
+  "execution_order": [
+    {
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1,
+      "task_id": "mod001-receipt-00"
+    },
+    {
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1,
+      "task_id": "mod001-receipt-00"
+    },
+    {
+      "condition_id": "hashmarks-opencode-native",
+      "replicate_id": 1,
+      "task_id": "verify001-target-00"
+    },
+    {
+      "condition_id": "none-opencode-native",
+      "replicate_id": 1,
+      "task_id": "verify001-target-00"
+    }
+  ],
+  "id": "repository-intelligence-agent-confusion-repair-v1",
+  "oracle_reviews": "qualification/oracle-reviews.json",
+  "scoring": {
+    "id": "repository-intelligence-agent-confusion-repair-score",
+    "metrics": [
+      "task_success",
+      "subject_tool_invoked",
+      "subject_mcp_calls",
+      "tool_calls",
+      "mcp_calls",
+      "input_tokens",
+      "output_tokens",
+      "duration_ms",
+      "contamination"
+    ],
+    "version": 1
+  },
+  "subject_exposure_contract": {
+    "require_probe_contract": true
+  },
+  "suite": "repository-intelligence",
+  "tasks": [
+    "mod001-receipt-00",
+    "verify001-target-00"
+  ],
+  "version": 1
+}

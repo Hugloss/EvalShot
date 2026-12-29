@@ -1,0 +1,63 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 150,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [
+      "benchmarks/harness/receipt.py"
+    ],
+    "allowed_generated_globs": []
+  },
+  "family": "mod001",
+  "id": "mod001-receipt-00",
+  "mode": "edit",
+  "mutation": {
+    "artifact": "mutations/partial-result-marked-complete.patch",
+    "changed_paths": [
+      "benchmarks/harness/receipt.py"
+    ],
+    "id": "partial-result-marked-complete-v2",
+    "sha256": "3703cfab4127395319bf263d3f04c987239e07ceb609beedddc25b92640cf7b6"
+  },
+  "oracle": {
+    "adapter": "command",
+    "configuration": {
+      "grade_argv": [
+        "{python}",
+        "-I",
+        "-B",
+        "-S",
+        "{suite}/oracle.py",
+        "grade"
+      ],
+      "health_argv": [
+        "{python}",
+        "-I",
+        "-B",
+        "-S",
+        "{suite}/oracle.py",
+        "health"
+      ],
+      "result_format": "lexigram-v1",
+      "timeout_seconds": 30,
+      "valid_exit_codes": [
+        0,
+        1
+      ]
+    },
+    "identity": {
+      "id": "mod001-receipt-00-oracle",
+      "version": "1"
+    }
+  },
+  "prompt": "A trial directory containing only result.json is incorrectly accepted as a completed receipt. Repair only the receipt reader. Remove the premature success branch, leaving all other executable syntax intact. The existing all-files guard may alternatively be written as any missing file using the same generator, names and path order. Preserve validation of the checksum and completion marker for all statuses, including failed trials. Do not edit tests or leave generated files. Report the intended change, without claiming tests ran, as one bare JSON object with exactly three keys. path is the repository-relative file edited. symbol is the reader function name. partial_complete is the boolean result for a lone result file after repair.",
+  "repository": {
+    "commit": "0841a8822f417b8fd03af61c03779df8f1cdc941",
+    "history": "commit-only",
+    "tree": "65a32888329e308615647dda194f0e36c2afe2ac",
+    "url": "https://github.com/Hugloss/agentsCookbook.git"
+  },
+  "version": 1
+}

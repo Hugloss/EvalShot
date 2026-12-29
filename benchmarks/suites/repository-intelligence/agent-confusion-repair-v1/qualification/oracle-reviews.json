@@ -1,0 +1,85 @@
+{
+  "schema": "evalshot.case-reviews.v1",
+  "tasks": {
+    "mod001-receipt-00": {
+      "case_digest": "4efe8a3eeb0d5abd1546a32173dd4172924dfc1c630c0f08996b9f3d8832bf61",
+      "repository": {
+        "commit": "0841a8822f417b8fd03af61c03779df8f1cdc941",
+        "history": "commit-only",
+        "tree": "65a32888329e308615647dda194f0e36c2afe2ac",
+        "url": "https://github.com/Hugloss/agentsCookbook.git"
+      },
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "4efe8a3eeb0d5abd1546a32173dd4172924dfc1c630c0f08996b9f3d8832bf61",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "44dc11763ccc47d62e42c631bef88e983ff65a4776d5ef23409d85652449d402",
+          "reviewer": "family-review-a",
+          "task_digest": "7b1726e5d3e6cef505718fdcef3fcfdad77dea756e5da5c27b95a84d314af15e"
+        },
+        {
+          "blinded": true,
+          "case_digest": "4efe8a3eeb0d5abd1546a32173dd4172924dfc1c630c0f08996b9f3d8832bf61",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "bb526beaea48c45e7fe4cb4172cfd196858cf8090b3aeb7b0db98d8f03ecc8ca",
+          "reviewer": "family-review-b",
+          "task_digest": "7b1726e5d3e6cef505718fdcef3fcfdad77dea756e5da5c27b95a84d314af15e"
+        }
+      ],
+      "task_digest": "7b1726e5d3e6cef505718fdcef3fcfdad77dea756e5da5c27b95a84d314af15e"
+    },
+    "verify001-target-00": {
+      "case_digest": "6baa8c6282fc52ab275d648b6b58f55b5b855902633aef06bd4bc6bd5c164d17",
+      "repository": {
+        "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+        "history": "commit-only",
+        "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
+        "url": "https://github.com/Hugloss/agentsCookbook.git"
+      },
+      "reviews": [
+        {
+          "blinded": true,
+          "case_digest": "6baa8c6282fc52ab275d648b6b58f55b5b855902633aef06bd4bc6bd5c164d17",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "1b9a76ffce68ec2debe97bb687288dcd9483a471ecf6ebc4e9a63ec6238ede18",
+          "reviewer": "family-review-a",
+          "task_digest": "1dab536d8cd81e9a51a7b039bad046acc2b7993c144edd6fa4e5bc138dbf696e"
+        },
+        {
+          "blinded": true,
+          "case_digest": "6baa8c6282fc52ab275d648b6b58f55b5b855902633aef06bd4bc6bd5c164d17",
+          "checks": {
+            "ambiguity": true,
+            "answer_isolation": true,
+            "feasibility": true,
+            "oracle": true
+          },
+          "decision": "approve",
+          "return_sha256": "3d62d94c25d2b5266129e9eff548767e1631e6bc0e692922fe64cb10eb6dbfa0",
+          "reviewer": "family-review-b",
+          "task_digest": "1dab536d8cd81e9a51a7b039bad046acc2b7993c144edd6fa4e5bc138dbf696e"
+        }
+      ],
+      "task_digest": "1dab536d8cd81e9a51a7b039bad046acc2b7993c144edd6fa4e5bc138dbf696e"
+    }
+  }
+}
