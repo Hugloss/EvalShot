@@ -243,6 +243,55 @@ def location(root, *, path="decoy.py", symbol=None, **options):
 
 
 class NativeAnswerTests(unittest.TestCase):
+    def test_family_cases_nominate_only_observable_decisions(self):
+        for suite_name, key, category, field in (
+            ("draft", "under004-reexport-01", "wrong_owner", "implementation_path"),
+            (
+                "draft",
+                "flow006-affected-00",
+                "missed_dependencies",
+                "indirect_importers",
+            ),
+            ("repair", "verify001-target-00", "wrong_verification_target", "path"),
+        ):
+            suite = load_suite(BASE / f"agent-confusion-{suite_name}-v1")
+            task = suite.tasks[key]
+            oracle = build_oracle(
+                task["oracle"], timeout_seconds=30, suite_root=suite.root
+            )
+            expected = task["oracle"]["configuration"]["expected"]
+            cases = [
+                (expected, "no_signal_observed"),
+                ({k: v for k, v in expected.items() if k != field}, "unknown"),
+            ]
+            if field == "indirect_importers":
+                names = expected[field]
+                cases.extend(
+                    [
+                        ({**expected, field: names[1:]}, "signal_observed"),
+                        ({**expected, field: names[::-1]}, "no_signal_observed"),
+                        (
+                            {**expected, field: names + ["extra.py"]},
+                            "no_signal_observed",
+                        ),
+                        ({**expected, field: [None]}, "unknown"),
+                    ]
+                )
+            else:
+                cases.append(({**expected, field: "decoy.py"}, "signal_observed"))
+            for actual, status in cases:
+                with (
+                    self.subTest(key=key, status=status),
+                    tempfile.TemporaryDirectory() as tmp,
+                ):
+                    answer = json.dumps(actual)
+                    grade = oracle.grade(
+                        None, Observation({"final_message": answer}, "")
+                    ).payload
+                    publish(Path(tmp), task, answer, grade)
+                    trial = build_agent_confusion_report(Path(tmp))["trials"][0]
+                    self.assertEqual(_entry(trial, category)["status"], status)
+
     def test_ungradeable_pilot_answer_has_unknown_correctness(self):
         task = load_suite(PILOT).tasks["verification-00"]
         oracle = _load_module("pilot", PILOT / "oracle.py")

@@ -366,6 +366,45 @@ def _answer_fields(receipt: dict[str, Any]) -> dict[str, tuple[str, bool | None]
                 topology in ("exact", "same-symbol-wrong-file") if known else None,
             ),
         }
+    if adapter == "expected-json-v2" and task.get("family") in (
+        "under004",
+        "flow006",
+        "verify001",
+    ):
+        expected = config.get("expected")
+        actual = grade.get("actual")
+        known = (
+            isinstance(expected, dict)
+            and expected == grade.get("expected")
+            and isinstance(actual, dict)
+        )
+        if task["family"] == "flow006":
+            # Order errors and extra names are grading failures but cannot
+            # establish a missed dependency. A missing list is unobservable.
+            keys = ("direct_importers", "indirect_importers")
+            match = None
+            if known and all(
+                isinstance(row.get(key), list)
+                and all(isinstance(p, str) and p.strip() for p in row[key])
+                for row in (expected, actual)
+                for key in keys
+            ):
+                match = all(set(expected[k]) <= set(actual[k]) for k in keys)
+            return {
+                "missed_dependencies": ("direct_importers+indirect_importers", match)
+            }
+        category, field = (
+            ("wrong_owner", "implementation_path")
+            if task["family"] == "under004"
+            else ("wrong_verification_target", "path")
+        )
+        match = None
+        if known and all(
+            isinstance(row.get(field), str) and row[field].strip()
+            for row in (expected, actual)
+        ):
+            match = actual[field] == expected[field]
+        return {category: (field, match)}
     if (
         adapter in ("expected-json", "expected-json-v2")
         and task.get("family") == "code_owners"
@@ -804,3 +843,52 @@ def build_agent_confusion_report(
             else None,
         },
     }
+
+
+def family_score_main(suite_root: Path) -> int:
+    """Expose the reviewed pilot projection for a separate development suite."""
+    import argparse
+    import os
+    import runpy
+    import tempfile
+
+    from .selection import SelectionError, parse_agent_arguments
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--results", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--agent", action="append", required=True)
+    parser.add_argument("--definition-id", action="append", default=[])
+    args = parser.parse_args()
+    # Use the repository-owned scorer, never a path from the results or subject.
+    pilot = (
+        Path(__file__).resolve().parents[1]
+        / "suites/repository-intelligence/agent-confusion-pilot-v1/score.py"
+    )
+    score = runpy.run_path(str(pilot))["score"]
+    try:
+        payload = score(
+            suite_root=suite_root,
+            results=args.results,
+            agents=parse_agent_arguments(args.agent),
+            definition_ids=tuple(args.definition_id),
+        )
+    except (SelectionError, ValueError, ReportError) as exc:
+        parser.exit(2, f"ERROR: {exc}\n")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        dir=args.output.parent, delete=False, mode="w", encoding="utf-8"
+    ) as stream:
+        try:
+            json.dump(payload, stream, indent=2, sort_keys=True)
+            stream.write("\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            Path(stream.name).unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(stream.name, args.output)
+    finally:
+        Path(stream.name).unlink(missing_ok=True)
+    return 0

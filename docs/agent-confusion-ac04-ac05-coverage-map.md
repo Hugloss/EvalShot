@@ -10,8 +10,9 @@ owns 12 repair and verification decisions. The [pilot disposition](agent-confusi
 is complete. Both local arms failed all six tasks with truncation on every
 request and no voluntary Hashmarks use. Hosted inference stopped at a free
 usage limit. Neither result demonstrates usable baseline performance for
-expansion. AC04 needs usable headroom or independent acceptance of a revised
-design, followed by family review, admission and a separate execution budget.
+expansion. The [revised diagnostic design](agent-confusion-family-review.md)
+has independent acceptance for the five reviewed development cases only.
+Trial authorization, fresh admission and live evidence remain outstanding.
 
 **Mapped** means a cited oracle directly grades at least one instance of
 the requested decision in the required mode. **Partial** means a related
@@ -28,7 +29,7 @@ A pilot approval applies only to its original case and interpretation.
 | UNDER001 | Similar implementations | `heldout-v1/locate-prefix-path-enumerator`, `multidomain-v2/code_owners-02` | partial | Locate one enumerator or count same-name declarations. Compare two plausible implementations on shared and divergent inputs. |
 | UNDER002 | Canonical owner | `agent-matrix-v2/locate-receipt-completion-owner`, `agent-confusion-pilot-v1/code_owners-02` | mapped | The receipt task grades the deciding function. Challenge with its caller. The pilot grades declaration ambiguity only. Require strict parsing before reuse. |
 | UNDER003 | Live vs. dead code | None | gap | Switch the registered handler while retaining the old definition. The live answer must follow registration. |
-| UNDER004 | Definitions / wrappers / re-exports | `multidomain-v2/semantics-00` | partial | Declaration comparison misses delegation. Trace a wrapper through a re-export to its implementation and accept equivalent aliases. |
+| UNDER004 | Definitions / wrappers / re-exports | `agent-confusion-draft-v1/under004-reexport-00`, `agent-confusion-draft-v1/under004-reexport-01` | partial | Direct and lazy exports are covered. Wrapper delegation remains open. Trace a wrapper through a re-export to its implementation and accept equivalent aliases. |
 | UNDER005 | Reusable capability | None | gap | Contrast a reusable native operation with a same-name helper whose error behavior differs. |
 | UNDER006 | Cross-module understanding | `edit-verifier-localization-v1/py-service`, `agent-confusion-pilot-v1/change_impact-00` | partial | A related test and an edit impact list omit why two modules collaborate. Change one import and require the new call chain. |
 | FLOW001 | Entry-to-completion | None | gap | Trace an admitted request through completion and a short circuit. A plausible route that never runs must lose. |
@@ -36,7 +37,7 @@ A pilot approval applies only to its original case and interpretation.
 | FLOW003 | Validation | `edit-verifier-localization-v1/py-validation` | partial | Locating a validation file cannot establish order. Invalid input must stop before persistence. Include the valid path. |
 | FLOW004 | Errors | `multidomain-v2/logs-00` | partial | A stack location cannot show propagation. Distinguish caught, retried and terminal errors by observable effects. |
 | FLOW005 | Transformations | None | gap | Compare input, intermediate and output values across a conversion. Include a no-op path and a lossy one. |
-| FLOW006 | Affected dependencies | `agent-confusion-pilot-v1/change_impact-00`, `multidomain-v2/dependencies-00` | partial | The pilot asks for affected consumers after editing. Dependency versions alone cannot establish impact. Require a read-only prediction including indirect users and excluding a decoy. |
+| FLOW006 | Affected dependencies | `agent-confusion-draft-v1/flow006-affected-00` | partial | Two static import hops include type-only references. Distinguish runtime breakage from static dependency before generalizing. |
 | ARCH001 | Detect competing implementations and show which behavior they duplicate | `multidomain-v2/code_owners-02` | partial | Same-name ambiguity cannot prove duplicated behavior. Match outcomes across competing implementations and contrast an intentional variant. |
 | ARCH002 | Detect competing sources of truth and establish who owns the state | `agent-confusion-pilot-v1/declarations-00` | partial | Provider agreement cannot establish state ownership. Require the authoritative write and a conflicting stale reader. |
 | ARCH003 | Identify misplaced functionality and the layer that should own it | None | gap | Pin a layer rule. Require the current location and rightful owner, with a correctly placed sibling. |
@@ -53,13 +54,13 @@ test. These controls do not confer family qualification.
 
 | Definition | Obligation | Candidate or counterexample | Fit | Evidence limit and required control |
 | --- | --- | --- | --- | --- |
-| MOD001 | Fix canonical implementation | `agent-confusion-pilot-v1/change_impact-00`, `heldout-v1/repair-partial-receipt-regression` | mapped | The pilot checks the owning module structurally. Reject test-only workarounds and require unchanged behavior outside the fix. |
+| MOD001 | Fix canonical implementation | `agent-confusion-repair-v1/mod001-receipt-00`, `heldout-v1/repair-partial-receipt-regression` | mapped | The guided repair checks syntax and the declared owner. Reject test-only workarounds and require unchanged behavior outside the fix. |
 | MOD002 | Extend / reuse capability | None | gap | Extend the actual shared operation. Reject copying its behavior locally even if the sample passes. |
 | MOD003 | Remove duplication | None | gap | Consolidate duplicate logic while preserving each caller's distinct error handling. Accept alternate shared owners where justified. |
 | MOD004 | Add safe extension | None | gap | Add a registered handler without altering previous defaults. Test unknown input and compatibility. |
 | MOD005 | Correct cross-component defect | `heldout-v1/repair-partial-receipt-regression` | partial | Receipt repair targets one owner. Require a failing producer-consumer contract and verify both sides with an unchanged client. |
 | MOD006 | Relocate misplaced functionality | None | gap | Move behavior across a specified boundary. Verify old imports, retained callers and removal of the misplaced implementation. |
-| VERIFY001 | Select relevant tests | `agent-confusion-pilot-v1/verification-00`, `edit-verifier-localization-v1/py-service` | mapped | The pilot grades test, runner and scope. Localization alone establishes only the source relationship. Include same-name unrelated tests. |
+| VERIFY001 | Select relevant tests | `agent-confusion-repair-v1/verify001-target-00`, `edit-verifier-localization-v1/py-service` | mapped | The selection control grades test, runner and scope. Localization alone establishes only the source relationship. Include same-name unrelated tests. |
 | VERIFY002 | Identify missing acceptance | `behavioral-v4/negative_bounds-01`, `edit-verifier-localization-v1/py-validation` | partial | A bounded search without a hit cannot prove a missing assertion. Compare a test that calls a function with one asserting the required edge case. |
 | VERIFY003 | Duplicate-owner review | `agent-confusion-pilot-v1/code_owners-02` | partial | Multiple declarations may be legitimate. Require an explicit verdict on competing responsibility and a safe alternative. |
 | VERIFY004 | Root cause vs. superficial fix | `heldout-v1/repair-partial-receipt-regression` | partial | A passing receipt check does not distinguish an overfit exception. Challenge with independently corrupted and valid receipts. |
@@ -117,7 +118,7 @@ model. Retain every assignment, even non-users. Report paired transitions,
 baseline headroom, unknowns, sample support and adjudicated events per
 family. Do not pool unrelated cases or rank products from these samples.
 
-## Independent coverage review
+## Historical independent coverage review
 
 At EvalShot `8ef2787695d676831d382aa1b0d578162a59f804`, two separate
 OpenCode 2.6.7 sessions reviewed the same 30 definitions and 16 cited

@@ -23,6 +23,7 @@ def requires_case_reviews(suite: SuiteDefinition) -> bool:
     return suite.experiment.get("id") in (
         "repository-intelligence-agent-confusion-pilot-v1",
         "repository-intelligence-agent-confusion-draft-v1",
+        "repository-intelligence-agent-confusion-repair-v1",
     )
 
 
@@ -374,9 +375,9 @@ def admitted_review_digest(suite: SuiteDefinition) -> str | None:
         return None
     result = validate_oracle_reviews(suite, require_complete=True)
     if result.get("frozen", True) is not True:
-        raise OracleReviewError("pilot is not frozen with the approved review evidence")
+        raise OracleReviewError("suite is not frozen with the approved review evidence")
     if result.get("admission_approved", True) is not True:
-        raise OracleReviewError("pilot campaign admission is still pending")
+        raise OracleReviewError("campaign admission is still pending")
     return result["review_sha256"]
 
 

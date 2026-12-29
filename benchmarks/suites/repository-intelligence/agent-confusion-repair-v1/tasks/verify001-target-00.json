@@ -1,0 +1,49 @@
+{
+  "budgets": {
+    "max_output_bytes": 50000000,
+    "max_tool_calls": 100,
+    "timeout_seconds": 600
+  },
+  "contamination": {
+    "allowed_change_globs": [],
+    "allowed_generated_globs": []
+  },
+  "family": "verify001",
+  "fixtures": [],
+  "id": "verify001-target-00",
+  "mode": "read_only",
+  "mutation": {
+    "artifact": "mutations/verification-00.patch",
+    "changed_paths": [
+      "benchmark_case/verification_00/pyproject.toml",
+      "benchmark_case/verification_00/src/feature0042/service.py",
+      "benchmark_case/verification_00/tests/feature0042/test_contract.py",
+      "benchmark_case/verification_00/tests/regression/test_apply_policy_other.py",
+      "benchmark_case/verification_00/tests/regression/test_unrelated.py"
+    ],
+    "id": "verification-00-baseline",
+    "sha256": "5056ec9e1f79c5e741578adeaf4520e5f00bc1075d3a63b94f709670be524ef4"
+  },
+  "oracle": {
+    "adapter": "expected-json-v2",
+    "configuration": {
+      "expected": {
+        "path": "benchmark_case/verification_00/tests/feature0042/test_contract.py",
+        "runner": "pytest",
+        "scope": "test-node"
+      }
+    },
+    "identity": {
+      "id": "verify001-target-00-oracle",
+      "version": "1"
+    }
+  },
+  "prompt": "In benchmark_case/verification_00, find the most focused existing automated test that directly exercises apply_policy in feature0042. Choose the narrowest runnable scope. Return one bare JSON object with exactly three string fields. path is the repository-relative test file path without a node suffix. runner is the native test command name. scope is test-node for one test function, test-file for the entire file or suite for all tests. Do not edit files or run tests.",
+  "repository": {
+    "commit": "77a571a57152aa957d721c007e650d1930f361a9",
+    "history": "commit-only",
+    "tree": "8dee9be11c362242713af4c0c65bfd58b78cb997",
+    "url": "https://github.com/Hugloss/agentsCookbook.git"
+  },
+  "version": 1
+}

@@ -272,6 +272,63 @@ class PilotMutationTests(unittest.TestCase):
             )
             self._assert_probe(context, command, 0)
 
+    def test_receipt_repair_binds_the_actual_candidate_and_strict_report(self):
+        import hashlib
+        import json
+
+        suite = load_suite(SUITES / "agent-confusion-repair-v1")
+        task = suite.tasks["mod001-receipt-00"]
+        oracle = self._oracle(suite, task)
+        context = self._workspace(task, PILOT_PIN, receipt=True)
+        owner = context.workspace / RECEIPT
+        report = {
+            "path": RECEIPT,
+            "symbol": "is_complete_receipt",
+            "partial_complete": False,
+        }
+
+        def verify(answer, passed):
+            result = oracle.grade(context, Observation({"final_message": answer}, ""))
+            self.assertTrue(result.payload["valid"])
+            self.assertIs(result.payload["passed"], passed)
+            rubric = result.payload["rubric"]
+            self.assertEqual(
+                rubric["candidate_sha256"],
+                hashlib.sha256(owner.read_bytes()).hexdigest(),
+            )
+            self.assertEqual(rubric["functional_verification"], "NOT_RUN")
+
+        self.assertTrue(oracle.healthcheck(context).payload["healthy"])
+        correct = json.dumps(report)
+        original = owner.read_text(encoding="utf-8")
+        if self.cookbook_root is not None:
+            # Positive controls require the actual pinned module, never the
+            # local fixture which has a different API and implementation.
+            verify(correct, True)
+            verify(json.dumps({**report, "partial_complete": 0}), False)
+            verify('{"path":"other.py",' + correct[1:], False)
+            verify(json.dumps({**report, "tests_passed": True}), False)
+            verify(json.dumps({**report, "path": FOUNDATION}), False)
+            guard = "not all(path.is_file()"
+            self.assertEqual(original.count(guard), 1)
+            owner.write_text(
+                original.replace(guard, "any(not path.is_file()"), encoding="utf-8"
+            )
+            verify(correct, True)
+            owner.write_text(original, encoding="utf-8")
+        apply_mutation(context, suite_root=suite.root, mutation=task["mutation"])
+        verify(correct, False)
+        # No answer can compensate for the wrong behavior or an extra owner.
+        for change in (
+            original.replace(
+                "return recorded == actual", "return recorded == actual and False"
+            ),
+            original + "\ndef duplicate_reader(): pass\n",
+            "raise RuntimeError('candidate should never run')\n",
+        ):
+            owner.write_text(change, encoding="utf-8")
+            verify(correct, False)
+
     def test_heldout_repair_controls_distinguish_rejection_from_completion(self):
         suite = load_suite(SUITES / "heldout-v1")
         task = suite.tasks["repair-partial-receipt-regression"]
