@@ -48,6 +48,11 @@ matching returned lines, then a final stop with the ordered answer.
 Each assistant turn must identify the pinned selector and report zero
 cost. A single batch of three calls cannot pass.
 
+The session summary and any terminal idle record must agree with the
+observed stop. An explicit failure, a session error or a reported charge
+cannot be overridden by three successful reads. A missing summary
+does not replace the required checks of each turn and the CLI exit.
+
 This diagnostic cannot verify a provider's remaining quota, future
 reliability, the authenticity of arbitrary exports or what a participant
 saw. It grants no launch authority. Recheck the approved task selection,

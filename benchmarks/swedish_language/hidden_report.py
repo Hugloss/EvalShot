@@ -124,7 +124,7 @@ def _summary(axis, units, slots, observations):
     }
 
 
-def _verified_data(suite, root, campaign_id, captures, keys, *, for_study=False):
+def _verified_data(suite, root, campaign_id, captures, keys, *, study_commit=None):
     """Reconstruct once. Only internal study reporting needs the individual grades."""
     hidden.check_store(root)
     hidden.validate_suite(suite, for_report=True)
@@ -141,7 +141,8 @@ def _verified_data(suite, root, campaign_id, captures, keys, *, for_study=False)
         for axis in _outcomes(suite, task):
             units[ref["track"], axis].add(unit)
         plan[row["definition_id"]] = (row["condition_id"], unit, task)
-    claims, history, receipts, summary = accounting._native_evidence(suite, root, campaign_id, plan)
+    claims, history, receipts, summary = accounting._native_evidence(
+        suite, root, campaign_id, plan, study_commit=study_commit)
     current = {(c["trial_id"], c["attempt"]) for c in claims.values()}
     if (len(current) != len(claims) or type(captures) is not dict
             or any(type(k) is not tuple or len(k) != 2 or type(k[1]) is not int
@@ -163,7 +164,7 @@ def _verified_data(suite, root, campaign_id, captures, keys, *, for_study=False)
         counts[state] += 1
         values = None
         if grade is not None:
-            if for_study:
+            if study_commit is not None:
                 grades[slot, *unit, ref["arm"]] = grade
             if ref["kind"] == "boundary":
                 axis, = _outcomes(suite, task)
@@ -178,7 +179,7 @@ def _verified_data(suite, root, campaign_id, captures, keys, *, for_study=False)
     summary.update({name: counts[name] for name in _GAPS})
     summary["gradeable"] = counts["matched_presentations"]
     summary["ungradeable_published"] = len(receipts) - summary["gradeable"]
-    snapshot = (claims, history, receipts) if for_study else None
+    snapshot = (claims, history, receipts) if study_commit is not None else None
     return sorted(slots), units, observations, summary, grades, snapshot
 
 

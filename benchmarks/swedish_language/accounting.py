@@ -10,7 +10,7 @@ from benchmarks.harness import campaign_authority as authority, report
 from benchmarks.harness.identity import REPLICATE_EVIDENCE_CONTRACT, TRIAL_OUTCOME_CONTRACT, digest
 from benchmarks.harness.suite import SuiteDefinition
 from benchmarks.linguistic_meaning.compare import HASH
-from benchmarks.linguistic_meaning.score import ARMS
+from benchmarks.linguistic_meaning.score import ARMS, HEX40
 
 
 TRACKS = ("compounds", "synonyms", "figurative", "syntax", "reference",
@@ -106,8 +106,29 @@ def _native_snapshot(suite: SuiteDefinition, root: Path, expected_campaign_id: s
     return claims, receipts, summary
 
 
+def verify_checkout(suite: SuiteDefinition, campaign: dict, *, commit: str,
+                    tree: str | None = None) -> None:
+    """Bind every task and slot to one clean checkout in the saved authority."""
+    tasks = set(suite.experiment["tasks"])
+    slots = {condition["id"] for condition in suite.experiment["conditions"]}
+    observed = campaign["task_conditions"]
+    if (not tasks or not slots or not isinstance(observed, dict) or observed.keys() != tasks
+            or not isinstance(commit, str) or not HEX40.fullmatch(commit)):
+        raise ValueError("incomplete checkout evidence")
+    for conditions in observed.values():
+        if not isinstance(conditions, dict) or conditions.keys() != slots:
+            raise ValueError("incomplete checkout evidence")
+        for condition in conditions.values():
+            harness = condition["harness"]
+            if tree is None:
+                tree = harness["tree"]
+            if (harness["working_copy_clean"] is not True or harness["commit"] != commit
+                    or not isinstance(tree, str) or not HEX40.fullmatch(tree) or harness["tree"] != tree):
+                raise ValueError("admitted checkout differs from reviewed pin")
+
+
 def _native_evidence(suite: SuiteDefinition, root: Path, expected_campaign_id: str,
-                     planned: dict) -> tuple[dict, dict, list, dict]:
+                     planned: dict, *, study_commit=None) -> tuple[dict, dict, list, dict]:
     """Verify a complete native selection and account before any suite-specific grading."""
     campaign = authority.read_campaign(root)
     authority.verify_campaign_suite_authority(suite=suite, campaign=campaign)
@@ -119,6 +140,8 @@ def _native_evidence(suite: SuiteDefinition, root: Path, expected_campaign_id: s
             or authority.authority_epoch_projection(
                 results_root=root, campaign_id=expected_campaign_id)["evidence_tainted"]):
         raise ValueError("unexpected campaign")
+    if study_commit is not None:
+        verify_checkout(suite, campaign, commit=study_commit)
     claims, history = authority.read_launch_lineage(root, campaign)
     receipts = report._receipts(root, launch_claims=claims)
     report.validate_comparability(receipts)

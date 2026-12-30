@@ -289,7 +289,12 @@ def _compare_decisions(first, second, positions, references):
 
 
 def reconcile(directory, control_sha256, returns, reviewers):
-    if (len(set(reviewers)) != 2 or not all(HASH.fullmatch(r) for r in reviewers)):
+    if type(reviewers) not in (tuple, list):
+        raise ValueError("ordered reviewers required")
+    reviewers = tuple(reviewers)
+    if (len(reviewers) != len(SLOTS)
+            or not all(type(r) is str and HASH.fullmatch(r) for r in reviewers)
+            or reviewers[0] == reviewers[1]):
         raise ValueError("distinct reviewers required")
     locked = _read(directory / "control.json", 16384)
     if sha256(locked).hexdigest() != control_sha256:
@@ -309,7 +314,7 @@ def reconcile(directory, control_sha256, returns, reviewers):
         pins.append(sha256(raw).hexdigest())
     return {
         "schema": "evalshot.sv-review-comparison.v1", "control_sha256": control_sha256,
-        "return_sha256": pins, "review_assignment_sha256": digest(list(zip(reviewers, pins))),
+        "return_sha256": pins, "review_assignment_sha256": digest(list(zip(reviewers, pins, strict=True))),
         "campaign_qualification": "UNQUALIFIED", "reviewer_identity_verified": False,
         "gold_adjudicated": False, "blindness": "PUBLIC_NONBLIND",
         **_compare(*responses, positions=positions),

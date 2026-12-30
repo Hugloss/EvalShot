@@ -248,6 +248,16 @@ class SwedishDevelopmentReviewTests(unittest.TestCase):
             with patch.dict(self.answer(1, "l2-97tw"), decision=value):
                 self.compare(2)
 
+    def test_reviewer_sequence_must_bind_exactly_two_distinct_slots(self):
+        baseline = self.compare()
+        a, b = "a" * 64, "b" * 64
+        for reviewers in ((a, a, b), (a, b, b), (a,), {a, b}, (a, None), iter([a, b])):
+            with self.subTest(reviewers=reviewers), self.assertRaises(ValueError):
+                dev_review.reconcile(self.folder, self.pin, self.paths, reviewers)
+        self.assertEqual(
+            dev_review.reconcile(self.folder, self.pin, self.paths, [a, b]), baseline
+        )
+
     def test_complete_locked_inventory_and_slot_binding(self):
         original = self.returns[0]
         answers = original["answers"]

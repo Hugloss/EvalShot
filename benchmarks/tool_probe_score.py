@@ -109,6 +109,15 @@ def read_chain_gate(
     if state != "COMPLETE_MCP_TELEMETRY" or final != " ".join(values):
         raise ValueError("read-chain answer or telemetry incomplete")
     messages = export["messages"]
+    info = export.get("info", {})
+    if (
+        not isinstance(info, dict)
+        or info.get("outcome", "succeeded") != "succeeded"
+        or "error" in info
+        or ("cost" in info and (type(info["cost"]) not in (int, float) or info["cost"] != 0))
+        or any(m.get("type") == "idle" and m.get("outcome") != "succeeded" for m in messages)
+    ):
+        raise ValueError("inconsistent read-chain terminal evidence")
     if (
         messages[0].get("type") != "user"
         or any(m.get("type") not in {"assistant", "idle"} for m in messages[1:])
