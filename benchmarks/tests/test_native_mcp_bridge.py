@@ -12,9 +12,11 @@ import io
 import json
 import os
 import queue
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from benchmarks.harness.host_input_attestation import canonical
 from benchmarks.harness.native_mcp_bridge_contract import (
@@ -398,6 +400,27 @@ class _SequencedMcpOutput(io.BytesIO):
 
 
 class ExecutableHashmarksStdioFixture(unittest.TestCase):
+    def setUp(self):
+        # Retain the real handles so garbage collection cannot hide a leak.
+        original = subprocess.Popen
+        pipes = []
+
+        def capture(*args, **kwargs):
+            child = original(*args, **kwargs)
+            pipes.extend(stream for stream in (child.stdin, child.stdout) if stream is not None)
+            return child
+
+        def verify_closed():
+            try:
+                self.assertTrue(pipes)
+                self.assertTrue(all(stream.closed for stream in pipes), "unclosed child pipe")
+            finally:
+                for stream in pipes:
+                    stream.close()
+
+        self.addCleanup(verify_closed)
+        self.enterContext(patch.object(subprocess, "Popen", side_effect=capture))
+
     def _fixture(self, path: Path, *, wrong=False):
         packet = {"owner": "wrong.py"} if wrong else source()["content"]
         payload = json.dumps(packet)

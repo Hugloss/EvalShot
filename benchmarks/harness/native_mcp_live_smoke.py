@@ -27,7 +27,7 @@ from .native_chat_transport_parity import require_chat_tool_content
 from .native_mcp_bridge_contract import (
     SUPPORTED_TOOLS, freeze_bridge_contract, write_bridge_contract,
 )
-from .native_mcp_stdio_bridge import sha_file
+from .native_mcp_stdio_bridge import finish_child, sha_file
 from .native_mcp_wire_probe import _one_response, _send
 from .trusted_treatments import load_manifest, select_treatment, verify_manifest
 
@@ -166,9 +166,8 @@ def smoke_real_native_mcp(
         except (OSError, subprocess.SubprocessError) as exc:
             raise ValueError("native-mcp-live-executable-unavailable") from exc
         finally:
-            if process is not None and process.poll() is None:
-                process.kill()
-                process.wait()
+            if process is not None:
+                finish_child(process)
     try:
         rows = [json.loads(line) for line in output.splitlines()]
     except (ValueError, UnicodeError) as exc:
