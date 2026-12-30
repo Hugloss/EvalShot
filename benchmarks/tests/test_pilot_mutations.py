@@ -167,9 +167,9 @@ class PilotMutationTests(unittest.TestCase):
         self.assertEqual(snapshot(context.workspace), before)
         self._check_grade(context, oracle, mutated=False)
 
-    def _verification_fixture(self):
-        suite = load_suite(SUITES / "agent-confusion-pilot-v1")
-        task = suite.tasks["verification-00"]
+    def _verification_fixture(self, suite_name="agent-confusion-pilot-v1", task_id="verification-00"):
+        suite = load_suite(SUITES / suite_name)
+        task = suite.tasks[task_id]
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         control = root / "control"
         context = TrialContext(
@@ -180,6 +180,34 @@ class PilotMutationTests(unittest.TestCase):
         case = context.workspace / "benchmark_case/verification_00"
         owner = case / "src/feature0042/service.py"
         return context, owner
+
+    def test_verify001_requires_the_path_from_the_repository_root(self):
+        import json
+
+        name, key = "agent-confusion-repair-v1", "verify001-target-00"
+        suite = load_suite(SUITES / name)
+        oracle = self._oracle(suite, suite.tasks[key])
+        context, _ = self._verification_fixture(name, key)
+        # A nearby project config makes the short path plausible, but only
+        # the full path resolves from the assigned repository root.
+        case = context.workspace / "benchmark_case/verification_00"
+        self.assertTrue((case / "pyproject.toml").is_file())
+        short = "tests/feature0042/test_contract.py"
+        self.assertFalse((context.workspace / short).exists())
+        target = case / short
+        self.assertIn("apply_policy(1)", target.read_text(encoding="utf-8"))
+        decoy = case / "tests/regression/test_apply_policy_other.py"
+        self.assertTrue(decoy.is_file())
+        for path, passes in (
+            (target.relative_to(context.workspace).as_posix(), True),
+            (short, False),
+            (decoy.relative_to(context.workspace).as_posix(), False),
+        ):
+            with self.subTest(path=path):
+                answer = json.dumps({"path": path, "runner": "pytest", "scope": "test-node"})
+                grade = oracle.grade(context, Observation({"final_message": answer}, ""))
+                self.assertIs(grade.payload["valid"], True)
+                self.assertIs(grade.payload["passed"], passes)
 
     def _assert_probe(self, context, command, code):
         result = run_bounded(

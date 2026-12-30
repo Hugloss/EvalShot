@@ -1,6 +1,8 @@
 # Guided repair and verification development batch
 
-Revision 1 is frozen for development. **No execution is authorized.**
+Revision 1 is frozen for development. Public admission remains disabled.
+See the [guided repair replay](../../../../docs/agent-confusion-development-wave.md)
+and the [separate blinded selection check](../../../../docs/agent-confusion-blinded-development.md).
 See the [shared design](../../../../docs/agent-confusion-family-review.md).
 The two pairs alternate starting conditions. They measure distinct decisions
 on two pinned public snapshots of the same upstream repository.
