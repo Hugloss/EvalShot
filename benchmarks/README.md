@@ -225,6 +225,11 @@ launches inference.
 
 ### Host-neutral tool-routing diagnostics
 
+The [blinded discovery check](../docs/agent-confusion-tool-discovery.md)
+records which operations were offered, which CLI requests succeeded
+and which portions of each result were displayed. Keep these alternate
+sessions separate from native availability and provider delivery.
+
 Tool-selection diagnostics score semantic routing rather than host-specific tool names. Trace projection classifies calls as `subject-repository-intelligence`, `native-search`, `native-read`, `shell`, `tool-router`, or `other`. The required subject call must complete before the first native repository-discovery class; wrapper/router calls do not count by themselves.
 
 Completed campaign reports also classify *when* the configured repository-intelligence subject entered the observed tool order:
