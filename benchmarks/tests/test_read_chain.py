@@ -101,6 +101,18 @@ class ReadChainTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check(export)
 
+    def test_terminal_failure_or_charge_cannot_be_hidden_by_clean_turns(self):
+        export = self.fixture()
+        export["info"] = {"outcome": "succeeded", "cost": 0}
+        export["messages"].append({"type": "idle", "outcome": "succeeded"})
+        self.check(export)
+        for info in ({"outcome": "failed"}, {"cost": 1}, {"cost": True}, {"cost": None}):
+            with self.subTest(info=info), self.assertRaises(ValueError):
+                self.check(dict(export, info=info))
+        export["messages"][-1]["outcome"] = "failed"
+        with self.assertRaises(ValueError):
+            self.check(export)
+
     def test_follow_up_prompt_cannot_supply_a_missing_link(self):
         export = self.fixture()
         export["messages"].insert(2, {"type": "user", "text": "read second.txt"})

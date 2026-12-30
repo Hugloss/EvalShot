@@ -17,7 +17,7 @@ from benchmarks.harness.identity import canonical_json, digest
 from benchmarks.linguistic_meaning.compare import HASH, MAX_MANIFEST_BYTES, _strict_object
 from benchmarks.linguistic_meaning.score import HEX40
 
-from . import development, trials
+from . import accounting, development, trials
 
 
 CHECKOUT = Path(__file__).resolve().parents[2]
@@ -208,12 +208,7 @@ def _prepare(raw, form, suite, report, fixture, store):
         if (campaign["suite_identity"] != report["suite_sha256"]
                 or digest(campaign["selected_definitions"]) != report["definitions_sha256"]):
             raise ValueError("admission scope drift")
-        for task in suite.experiment["tasks"]:
-            for slot in SLOTS:
-                harness = campaign["task_conditions"][task][slot]["harness"]
-                if (harness["working_copy_clean"] is not True
-                        or any(harness[k] != form["checkout"][k] for k in ("commit", "tree"))):
-                    raise ValueError("admitted checkout differs from reviewed pin")
+        accounting.verify_checkout(suite, campaign, **form["checkout"])
         _require_checkout(checkout, form["checkout"])
         _require_checkout(fixture, form["fixture"])
         prepared = {**report, "status": "PREPARED_UNVERIFIED", "campaign_id": campaign["campaign_id"]}

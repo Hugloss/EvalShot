@@ -29,6 +29,14 @@ class HiddenReportTests(unittest.TestCase):
             "contract": "benchmark-campaign-authority.v6", "backend": "native",
             "suite_identity": authority.campaign_suite_identity(self.suite),
             "selected_definitions": sorted(row["definition_id"] for row in self.rows),
+            "task_conditions": {
+                task: {
+                    slot: {"harness": {"commit": "4" * 40, "tree": "5" * 40,
+                                       "working_copy_clean": True}}
+                    for slot in self.suite.agents
+                }
+                for task in self.suite.tasks
+            },
         })
         self.captures, self.bundles = {}, []
         # Isolate report logic using synthetic projections. The exchange

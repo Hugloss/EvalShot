@@ -174,7 +174,7 @@ def _compare(suite, cohort_raw, plan_raw, expected_plan_sha256, root, captures, 
     if canonical_json(frozen) != plan_raw:
         raise ValueError("changed scope or policy")
     slots, units, observations, accounting, grades, snapshot = hidden_report._verified_data(
-        suite, root, frozen["campaign_id"], captures, keys, for_study=True)
+        suite, root, frozen["campaign_id"], captures, keys, study_commit=frozen["evalshot_commit"])
     if accounting["planned"] != frozen["planned_requests"]:
         raise ValueError("incomplete trial inventory")
     tokenizer, groups = _supplements(suite, frozen, tokenizer_raw, annotations_raw, grades)

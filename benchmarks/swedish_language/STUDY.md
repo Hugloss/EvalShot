@@ -91,6 +91,24 @@ and real campaign approval remain separate.
 
 ## Freeze one comparison and replay it
 
+### Checkout verification amendment 1
+
+The matrix and tokenizer readers check the declared EvalShot commit
+against the saved native campaign before grading any presentation.
+Every planned task must cover exactly the frozen slots. Each slot must
+record a clean checkout at the planned commit, with one common Git tree
+across the entire campaign. Missing, dirty or contradictory observations
+reject the comparison, even if a tokenizer declaration matches the plan.
+The public pilot checks the same observations against its explicit
+commit and tree. Historical study readback does not require the analysis checkout
+to match a past run.
+
+The v1 file formats, oracles and scores are unchanged. Keep older
+reports intact. If an earlier campaign lacks checkout evidence, record
+that limitation separately. Never fill it from the current checkout.
+
+### Private plan
+
 After independent authorization and [native campaign admission](HIDDEN_TEST.md),
 record the clean harness commit and campaign ID before examining responses.
 The matrix example omits optional annotations. Use the approved complete

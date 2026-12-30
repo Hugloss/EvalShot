@@ -6,6 +6,7 @@ import json
 import unittest
 from unittest.mock import patch
 
+from benchmarks.harness import campaign_authority
 from benchmarks.harness.identity import canonical_json, digest
 from benchmarks.swedish_language import (
     hidden_oracle, study_annotations, study_design, study_report, study_tokenizer,
@@ -204,6 +205,46 @@ class StudyReportTests(unittest.TestCase):
         })
         self.reject(self.compare, suite=other)
         self.reject(self.compare, suite=other, plan=self.freeze(suite=other))
+
+    def test_plan_cannot_substitute_a_different_clean_commit_in_either_study(self):
+        wrong = "e" * 40
+        self.reject(self.compare, plan=self.freeze(evalshot_commit=wrong))
+        form = study_tokenizer.template(self.suite)
+        form.update(evalshot_commit=wrong, evalshot_dirty=False)
+        for arm in ("baseline", "candidate"):
+            form[arm].update(subject_commit="c" * 40, dirty=False,
+                             tokenizer_sha256=digest(arm), tokenization=None)
+        # A declaration and plan can agree with each other while both
+        # disagree with the independently sealed campaign.
+        plan = self.freeze(mode="tokenizer", tokenizer_sha256=digest(form), evalshot_commit=wrong)
+        self.reject(self.compare, plan=plan, tokenizer_raw=canonical_json(form))
+
+    def test_every_admitted_condition_must_share_the_clean_checkout(self):
+        for fault in ("dirty", "unknown", "tree", "commit", "missing", "foreign", "empty"):
+            with self.subTest(fault=fault):
+                manifest = deepcopy(self.run_data.campaign)
+                del manifest["campaign_id"]
+                conditions = manifest["task_conditions"]
+                slots = conditions[next(reversed(conditions))]
+                harness = slots["second"]["harness"]
+                if fault == "dirty":
+                    harness["working_copy_clean"] = False
+                elif fault == "unknown":
+                    harness["working_copy_clean"] = 1
+                elif fault == "tree":
+                    harness["tree"] = "6" * 40
+                elif fault == "commit":
+                    harness["commit"] = "7" * 40
+                elif fault == "missing":
+                    del slots["second"]
+                elif fault == "foreign":
+                    slots["extra"] = slots["second"]
+                else:
+                    conditions.clear()
+                root = self.run_data.root.parent / fault
+                saved = campaign_authority.publish_campaign_authority(root, manifest)
+                plan = self.freeze(campaign_id=saved["campaign_id"])
+                self.reject(self.compare, plan=plan, results_root=root)
 
     def test_receipt_replay_and_substituted_grade_cannot_create_credit(self):
         key = self.add("logic", retry=True)
