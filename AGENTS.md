@@ -29,9 +29,13 @@ This file applies throughout this repo. Project-specific suite documents may add
 - `SECURITY.md`: repository-owned command execution, output/timeout, mutation and host capability limits; read before changing subprocess handling.
 - `.benchmark-runs/`, `.runs/` and other generated report directories: local ignored artifacts, **not** new committed mutable data catalogs.
 
-## Required workflow for every evaluation change
+## Verification by scope
 
-1. Identify the **frozen suite** and requested claim. Record exact subject repository/commit/dirty state, cookbook revision if any, model/runtime adapter, task ID, oracle revision, trial policy and environment. No floating source selections.
+For offline changes, exercise the affected fixtures or checks, including a failure the change must detect. Reuse existing coverage. No live campaign, private input or additional run receipt is needed for a local code review.
+
+For an actual evaluation, apply the following rules.
+
+1. Identify the frozen suite, requested claim, exact sources, runtime, task, oracle, trial policy and environment. Record any dirty state. Pin all selections.
 2. Use the existing admission boundary to decide whether an experiment can run. Unsupported tools, unavailable models, untrusted command manifests, missing source rights or unknown input do not become a successful attempt.
 3. Keep subject execution and the independent oracle separate. Never allow a subject-controlled response, citation, script or prompt to modify its own pass criteria after the fact.
 4. Run bounded jobs only after explicit runtime selection. Retain attempt ID, stdout/stderr limits, timeouts, termination observations, process outcomes and any mutation evidence.
