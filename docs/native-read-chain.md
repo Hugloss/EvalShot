@@ -110,3 +110,38 @@ Run the offline regression checks without provider access.
 ```sh
 python -m unittest benchmarks.tests.test_read_chain benchmarks.tests.test_trace_and_tool_probe benchmarks.tests.test_availability_study
 ```
+
+## Diagnosing a free usage refusal
+
+For a failed process with complete, untruncated logs, pass the final
+CLI error event as `failure_event` and set `terminal_complete=False`
+in the offline check above. Use the same pinned selector, fixture and
+export. The diagnostic matches the session identity, failed outcome,
+assistant turns and final idle record. A matching `provider.free-limit`
+HTTP 429 raises `ReadChainRateLimit`, a subclass of `ValueError`.
+The exception carries only a generic reason and `retry_after_ms`.
+Missing or invalid delays remain unknown. Other failures, conflicting
+records and events from a different session cannot supply a retry hint.
+
+Treat the delay as a lower bound from the observed error event. It does
+not prove a reset. Never infer zero cost from a refusal or count a
+retry hint as a successful read. The check does not schedule requests
+or change admission.
+
+### Follow-up after the previous retry windows
+
+On 2026-12-30 the operator checked the [same public assignments](https://github.com/Hugloss/EvalShot/commit/afb706f2feb628aa5c04046e5d9d428b3084a312)
+and rechecked the free catalog. All nine previously reported delays
+had elapsed. Each eligible hosted selector received one fresh session
+with an explicit title on the same pinned client, isolated fixture and
+provider-only relay. Both reviewers' selectors were checked only on
+synthetic files. No local weights were downloaded or used in this wave.
+
+All nine attempts returned a verified HTTP 429 before any read.
+The new delays ranged from 3,686 to 4,475 seconds. No answer,
+remaining quota or charge was established. The private evidence
+commitment is
+`7f7cb2dd83f988d491db182d0233db0743c9b923ab51c6002df246025d50b83e`.
+The two VERIFY001 and six wrapper and boundary assignments remain
+unlaunched. These refusals provide no participant grades or paired
+comparison. Earlier attempts retain their original records.

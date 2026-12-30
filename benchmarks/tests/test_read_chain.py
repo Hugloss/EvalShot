@@ -3,7 +3,7 @@
 import json
 import unittest
 
-from benchmarks.tool_probe_score import read_chain_gate
+from benchmarks.tool_probe_score import ReadChainRateLimit, read_chain_gate
 
 
 class ReadChainTests(unittest.TestCase):
@@ -34,11 +34,59 @@ class ReadChainTests(unittest.TestCase):
             messages.append(turn)
         return {"messages": messages}
 
-    def check(self, export, terminal=True):
+    def check(self, export, terminal=True, failure_event=None, selector="fixture/test"):
         read_chain_gate(
-            export, selector="fixture/test", files=self.files, values=self.values,
-            terminal_complete=terminal,
+            export, selector=selector, files=self.files, values=self.values,
+            terminal_complete=terminal, failure_event=failure_event,
         )
+
+    def refusal(self, delay):
+        error = {
+            "type": "provider.free-limit", "status": 429, "retryAfterMs": delay,
+            "response": {"body": "PRIVATE"},
+        }
+        event = {"sessionID": "session", "type": "error", "error": error}
+        export = self.fixture()
+        export["info"] = {"id": "session", "outcome": "failed"}
+        messages = export["messages"][:2]
+        messages[-1].update(content=[], finish="error", error=error.copy())
+        messages.append({"type": "idle", "outcome": "failed", "error": error.copy()})
+        export["messages"] = messages
+        return export, event
+
+    def test_limit_is_a_redacted_failure_even_when_delay_is_unknown(self):
+        for value in (3807000, None, False, True, 0, -1, 1.0, "1000"):
+            export, event = self.refusal(value)
+            with self.subTest(value=value), self.assertRaises(ReadChainRateLimit) as caught:
+                self.check(export, False, event)
+            self.assertEqual(caught.exception.retry_after_ms, 3807000 if value == 3807000 else None)
+            self.assertNotIn("PRIVATE", str(caught.exception))
+
+    def test_refusal_requires_matching_terminal_evidence_and_selector(self):
+        for fault in (
+            "session", "status", "mixed", "selector", "idle",
+            "delay", "complete", "missing", "body",
+        ):
+            export, event = self.refusal(1000)
+            selector = "fixture/other" if fault == "selector" else "fixture/test"
+            if fault == "session":
+                event["sessionID"] = "other"
+            if fault == "status":
+                event["error"]["status"] = 500
+            if fault == "mixed":
+                export["messages"][1]["info"] = {"role": "assistant"}
+            if fault == "idle":
+                export["messages"].pop()
+            if fault == "delay":
+                export["messages"][-1]["error"]["retryAfterMs"] = 1
+            if fault == "missing":
+                event = None
+            if fault == "body":
+                event["error"]["response"] = "\ud800PRIVATE"
+            with self.subTest(fault=fault), self.assertRaises(ValueError) as caught:
+                self.check(export, fault == "complete", event, selector)
+            self.assertNotIsInstance(caught.exception, ReadChainRateLimit)
+            self.assertNotIn("PRIVATE", str(caught.exception))
 
     def test_completed_dependent_reads(self):
         export = self.fixture()

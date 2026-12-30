@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+from typing import Never
 
 from benchmarks.adapters.opencode_native import (
     _assistant_messages,
@@ -12,6 +13,7 @@ from benchmarks.adapters.opencode_native import (
     _parts,
 )
 from benchmarks.harness.availability_study import NOTICE_SCHEMA, inspect_opencode_export
+from benchmarks.harness.identity import canonical_json
 from benchmarks.harness.report import build_report
 from benchmarks.harness.suite import load_suite
 from benchmarks.harness.trace_diagnostics import build_trace_diagnostics
@@ -23,6 +25,55 @@ from benchmarks.tool_routing import (
 )
 
 
+class ReadChainRateLimit(ValueError):
+    """A verified refusal. The provider delay is advisory, never admission."""
+
+    def __init__(self, retry_after_ms: int | None):
+        super().__init__("read-chain free usage limit reached (HTTP 429)")
+        self.retry_after_ms = retry_after_ms
+
+
+def _reject_failed_read_chain(export: dict, event: dict, selector: str) -> Never:
+    """Join the terminal CLI event to the failed v2 export without leaking it."""
+    info = export.get("info")
+    messages = export.get("messages")
+    if (
+        not isinstance(info, dict) or info.get("outcome") != "failed"
+        or not isinstance(info.get("id"), str) or not info["id"]
+        or not isinstance(event, dict) or event.get("type") != "error"
+        or event.get("sessionID") != info["id"]
+        or not isinstance(messages, list) or len(messages) < 3
+        or not all(isinstance(m, dict) for m in messages)
+        or messages[0].get("type") != "user"
+    ):
+        raise ValueError("unverified read-chain failure")
+
+    turns, idle = messages[1:-1], messages[-1]
+    error = event.get("error")
+    if (
+        not isinstance(error, dict) or error.get("type") != "provider.free-limit"
+        or type(error.get("status")) is not int or error["status"] != 429
+        or idle.get("type") != "idle" or idle.get("outcome") != "failed"
+        or turns[-1].get("finish") != "error"
+        or any("error" in m for m in turns[:-1])
+        or any(
+            m.get("type") != "assistant" or "info" in m
+            or _observed_model({"messages": [m]})[0] != selector
+            for m in turns
+        )
+    ):
+        raise ValueError("unverified read-chain failure")
+    try:
+        expected = canonical_json(error)
+        matches = all(canonical_json(m.get("error")) == expected for m in (turns[-1], idle))
+    except (TypeError, ValueError, RecursionError):
+        matches = False
+    if not matches:
+        raise ValueError("unverified read-chain failure")
+    delay = error.get("retryAfterMs")
+    raise ReadChainRateLimit(delay if type(delay) is int and delay > 0 else None)
+
+
 def read_chain_gate(
     export: dict,
     *,
@@ -30,6 +81,7 @@ def read_chain_gate(
     files: tuple[str, ...],
     values: tuple[str, ...],
     terminal_complete: bool,
+    failure_event: dict | None = None,
 ) -> None:
     """Verify three dependent native reads in a separate OpenCode v2 smoke run.
 
@@ -46,6 +98,10 @@ def read_chain_gate(
         or not isinstance(selector, str) or not selector
     ):
         raise ValueError("invalid read-chain manifest")
+    if failure_event is not None:
+        if terminal_complete is not False or not isinstance(export, dict):
+            raise ValueError("inconsistent read-chain terminal evidence")
+        _reject_failed_read_chain(export, failure_event, selector)
     _, final, state = inspect_opencode_export(
         export, subject="none", terminal_complete=terminal_complete is True,
         schema=NOTICE_SCHEMA,
