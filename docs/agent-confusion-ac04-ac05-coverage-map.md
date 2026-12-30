@@ -15,7 +15,9 @@ has independent acceptance for the five reviewed development cases only.
 The [development wave](agent-confusion-development-wave.md) launched nine
 of ten assignments. The two studies remain unqualified. The later wrapper
 and boundary cases remain outside that wave.
-Dynamic impact and broader family evidence remain open.
+The [blinded follow-up](agent-confusion-blinded-development.md) covers
+four pairs on a separate host. Dynamic impact and broader family evidence
+remain open.
 
 **Mapped** means a cited oracle directly grades at least one instance of
 the requested decision in the required mode. **Partial** means a related

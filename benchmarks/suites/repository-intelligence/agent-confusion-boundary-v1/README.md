@@ -1,7 +1,8 @@
 # Wrapper delegation and import direction
 
-Revision 1 is frozen for public development. **No participant runs have
-been authorized or executed.** All three cases use strict JSON and the
+Revision 1 is frozen for public development. The [alternate blinded diagnostic](../../../../docs/agent-confusion-blinded-development.md)
+covered all three tasks. No native participant run launched. Public
+admission remains disabled. All three cases use strict JSON and the
 existing native bare and optional conditions. Read source only. The
 committed task files, keys and review evidence stay outside workspaces.
 
