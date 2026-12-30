@@ -6,6 +6,10 @@ Hashmarks access passed. None of the four used Hashmarks. The two
 differences therefore provide no evidence about the effect of returned
 Hashmarks information. There was no successful native OpenCode run.
 
+The [separate discovery investigation](agent-confusion-tool-discovery.md)
+rechecked both lookups and repeated the assignments in fresh sessions.
+Keep the original observations below unchanged.
+
 ## Results in assignment order
 
 The [verification selection](../benchmarks/suites/repository-intelligence/agent-confusion-repair-v1/README.md)
