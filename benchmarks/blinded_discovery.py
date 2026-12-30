@@ -27,20 +27,30 @@ _SUBJECT = {
 }
 
 
-def describe_operations(catalog: dict[str, str]) -> str:
+def describe_operations(
+    catalog: dict[str, str], *, require_hashmarks_first: bool = False,
+) -> str:
     """Keep the same source examples and order across both conditions."""
     if catalog not in (_SOURCE, {**_SOURCE, **_SUBJECT}):
         raise ValueError("unexpected operation catalog")
+    if type(require_hashmarks_first) is not bool or (require_hashmarks_first and catalog == _SOURCE):
+        raise ValueError("required lookup needs an assisted catalog")
+    rule = (
+        "First call hashmarks_find or hashmarks_task_evidence with a query about this task. "
+        "Wait for a successful result before source inspection or submission. "
+        "After that, choose freely."
+        if require_hashmarks_first else "Choose freely."
+    )
     return "\n".join([
         "Read-only operations permitted for source inspection in this checkout.",
-        "Choose freely. Use one JSON array per call. Paths start at the repository root.",
+        f"{rule} Use one JSON array per call. Paths start at the repository root.",
         *(catalog[key] for key in (*_SOURCE, *_SUBJECT) if key in catalog),
         "Source files are authoritative. Large results include a continuation request.",
     ])
 
 
 def lookup_argv(base: tuple[str, ...], operation: str, query: str) -> tuple[str, ...]:
-    """Keep the CLI calls identical between availability checks and voluntary use."""
+    """Keep the CLI calls identical between availability checks and participant use."""
     if not isinstance(query, str) or not query.strip() or len(query) > 3000 or "\0" in query:
         raise ValueError("invalid lookup query")
     if operation == "hashmarks_task_evidence":
@@ -48,6 +58,44 @@ def lookup_argv(base: tuple[str, ...], operation: str, query: str) -> tuple[str,
     if operation == "hashmarks_find":
         return hashmarks_argv(base, "find", operand=query)
     raise ValueError("unknown lookup operation")
+
+
+def initial_lookup_argv(
+    base: tuple[str, ...], request: list[object],
+) -> tuple[str, ...]:
+    """Gate the first evidence request, including an early attempt to finish.
+
+    Task and menu retrieval are separate. The operator must keep the gate
+    closed until validate_lookup_result succeeds on this session's first call.
+    """
+    if not base or not isinstance(request, list) or len(request) != 2:
+        raise ValueError("initial lookup required")
+    operation, query = request
+    if not isinstance(operation, str) or not isinstance(query, str):
+        raise ValueError("invalid lookup request")
+    return lookup_argv(base, operation, query)
+
+
+def validate_lookup_result(
+    base: tuple[str, ...], operation: str, query: str, result: ProcessResult,
+) -> None:
+    """Check a live or preflight result against the requested command and query."""
+    if not base:
+        raise ValueError("missing lookup command")
+    argv = lookup_argv(base, operation, query)
+    if result.signal is not None or result.argv[-len(argv):] != argv:
+        raise ValueError("interrupted or mismatched lookup")
+    packet = read_packet(result)
+    if operation == "hashmarks_task_evidence":
+        packet = decode_task_evidence(packet)
+        if packet["schema"] != "hashmarks.task-evidence.v5" or packet.get("task") != query:
+            raise ValueError("task evidence query mismatch")
+    elif (
+        packet.get("schema") != "hashmarks.find.v2"
+        or packet.get("query") != query
+        or not isinstance(packet.get("results"), list)
+    ):
+        raise ValueError("invalid find response")
 
 
 def operation_catalog(
@@ -73,19 +121,7 @@ def operation_catalog(
         query = queries[operation]
         argv = lookup_argv(base, operation, query)
         result = probe(argv)
-        if result.signal is not None or result.argv[-len(argv):] != argv:
-            raise ValueError("interrupted or mismatched lookup")
-        packet = read_packet(result)
-        if operation == "hashmarks_task_evidence":
-            packet = decode_task_evidence(packet)
-            if packet["schema"] != "hashmarks.task-evidence.v5" or packet.get("task") != query:
-                raise ValueError("task evidence query mismatch")
-        elif (
-            packet.get("schema") != "hashmarks.find.v2"
-            or packet.get("query") != query
-            or not isinstance(packet.get("results"), list)
-        ):
-            raise ValueError("invalid find response")
+        validate_lookup_result(base, operation, query, result)
     return {**_SOURCE, **_SUBJECT}
 
 

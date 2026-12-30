@@ -7,7 +7,8 @@ from pathlib import Path
 import unittest
 
 from benchmarks.blinded_discovery import (
-    describe_operations, lookup_argv, observation_page, operation_catalog,
+    describe_operations, initial_lookup_argv, lookup_argv, observation_page, operation_catalog,
+    validate_lookup_result,
 )
 from benchmarks.harness.identity import digest
 from scripts.agent_economics.bounded_process import ProcessResult
@@ -89,6 +90,44 @@ class BlindedDiscoveryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.catalog()
         self.assertEqual(len(self.calls), 2)
+
+    def test_required_first_is_explicit_and_needs_both_verified_tools(self):
+        catalog = self.catalog()
+        voluntary = describe_operations(catalog)
+        required = describe_operations(catalog, require_hashmarks_first=True)
+        self.assertIn("First call hashmarks_find or hashmarks_task_evidence", required)
+        self.assertNotIn("First call", voluntary)
+        self.assertEqual(required.splitlines()[2:], voluntary.splitlines()[2:])
+        with self.assertRaises(ValueError):
+            describe_operations(operation_catalog(assisted=False), require_hashmarks_first=True)
+        with self.assertRaises(ValueError):
+            describe_operations(catalog, require_hashmarks_first=1)
+
+    def test_source_paging_and_submission_cannot_open_an_assisted_session(self):
+        for request in (
+            ["read", "file"], ["list", "."], ["search", "text"], ["more", 1, 16000],
+            ["finish", "answer"], ["hashmarks_find", " "], ["hashmarks_find", 1],
+            ["hashmarks_find", "query", "extra"], ["hashmarks_fake", "query"], [],
+        ):
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                initial_lookup_argv(self.base, request)
+
+    def test_initial_lookup_requires_its_own_successful_response(self):
+        for name, query in self.queries.items():
+            argv = initial_lookup_argv(self.base, [name, query])
+            self.assertEqual(argv, lookup_argv(self.base, name, query))
+            result = self.probe(argv)
+            validate_lookup_result(self.base, name, query, result)
+            for change in (
+                {"argv": self.base}, {"timed_out": True}, {"return_code": 1},
+                {"stdout_truncated": True}, {"stdout": b""}, {"stdout": b"{}"},
+            ):
+                with self.subTest(name=name, change=change), self.assertRaises(ValueError):
+                    validate_lookup_result(self.base, name, query, replace(result, **change))
+            # A preflight packet with matching operation but a different query is insufficient.
+            with self.assertRaises(ValueError):
+                other = lookup_argv(self.base, name, "other")
+                validate_lookup_result(self.base, name, "other", replace(result, argv=other))
 
     def test_examples_are_literal_arrays_with_exact_operation_names(self):
         bare = operation_catalog(assisted=False)
