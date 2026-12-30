@@ -4,6 +4,10 @@
 Both arms passed all four tasks. The commands worked in the isolated
 interface. These results do not establish an accuracy benefit.
 
+The [required-first comparison](agent-confusion-required-first.md)
+forces a lookup before assisted source access. Its calls do not count
+toward voluntary use here.
+
 The [first blinded run](agent-confusion-blinded-development.md) recorded
 zero Hashmarks calls across four assisted assignments. All four agents
 subsequently recalled both operation names. They described using direct
