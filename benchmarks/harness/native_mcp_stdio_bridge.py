@@ -18,6 +18,7 @@ import os
 import subprocess
 import sys
 import threading
+from contextlib import suppress
 from pathlib import Path
 
 if __package__:
@@ -47,6 +48,19 @@ def _read_frame(stream) -> bytes | None:
     if len(frame) > MAX_FRAME + 1 or not frame.endswith(b"\n"):
         raise ValueError("native-mcp-unbounded-or-unterminated-stdio-frame")
     return frame.rstrip(b"\r\n")
+
+
+def finish_child(process: subprocess.Popen, *, timeout: float | None = None) -> None:
+    """Reap the MCP child and release the parent's pipe ends on every exit."""
+    try:
+        if process.poll() is None:
+            process.kill()
+        process.wait(timeout=timeout)
+    finally:
+        for stream in (process.stdin, process.stdout):
+            if stream is not None:
+                with suppress(OSError):
+                    stream.close()
 
 
 def run_stdio(*, hashmarks_executable: Path, hashmarks_sha256: str,
@@ -109,8 +123,8 @@ def run_stdio(*, hashmarks_executable: Path, hashmarks_sha256: str,
                 pass
 
     pump = threading.Thread(target=forward_parent_input, daemon=True)
-    pump.start()
     try:
+        pump.start()
         while True:
             frame = _read_frame(process.stdout)
             if frame is None:
@@ -126,15 +140,14 @@ def run_stdio(*, hashmarks_executable: Path, hashmarks_sha256: str,
         if failure or status != 0 or state.subject_responses != 1:
             return 2
         return 0
-    except (OSError, ValueError, TypeError, BrokenPipeError):
-        process.kill()
-        process.wait()
+    except (OSError, ValueError, TypeError):
         return 2
     finally:
-        pump.join(timeout=1)
-        if process.poll() is None:
-            process.kill()
-            process.wait()
+        try:
+            finish_child(process)
+        finally:
+            if pump.ident is not None:
+                pump.join(timeout=1)
 
 
 def main() -> int:

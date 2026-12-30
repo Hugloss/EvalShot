@@ -23,7 +23,7 @@ from .host_input_attestation import canonical
 from .native_mcp_bridge_contract import (
     MAX_FRAME, _valid_tool_schema, _validate_call_input,
 )
-from .native_mcp_stdio_bridge import sha_file
+from .native_mcp_stdio_bridge import finish_child, sha_file
 
 SCHEMA = "agentscookbook.native-mcp-direct-wire-probe.v1"
 
@@ -208,9 +208,7 @@ def probe_native_mcp(
             "causal_uplift_proven": False,
         }
     finally:
-        if process.poll() is None:
-            process.kill()
-        process.wait(timeout=5)
+        finish_child(process, timeout=5)
 
 
 def main() -> int:
