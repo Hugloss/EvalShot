@@ -63,7 +63,10 @@ def _unique(values):
     return tuple(dict.fromkeys(values))
 
 
-def _context(root: Path, label: str, source: Mapping[str, str]) -> TrialContext:
+def _context(
+    root: Path, label: str, source: Mapping[str, str],
+    suite: SuiteDefinition, subject_id: str | None = None,
+) -> TrialContext:
     workspace = root / "workspace"
     workspace.mkdir(exist_ok=True)
     marker = workspace / "README.md"
@@ -73,7 +76,7 @@ def _context(root: Path, label: str, source: Mapping[str, str]) -> TrialContext:
     safe = "".join(ch if ch.isalnum() or ch in "-_" else "-" for ch in label)
     control_root = root / "control" / safe
     environment = isolated_environment(control_root, source=source)
-    transport_runtime_authority(source, environment)
+    transport_runtime_authority(source, environment, suite=suite, subject_id=subject_id)
 
     native = native_host_paths(source)
     environment["BENCHMARK_NATIVE_CODEX_HOME"] = native["codex_home"]
@@ -102,8 +105,8 @@ def _subject_runtime_check(
     root: Path,
     source: Mapping[str, str],
 ) -> ReadinessCheck:
-    context = _context(root, f"subject-{subject_id}", source)
     try:
+        context = _context(root, f"subject-{subject_id}", source, suite, subject_id)
         subject = build_subject(suite.subjects[subject_id])
         exposure = subject.mcp_exposure(context)
         if exposure is None:
@@ -112,7 +115,7 @@ def _subject_runtime_check(
                 "FAILED",
                 "subject has no MCP exposure",
             )
-        version_args = ("version",) if subject_id == "hashmarks" else ("--version",)
+        version_args = ("version",) if isinstance(subject, HashmarksSubject) else ("--version",)
         observed = observe_executable(
             context,
             exposure.command,
@@ -129,13 +132,13 @@ def _subject_runtime_check(
             identity, error = subject.source_identity(context)
             if error:
                 return ReadinessCheck(
-                    "hashmarks runtime",
+                    f"{subject_id} runtime",
                     "FAILED",
                     error,
                 )
             if not identity or identity.get("working_copy_clean") is not True:
                 return ReadinessCheck(
-                    "hashmarks runtime",
+                    f"{subject_id} runtime",
                     "FAILED",
                     "Hashmarks benchmark source authority is not clean",
                 )
@@ -173,7 +176,7 @@ def _agent_native_check(
     root: Path,
     source: Mapping[str, str],
 ) -> ReadinessCheck:
-    context = _context(root, f"agent-{agent_id}", source)
+    context = _context(root, f"agent-{agent_id}", source, suite)
     definition = suite.agents[agent_id]
     if definition["adapter"] == "codex" and definition.get("configuration", {}).get("native_host") is True:
         transport_native_codex_environment(source, context.environment)
@@ -243,17 +246,17 @@ def _pair_check(
     source: Mapping[str, str] | None = None,
 ) -> ReadinessCheck:
     source = os.environ if source is None else source
-    context = _context(root, f"pair-{agent_id}-{subject_id}", source)
     definition = suite.agents[agent_id]
     adapter = str(definition["adapter"])
-    if adapter == "codex" and definition.get("configuration", {}).get("native_host") is True:
-        transport_native_codex_environment(source, context.environment)
     label = (
         f"{agent_id} -> {subject_id} MCP"
         if adapter == "opencode-native"
         else f"{agent_id} -> {subject_id} exposure"
     )
     try:
+        context = _context(root, f"pair-{agent_id}-{subject_id}", source, suite, subject_id)
+        if adapter == "codex" and definition.get("configuration", {}).get("native_host") is True:
+            transport_native_codex_environment(source, context.environment)
         subject = build_subject(suite.subjects[subject_id])
         exposure = subject.mcp_exposure(context)
         observation = _agent(suite, agent_id).prepare(context, subject)

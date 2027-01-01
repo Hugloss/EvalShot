@@ -8,13 +8,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 
-from benchmarks.harness.runtime_authority import RUNTIME_AUTHORITY_ENV_KEYS
+from benchmarks.harness.runtime_authority import HASHMARKS_SOURCE_KEYS, RUNTIME_AUTHORITY_ENV_KEYS
 from benchmarks.harness.selection import SelectionError, parse_agent_arguments
 
 
 FILE_KEYS = frozenset(
     (
         *RUNTIME_AUTHORITY_ENV_KEYS,
+        *HASHMARKS_SOURCE_KEYS.values(),
         "BENCHMARK_SUITE_PATH",
         "BENCHMARK_AGENT",
         "BENCHMARK_CAMPAIGN_ROOT",

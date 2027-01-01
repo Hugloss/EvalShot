@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, MutableMapping
+from dataclasses import dataclass
 from pathlib import Path
 import re
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from benchmarks.harness.suite import SuiteDefinition
+if TYPE_CHECKING:
+    from benchmarks.harness.suite import SuiteDefinition
 
 
 PROCESS_SUBSTRATE_ENV_KEYS = (
@@ -20,6 +22,69 @@ PROCESS_SUBSTRATE_ENV_KEYS = (
     "COMSPEC",
     "PATHEXT",
 )
+
+
+# Only the selected installation is transported to a trial. Role-specific
+# paths are controller inputs and must never be copied as a group.
+HASHMARKS_SOURCE_KEYS = {
+    "baseline": "HASHMARKS_BENCH_BASELINE_SOURCE",
+    "candidate": "HASHMARKS_BENCH_CANDIDATE_SOURCE",
+}
+
+
+@dataclass(frozen=True)
+class HashmarksSourceBinding:
+    role: str
+    commit: str
+    tree: str
+    executable_sha256: str
+
+    @property
+    def source_key(self) -> str:
+        return HASHMARKS_SOURCE_KEYS[self.role]
+
+    @classmethod
+    def from_subject(cls, subject: Mapping[str, Any]) -> HashmarksSourceBinding | None:
+        config = subject.get("configuration", {})
+        if "source_binding" not in config:
+            return None
+        raw = config["source_binding"]
+        lengths = {"commit": 40, "tree": 40, "executable_sha256": 64}
+        if (
+            subject.get("adapter") != "hashmarks"
+            or subject.get("id") == "none"
+            or not isinstance(raw, dict)
+            or set(raw) != {"role", *lengths}
+            or not isinstance(raw["role"], str)
+            or raw["role"] not in HASHMARKS_SOURCE_KEYS
+            or (subject.get("id") in HASHMARKS_SOURCE_KEYS and subject["id"] != raw["role"])
+            or any(
+                not isinstance(raw[key], str)
+                or not re.fullmatch(r"[a-f0-9]{%d}" % size, raw[key])
+                for key, size in lengths.items()
+            )
+        ):
+            raise ValueError("invalid Hashmarks source_binding")
+        return cls(**raw)
+
+
+def validate_hashmarks_bindings(
+    subjects: Mapping[str, dict[str, Any]],
+) -> dict[str, HashmarksSourceBinding]:
+    """Return pinned subjects. Multiple builds must be independently identified."""
+    selected = {
+        key: HashmarksSourceBinding.from_subject(subject)
+        for key, subject in subjects.items()
+        if subject.get("adapter") == "hashmarks"
+    }
+    bindings = {key: value for key, value in selected.items() if value is not None}
+    if len(selected) > 1:
+        if len(selected) != len(bindings):
+            raise ValueError("each Hashmarks comparison subject requires a source_binding")
+        for field in ("role", "commit", "tree"):
+            if len({getattr(b, field) for b in bindings.values()}) != len(selected):
+                raise ValueError(f"Hashmarks subjects require distinct source_binding {field} values")
+    return bindings
 
 
 RUNTIME_AUTHORITY_ENV_KEYS = (
@@ -103,8 +168,11 @@ def required_runtime_authority(
     agents = {str(condition.get("agent")) for condition in conditions}
 
     required: set[str] = set()
-    if "hashmarks" in subjects:
-        required.add("HASHMARKS_BENCH_SOURCE")
+    bindings = validate_hashmarks_bindings(suite.subjects)
+    for subject_id in subjects:
+        if suite.subjects[subject_id].get("adapter") == "hashmarks":
+            binding = bindings.get(subject_id)
+            required.add(binding.source_key if binding else "HASHMARKS_BENCH_SOURCE")
     if any(
         suite.agents[agent]["adapter"] == "opencode-native"
         for agent in agents
@@ -153,7 +221,19 @@ def oh_goon_temporary_parent(source: Mapping[str, str]) -> Path:
 def transport_runtime_authority(
     source: Mapping[str, str],
     destination: MutableMapping[str, str],
+    *,
+    suite: SuiteDefinition | None = None,
+    subject_id: str | None = None,
 ) -> None:
+    if subject_id is not None and (suite is None or subject_id not in suite.subjects):
+        raise ValueError("unknown runtime subject")
+    bindings = validate_hashmarks_bindings(suite.subjects) if suite else {}
+    selected = None
+    if subject_id is not None and subject_id in bindings:
+        key = bindings[subject_id].source_key
+        selected = source.get(key)
+        if not selected or not Path(selected).is_absolute():
+            raise ValueError(f"{key} requires an absolute path")
     raw_passthrough = source.get("BENCHMARK_PASSTHROUGH_ENV_KEYS", "")
     passthrough = tuple(
         name.strip() for name in raw_passthrough.split(",") if name.strip()
@@ -168,6 +248,8 @@ def transport_runtime_authority(
             "invalid BENCHMARK_PASSTHROUGH_ENV_KEYS name(s): "
             + ", ".join(sorted(set(invalid)))
         )
+    if set(passthrough).intersection(HASHMARKS_SOURCE_KEYS.values()):
+        raise ValueError("Hashmarks arm paths are controller inputs, not passthrough keys")
     reserved = PRIVATE_STATE_ENV_KEYS.intersection(passthrough)
     if reserved:
         raise ValueError(
@@ -186,3 +268,8 @@ def transport_runtime_authority(
             destination[name] = value
     for name in passthrough:
         destination[name] = source[name]
+    if selected:
+        destination["HASHMARKS_BENCH_SOURCE"] = selected
+    elif bindings:
+        # Keep bare controls isolated even when the file also serves legacy suites.
+        destination.pop("HASHMARKS_BENCH_SOURCE", None)
