@@ -77,9 +77,10 @@ def write_suite(root, repository):
     return load_suite(root)
 
 
-def signed_capture(expected, request, answer, key):
+def signed_capture(expected, request, answer, key, *, usage=None):
     """Independently sign fictional response bytes for a single attempt."""
-    response = canonical({"model": expected.model_id, "choices": [{
+    response = canonical({**({"usage": usage} if usage is not None else {}),
+                          "model": expected.model_id, "choices": [{
         "index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": answer},
     }]})
     record = {

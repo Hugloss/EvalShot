@@ -109,6 +109,32 @@ def authenticated_answer(expected: ModelCompletionAttempt, capture: Capture, key
     return answer, result["receipt_sha256"]
 
 
+def _completion_usage(response: bytes, max_tokens: int) -> dict:
+    """Extract only counts from an authenticated chat completion. Never infer usage."""
+    usage = _completion_object(response).get("usage")
+    if usage is None:
+        return {"state": "unknown"}
+    details = usage.get("prompt_tokens_details", {})
+    if type(details) is not dict:
+        return {"state": "invalid"}
+    counts = {"input_tokens": usage.get("prompt_tokens"),
+              "output_tokens": usage.get("completion_tokens"),
+              "cached_tokens": details.get("cached_tokens")}
+    total = usage.get("total_tokens")
+    if any(n is not None and (type(n) is not int or n < 0 or n >= 2**63)
+           for n in (*counts.values(), total)):
+        return {"state": "invalid"}
+    inputs, outputs, cached = counts.values()
+    if (inputs == 0 or outputs == 0 or (outputs is not None and outputs > max_tokens)
+            or (cached is not None and (inputs is None or cached > inputs))):
+        return {"state": "invalid"}
+    if inputs is None or outputs is None:
+        return {"state": "partial", **counts}
+    if total is not None and total != inputs + outputs:
+        return {"state": "invalid"}
+    return {"state": "reported", **counts}
+
+
 def exchange_trace(expected: ModelCompletionAttempt, capture: Capture, receipt_sha: str) -> bytes:
     return canonical({
         "schema": expected.exchange_schema,
@@ -229,12 +255,14 @@ class ModelCompletion:
             # even if admission checked the same target before the launch.
             self.validate_target(suite, self.slot, host.provider_sha256, host.key)
             capture = host.exchange(expected, request, timeout)
-            if time.monotonic() - started > timeout:
+            elapsed = time.monotonic() - started
+            if elapsed > timeout:
                 return _failure(timed_out=True)
             if (type(capture) is not Capture or capture.request != request
                     or type(capture.response) is not bytes or len(capture.response) > response_limit(task)):
                 return _failure()
             answer, receipt_sha = authenticated_answer(expected, capture, host.key)
+            usage = _completion_usage(capture.response, self.config["max_tokens"])
         except TimeoutError:
             return _failure(timed_out=True)
         except Exception:
@@ -245,4 +273,5 @@ class ModelCompletion:
             "terminal_complete": True, "final_message": answer,
             "terminal_event": {"type": "turn.completed", "receipt_sha256": receipt_sha},
             "process": {},
-        }, trace, {"tool_calls": 0})
+        }, trace, {"tool_calls": 0, "exchange_us": round(elapsed * 1_000_000),
+                   **{f"usage_{k}": v for k, v in usage.items() if v is not None}})

@@ -149,3 +149,76 @@ missing and interrupted attempts. A closed inventory can justify absence.
 
 These constructed answers test the diagnostic categories. No participant
 performance or product advantage can be inferred from these counts.
+
+## Rebuild before-and-after costs
+
+Use [replay_costs](costs.py) with the same arguments as decision_report.
+The verified campaign, original plan digest and sealed measurements bind
+the answer and usage to a specific assignment. Compare A to B and C to D
+within case and repeat. These are presentation contrasts at fixed coverage.
+Each slot participates once. The result retains individual trials, statuses,
+packet hashes, delivered prompt bytes, answer bytes and exchange time.
+A missing or interrupted trial still occupies its slot.
+
+The completion adapter now projects the optional authenticated chat response
+usage into the existing sealed measurements. Input includes any cached
+tokens. Total is input plus output once. Neither the cached subset nor a
+separate estimate gets added to it. The tool-free design has zero catalog
+tokens and follow-ups for completed exchanges. Missing provider counts,
+partial records and invalid claims remain distinguishable. A bad count
+cannot erase a decision or support token savings. These are reported
+counts. The receipt alone cannot establish that inference occurred.
+
+Use native_costs(recipe, directory, expected_digest=pin) to consume
+[verified native readback](../native_observation_economics.py) from a
+separately frozen recipe. Setup, process elapsed time, catalog, request,
+text and structured estimates stay separate. Structured and text channels
+can overlap. Do not join these attempts to a model campaign by case name.
+The original [paired review](../harness/caller_pairs.py) owns voluntary
+tool use. Its follow-up definition is requests beyond the first.
+
+For each metric, delta is after minus before. A savings percentage requires
+both outcomes to pass for **every** planned pair, full measurement of
+that metric and a positive baseline total. Negative values are regressions.
+A complete byte comparison says nothing about missing provider usage.
+
+### Public relay control
+
+Export [the plan and ledger](https://github.com/Hugloss/Hashmarks/tree/12d5868fbcf0214e8be287f94829d4a387627d05/docs/qualification/evidence/chatgpt-caller-observations-20270101)
+at that commit into a directory named relay. Both original file hashes
+are checked. These commands use no network or model.
+
+```sh
+taskset -c 0,1 python -B -m benchmarks.decision_replay.relay_control relay
+taskset -c 0,1 python -B -m unittest benchmarks.tests.test_decision_costs benchmarks.tests.test_decision_relay
+```
+
+Two readbacks gave identical printed JSON with SHA-256
+`5f1da05d5fade345729906d182acb093368c98db20d55606febe45bd5d5ad1f8`.
+Each row has two pairs. Effort is requested. Before uses the stated
+comparator and after uses the candidate menu.
+
+| Task | Effort | Comparator | Follow-ups before → after | Relay bytes before → after |
+| --- | --- | --- | --- | --- |
+| review751 | low | bare | 0 → 1 | 4,559 → 4,462 |
+| review751 | low | baseline | 2 → 1 | 14,914 → 11,526 |
+| review751 | high | bare | 3 → 2 | 16,337 → 16,810 |
+| review751 | high | baseline | 2 → 2 | 15,332 → 15,590 |
+| mixed | low | bare | 1 → 1 | 1,747 → 1,747 |
+| mixed | low | baseline | 0 → 0 | 1,280 → 1,280 |
+| mixed | high | bare | 3 → 2 | 1,549 → 1,476 |
+| mixed | high | baseline | 4 → 2 | 1,648 → 1,502 |
+
+All 32 passed. None of the 24 sessions offering the optional tool used it.
+The 58 requests included 26 follow-ups and two repeated operation kinds.
+Exact query repetition is unknown. The twelve unused warm syncs cost
+19,335.751 ms. Keep that separate from the 677.557 ms of request service
+including 229.682 ms on first requests. Wall intervals overlap. Four
+pairs had a nonstandard handoff and one pair reversed opening order.
+The bare review751 comparison regressed by 376 relay bytes across
+efforts. No product, model-token or causal advantage follows.
+
+The separate scripted control supplies one complete stratum with a 20%
+input-token regression. It also checks missing partners, altered revisions,
+reused trials, failed answers, an impossible reported total and a missing
+usage field. The counts in that control are fictional.

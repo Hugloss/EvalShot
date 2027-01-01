@@ -48,7 +48,7 @@ def scripted_answers():
     }
 
 
-def exercise(root):
+def exercise(root, usage=None):
     cases = controls()
     repo = root / "inert"
     suite_root = root / "suite"
@@ -72,7 +72,8 @@ def exercise(root):
         if value is None:
             raise TimeoutError("synthetic interruption")
         raw = value if isinstance(value, str) else json.dumps(value)
-        return signed_capture(expected, request, raw, KEY)
+        return signed_capture(expected, request, raw, KEY,
+                              usage=usage(selected[expected.definition_id]) if usage else None)
 
     def report():
         return decision_report(suite, cases, expected_digest=pin, results_root=results)
