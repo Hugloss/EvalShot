@@ -9,7 +9,7 @@ from benchmarks.harness.identity import canonical_json, digest
 
 
 def scoped(root, paths, literal, *, limit):
-    """Cold, isolated state per request. Keep every observer field intact."""
+    """Use cold isolated state and return excerpts with selected diagnostics."""
     from hashmarks.client import IdentityClient
     from hashmarks.codemap.decision_session import DecisionScope
     from hashmarks.codemap.indexing_lifecycle import RepositoryIndex

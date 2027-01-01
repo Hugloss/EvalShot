@@ -6,9 +6,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from benchmarks.decision_replay.controls import controls, inputs
 from benchmarks.decision_replay.pilot import REPEATS, REVIEW, cases, schedule
 from benchmarks.decision_replay.pilot_sources import ANCHORS, REPOS, source_case
-from benchmarks.decision_replay.retrieval import excerpt
+from benchmarks.decision_replay.retrieval import compare, excerpt, search
 from benchmarks.decision_replay.scoring import _diagnose
 
 
@@ -80,3 +81,24 @@ class PilotTests(unittest.TestCase):
         end = ("p", 3, "more", False)
         self.assertEqual(excerpt([line, line, clipped, end], budget=13),
                          ([line[:3]], 13, 1, True))
+
+    def test_follow_up_uses_visible_source_only(self):
+        case = controls()[0]
+        _, sources = inputs(case.case_id)
+        calls = []
+
+        def limited(root, paths, query, *, limit):
+            self.assertEqual(paths, sorted(sources))
+            calls.append(query)
+            if query == "render":
+                return [("use.py", 1, "from core import render as draw", False)], {}
+            return search(root, paths, query, limit=limit)
+
+        first, after = compare(case, sources, {"control": limited})["control"]
+        self.assertEqual(calls, ["render", "draw"])
+        self.assertEqual(first["missing"], [case.decisive])
+        self.assertTrue(after["truncated"])
+        self.assertFalse(after["complete"])
+        sources["use.py"] = sources["use.py"].replace(b"registry.add", b"registry.skip")
+        with self.assertRaisesRegex(ValueError, "workspace"):
+            compare(case, sources, {"control": limited})

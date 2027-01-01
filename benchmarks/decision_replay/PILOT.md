@@ -87,7 +87,7 @@ part of this exercise.
 
 ## Rebuild
 
-From EvalShot, first run the offline checks. The immutable planning digest
+From EvalShot, first run the offline checks. The digest of the replay definitions alone
 is `d963ff9fc7827dd5e645f3b50f194aea6c4d107264ebf2ff8cbf60dd78effa2e`.
 Twelve cases times four cells times two repeats yield 96 distinct
 definitions. The second order reverses the first. Each repository
@@ -109,3 +109,62 @@ site packages. The observer checks the imported module content digest.
 ROOT=/path/to/checkouts
 PYTHONPATH="$ROOT/Hashmarks" taskset -c 0,1 python -B -S -m benchmarks.decision_replay.pilot_coverage "$ROOT"
 ```
+
+## Frozen comparison results
+
+[Before retrieval](https://github.com/Hugloss/EvalShot/commit/ea7551eec4176c43126bfd8a2a5b2a73ec5110ac),
+we committed the choices, plan, reviewed evidence and both query strategies.
+That commit pins the retrieval policy separately from the replay digest.
+On CPUs 0 and 1 with Python 3.12.16 and the 82 verified observer modules,
+two independent builds gave the same printed coverage JSON, SHA-256
+`b6315ef190ae9dfb50385438614162752ef1ac46a7602209e37ec63448805598`.
+A third readback retaining the 48 responses reproduced every row and
+byte count. Generated outputs remain outside Git.
+
+**Neither strategy found more required evidence.** Each achieved complete
+coverage in 8/12 cases at first response and 10/12 at equal budget. Each
+repository contributed 4/6 then 5/6. Both strategies showed 10/12
+decisive excerpts on each pass. H5 and T5 initially showed the binding
+but lacked the shared routine. Their second queries supplied the missing
+line and exposed the other target on it too. Both strategies increased
+support coverage from 24/28 to 26/28 facts. Visible tagged distractors
+increased from 24 to 26. Distinct tags on one line count separately.
+
+The misses persisted on H3 and T3. The second queries found 616 and
+349 matches respectively. The registrations ranked 302nd and 175th in
+literal line order. Both strategies stopped at eight matches. The 1,024
+byte budget still had room. Additional bytes alone would not have exposed
+the registrations under that policy. The missing IDs were 5824e97b
+and 6cb84ad2. The initially missing shared-line IDs were ed75a699
+and ed5846bb. The other eight cases were already complete. On H2, H4,
+T2 and T6 the follow-up selected the unrelated exported alias and added
+no required facts.
+
+| Case | Follow-up | Search excerpt bytes | Observer excerpt bytes | Search response bytes | Observer response bytes |
+| --- | --- | ---: | ---: | ---: | ---: |
+| H1 | pack | 534 + 194 | 534 + 194 | 660 + 369 | 5,374 + 3,953 |
+| H2 | exported | 1,021 + 93 | 1,021 + 93 | 1,257 + 107 | 7,602 + 2,549 |
+| H3 | rows | 750 + 307 | 750 + 307 | 878 + 1,022 | 5,659 + 7,991 |
+| H4 | exported | 699 + 67 | 699 + 67 | 1,120 + 81 | 7,524 + 2,483 |
+| H5 | bounds | 722 + 336 | 722 + 336 | 848 + 463 | 5,586 + 4,095 |
+| H6 | family | 710 + 710 | 710 + 710 | 838 + 992 | 7,602 + 7,521 |
+| T1 | repair | 981 + 246 | 981 + 246 | 1,321 + 590 | 7,225 + 4,771 |
+| T2 | exported | 707 + 88 | 707 + 88 | 832 + 102 | 5,600 + 2,538 |
+| T3 | gate | 628 + 275 | 628 + 275 | 756 + 958 | 5,440 + 7,901 |
+| T4 | snapshot | 767 + 856 | 767 + 550 | 892 + 1,319 | 5,636 + 7,637 |
+| T5 | proof | 677 + 300 | 677 + 300 | 802 + 427 | 5,522 + 4,045 |
+| T6 | exported | 887 + 80 | 887 + 80 | 1,192 + 94 | 7,085 + 2,526 |
+| Total | 24 requests per method | 12,635 | 12,329 | 17,920 | 133,865 |
+
+Each addition shows first request plus follow-up. Both strategies scanned
+111,388 source bytes, exceeded the excerpt limit on H2 and T1 first
+requests, and returned zero internally clipped lines. The observer also
+hit its match limit on the H6 and T4 follow-ups, making four truncations
+against two for search. The 306-byte difference in rendered excerpts
+came entirely from T4 truncation. All 24 observer responses reported stale
+freshness and inadmissible negative evidence. The absence labels come
+from independent reading of complete routines.
+
+This is a null coverage contrast on constrained source slices. No claims
+follow about voluntary use, the wider product, agent decisions, latency,
+or model token savings. The model-free schedule has **zero live outcomes**.
