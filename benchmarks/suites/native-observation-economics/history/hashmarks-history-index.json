@@ -668,7 +668,9 @@
           "sha256": "906ffbcecf174ed05ada0ff67ed97a7364dbd45e51f64604536c8a60bac47ee5"
         }
       ],
-      "replay_recipes": []
+      "replay_recipes": [
+        "hashmarks-toc-declared-fragments-v1"
+      ]
     },
     {
       "id": "toc-indexed-document-path-fallback-20270101",
