@@ -1,0 +1,557 @@
+{
+  "schema": "evalshot.native-observation-economics.v1",
+  "id": "hashmarks-toc-declared-fragments-v1",
+  "source": {
+    "commit": "1afcecf62ea11e561963e93c83856a0001f023bd",
+    "tree": "f84246318697fefd31e541be2fd1fb2ac27cf4ab"
+  },
+  "subjects": {
+    "baseline": {
+      "commit": "ea5a2d7a16c44b6074ccb29301eccdc52f4e1274",
+      "tree": "b5c6e683147aa76362059e85e9e888acef229bc0"
+    },
+    "candidate": {
+      "commit": "450c73c14c90a8b5c02aada26a0ea074d8a994c5",
+      "tree": "447a8ef3b33dd097aa7c216dab200ac6328dcfa8"
+    }
+  },
+  "cache": "cold",
+  "replicates": [
+    1,
+    2
+  ],
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.14.0",
+    "encodings": [
+      "o200k_base",
+      "cl100k_base"
+    ]
+  },
+  "cases": [
+    {
+      "id": "declared-fragment-cli",
+      "transport": "cli",
+      "arms": {
+        "baseline": [
+          {
+            "argv": [
+              "orient",
+              "--toc",
+              "Where do I find ChatGPT through secure MCP tunnel?",
+              "--toc",
+              "Where do I find continue a bounded overlap preview?",
+              "--toc",
+              "Where do I find five question QA for declarations and relationships?"
+            ]
+          }
+        ],
+        "candidate": [
+          {
+            "argv": [
+              "orient",
+              "--toc",
+              "Where do I find ChatGPT through secure MCP tunnel?",
+              "--toc",
+              "Where do I find continue a bounded overlap preview?",
+              "--toc",
+              "Where do I find five question QA for declarations and relationships?"
+            ]
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "topic0-document",
+          "expected": "README.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/document"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/document"
+          }
+        },
+        {
+          "id": "topic0-line",
+          "expected": 16,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/line"
+          }
+        },
+        {
+          "id": "topic0-target",
+          "expected": "docs/integration/MCP.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/target"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/target"
+          }
+        },
+        {
+          "id": "topic0-declared_fragment",
+          "expected": "chatgpt-through-secure-mcp-tunnel",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/declared_fragment"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/declared_fragment"
+          }
+        },
+        {
+          "id": "topic0-label",
+          "expected": "private Secure MCP Tunnel setup",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/label"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/label"
+          }
+        },
+        {
+          "id": "topic0-kind",
+          "expected": "declared-local-link",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/kind"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/kind"
+          }
+        },
+        {
+          "id": "topic1-document",
+          "expected": "README.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/document"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/document"
+          }
+        },
+        {
+          "id": "topic1-line",
+          "expected": 157,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/line"
+          }
+        },
+        {
+          "id": "topic1-target",
+          "expected": "docs/reference/STRUCTURAL_LOCALITY.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/target"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/target"
+          }
+        },
+        {
+          "id": "topic1-declared_fragment",
+          "expected": "continue-a-bounded-overlap-preview",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/declared_fragment"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/declared_fragment"
+          }
+        },
+        {
+          "id": "topic1-label",
+          "expected": "Continue a preview",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/label"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/label"
+          }
+        },
+        {
+          "id": "topic1-kind",
+          "expected": "declared-local-link",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/kind"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/kind"
+          }
+        },
+        {
+          "id": "topic2-document",
+          "expected": "AGENTS.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/document"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/document"
+          }
+        },
+        {
+          "id": "topic2-line",
+          "expected": 359,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/line"
+          }
+        },
+        {
+          "id": "topic2-target",
+          "expected": "docs/qualification/REPOSITORY_QUALITY.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/target"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/target"
+          }
+        },
+        {
+          "id": "topic2-declared_fragment",
+          "expected": "five-question-qa-for-declarations-and-relationships",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/declared_fragment"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/declared_fragment"
+          }
+        },
+        {
+          "id": "topic2-label",
+          "expected": "five-question evidence QA",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/label"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/label"
+          }
+        },
+        {
+          "id": "topic2-kind",
+          "expected": "declared-local-link",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/kind"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/kind"
+          }
+        },
+        {
+          "id": "negative-evidence",
+          "expected": false,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/negative_evidence_admissible"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/negative_evidence_admissible"
+          }
+        }
+      ]
+    },
+    {
+      "id": "declared-fragment-mcp",
+      "transport": "mcp",
+      "arms": {
+        "baseline": [
+          {
+            "tool": "repository_context",
+            "arguments": {
+              "result_mode": "toc",
+              "toc_query": [
+                "Where do I find ChatGPT through secure MCP tunnel?",
+                "Where do I find continue a bounded overlap preview?",
+                "Where do I find five question QA for declarations and relationships?"
+              ]
+            }
+          }
+        ],
+        "candidate": [
+          {
+            "tool": "repository_context",
+            "arguments": {
+              "result_mode": "toc",
+              "toc_query": [
+                "Where do I find ChatGPT through secure MCP tunnel?",
+                "Where do I find continue a bounded overlap preview?",
+                "Where do I find five question QA for declarations and relationships?"
+              ]
+            }
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "topic0-document",
+          "expected": "README.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/document"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/document"
+          }
+        },
+        {
+          "id": "topic0-line",
+          "expected": 16,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/line"
+          }
+        },
+        {
+          "id": "topic0-target",
+          "expected": "docs/integration/MCP.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/target"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/target"
+          }
+        },
+        {
+          "id": "topic0-declared_fragment",
+          "expected": "chatgpt-through-secure-mcp-tunnel",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/declared_fragment"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/declared_fragment"
+          }
+        },
+        {
+          "id": "topic0-label",
+          "expected": "private Secure MCP Tunnel setup",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/label"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/label"
+          }
+        },
+        {
+          "id": "topic0-kind",
+          "expected": "declared-local-link",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/kind"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/0/entries/0/kind"
+          }
+        },
+        {
+          "id": "topic1-document",
+          "expected": "README.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/document"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/document"
+          }
+        },
+        {
+          "id": "topic1-line",
+          "expected": 157,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/line"
+          }
+        },
+        {
+          "id": "topic1-target",
+          "expected": "docs/reference/STRUCTURAL_LOCALITY.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/target"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/target"
+          }
+        },
+        {
+          "id": "topic1-declared_fragment",
+          "expected": "continue-a-bounded-overlap-preview",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/declared_fragment"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/declared_fragment"
+          }
+        },
+        {
+          "id": "topic1-label",
+          "expected": "Continue a preview",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/label"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/label"
+          }
+        },
+        {
+          "id": "topic1-kind",
+          "expected": "declared-local-link",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/1/kind"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/1/entries/0/kind"
+          }
+        },
+        {
+          "id": "topic2-document",
+          "expected": "AGENTS.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/document"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/document"
+          }
+        },
+        {
+          "id": "topic2-line",
+          "expected": 359,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/line"
+          }
+        },
+        {
+          "id": "topic2-target",
+          "expected": "docs/qualification/REPOSITORY_QUALITY.md",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/target"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/target"
+          }
+        },
+        {
+          "id": "topic2-declared_fragment",
+          "expected": "five-question-qa-for-declarations-and-relationships",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/declared_fragment"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/declared_fragment"
+          }
+        },
+        {
+          "id": "topic2-label",
+          "expected": "five-question evidence QA",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/label"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/label"
+          }
+        },
+        {
+          "id": "topic2-kind",
+          "expected": "declared-local-link",
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/kind"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/topics/2/entries/0/kind"
+          }
+        },
+        {
+          "id": "negative-evidence",
+          "expected": false,
+          "baseline": {
+            "call": 0,
+            "pointer": "/documentation_toc/negative_evidence_admissible"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/documentation_toc/negative_evidence_admissible"
+          }
+        }
+      ]
+    }
+  ]
+}

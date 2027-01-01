@@ -78,9 +78,12 @@ belongs outside Git and may contain local paths; keep it private.
 | [Source path diversity](hashmarks-source-path-diversity-v1.json) | Small preview plus known fallback vs balanced first result, and roomy one-call control |
 | [Mixed-literal v1](hashmarks-source-path-diversity-negative-v1.json) | Retained rejected pointer-order protocol (both arms failed the original fixed-position rubric) |
 | [Mixed-literal v2](hashmarks-source-path-diversity-negative-v2.json) | Fresh independently specified mixed-literal counterexample; balanced preview loses required locator |
+| [Authored documentation fragments](hashmarks-toc-declared-fragments-v1.json) | Same first CLI/MCP question; three exact authored link locators retained from independently read Markdown |
 
 The [qualification report](../../../docs/native-observation-economics-20270101.md)
 records the actual measured results, negative controls and host-readiness limit.
+The [TOC qualification](../../../docs/native-observation-toc-20270101.md)
+records an additional authored-link replay and channel-accounting example.
 Use a new recipe ID when changing the source pin, subject, oracle or protocol.
 
 ## Historical evidence registry
