@@ -234,3 +234,9 @@ rebuilding the 96 planned assignments without contacting a model.
 The [analysis plan and controls](ANALYSIS.md) separate supported resolution
 from warranted uncertainty, handle missing assignments and explain how
 to freeze and read back a model-specific study.
+
+## Exploratory agent evidence
+
+The [96-reader Luna-low study](LUNA.md) compares strict decisions with
+the evidence IDs readers selected. Its transcript analysis stays separate
+from the admitted completion campaign.
