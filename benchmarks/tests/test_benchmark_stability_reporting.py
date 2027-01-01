@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 from benchmarks.harness.campaign import campaign_status
+from benchmarks.harness.decision_evidence import build_decision_evidence
 from benchmarks.harness.report import build_report
 from benchmarks.harness.suite import SuiteDefinition
 
@@ -1507,6 +1508,61 @@ class BenchmarkStabilityReportingTests(unittest.TestCase):
         self.assertEqual(adoption["output_contract_failures"], 1)
         self.assertEqual(adoption["format_noncompliant_trials"], 1)
         self.assertEqual(adoption["state"], "configured-never-invoked")
+
+    def test_subject_call_totals_require_observed_counts_in_every_view(self) -> None:
+        suite = _suite()
+        for calls, invoked, expected, view in (
+            ((1, None, 2), True, None, "usefulness_when_invoked"),
+            ((None, None, None), None, None, "condition_outcomes_when_invocation_unknown"),
+            ((0, 0, 0), False, 0, "condition_outcomes_when_not_invoked"),
+            ((1, 2, 1), True, 4, "usefulness_when_invoked"),
+        ):
+            with self.subTest(calls=calls):
+                receipts = []
+                for index, row in enumerate(suite.trial_definitions()):
+                    receipt = _receipt(suite, row, "PASS", f"{index:064x}")
+                    if row["condition_id"] == "hashmarks":
+                        receipt["measurements"]["agent"] = {
+                            "subject_tool_invoked": invoked,
+                            "subject_mcp_calls": calls[row["trial"]],
+                        }
+                    receipts.append(receipt)
+                with mock.patch("benchmarks.harness.report._receipts", return_value=receipts):
+                    report = build_report(suite=suite, results_root=Path("/unused"))
+                decision = build_decision_evidence(report)
+                funnel = decision["surfaces"]["assistance"]["funnel"][0]
+                self.assertEqual(funnel[view]["pairs"], 3)
+                for summary in (
+                    report["subject_adoption"][0],
+                    report["paired_assistance_usage_summary"][0],
+                    report["task_assistance_evidence"][0]["subject_use"],
+                    funnel[view],
+                ):
+                    self.assertEqual(summary["subject_mcp_calls"], expected)
+                metric = report["conditions"]["hashmarks"]["metrics"]["subject_mcp_calls"]
+                self.assertEqual(metric["total"], expected)
+                self.assertEqual(metric["unknown_observations"], calls.count(None))
+
+    def test_excluded_pairs_do_not_imply_zero_subject_calls(self) -> None:
+        suite = _suite()
+        receipts = []
+        for index, row in enumerate(suite.trial_definitions()):
+            receipt = _receipt(suite, row, "INCOMPLETE", f"{index:064x}")
+            if row["condition_id"] == "hashmarks":
+                receipt["measurements"]["agent"] = {
+                    "subject_tool_invoked": True,
+                    "subject_mcp_calls": None,
+                    "subject_tool_names": ["find"],
+                }
+            receipts.append(receipt)
+        with mock.patch("benchmarks.harness.report._receipts", return_value=receipts):
+            report = build_report(suite=suite, results_root=Path("/unused"))
+        adoption = report["subject_adoption"][0]
+        self.assertEqual(adoption["invoked_trials"], 3)
+        self.assertIsNone(adoption["subject_mcp_calls"])
+        task = report["task_assistance_evidence"][0]
+        self.assertEqual(task["comparable_pairs"], 0)
+        self.assertIsNone(task["subject_use"]["subject_mcp_calls"])
 
     def test_paired_economics_separate_invoked_from_configured_unused(self) -> None:
         suite = _suite()

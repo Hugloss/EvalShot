@@ -25,6 +25,11 @@ SECRET = "fixture-credential-must-not-be-retained"
 MARKET = "fixture-market"
 HELPER = "helper@fixture-market"
 DISABLED = "disabled@fixture-market"
+SANDBOX_FAILURE = (
+    "error creating thread: failed to load AGENTS.md instructions for environment `local`: "
+    "fs sandbox helper failed with status exit status: 1: "
+    "bwrap: loopback: failed to create netlink_route socket: Operation not permitted"
+)
 
 
 DYNAMIC_RPC_CLI = r'''#!/usr/bin/python3
@@ -52,6 +57,12 @@ for raw in sys.stdin:
     record({'event': 'request', 'method': method, 'params': params})
     if method.startswith('turn/'):
         raise SystemExit('fixture refuses every model turn request')
+    if method == os.environ.get('FIXTURE_ERROR_METHOD') and (
+        method != 'mcpServerStatus/list' or status_calls == 1
+    ):
+        error = json.loads(os.environ['FIXTURE_RPC_ERROR'])
+        print(json.dumps({'id': request['id'], 'error': error}), flush=True)
+        continue
     if method == 'initialize':
         reply(request, {'serverInfo': {'name': 'native-format-fixture'}})
     elif method == 'initialized':
@@ -360,6 +371,32 @@ class NativePluginReadbackTests(NativePluginFixtures):
 
 
 class NativePluginProcessBoundaryTests(NativePluginFixtures):
+    def test_invalid_or_incomplete_transport_cannot_identify_a_native_rpc_failure(self):
+        error = {"code": -32603, "message": SANDBOX_FAILURE}
+        failed = {"id": 1, "error": error}
+        invalid = "native-plugin-rpc-response-invalid"
+        for rows, changes, reason in (
+            ([failed, {"id": 1, "result": {}}], {}, invalid),
+            ([{"id": 99, "error": error}], {}, invalid),
+            ([{"id": True, "error": error}], {}, invalid),
+            ([{"id": 1, "error": {"code": True, "message": SECRET}}], {}, invalid),
+            ([{"id": 1, "error": SECRET}], {}, invalid),
+            ([{**failed, "result": {}}], {}, invalid),
+            ([failed], {"timed_out": True}, "native-plugin-private-api-unavailable"),
+            ([failed], {"stdout_truncated": True}, "native-plugin-private-api-unavailable"),
+        ):
+            raw = b"".join(json.dumps(row).encode() + b"\n" for row in [{"id": 0, "result": {}}, *rows])
+            process = SimpleNamespace(**{
+                "return_code": 0, "timed_out": False, "executable_missing": False,
+                "stdout_truncated": False, "stderr_truncated": False, "stdout": raw, **changes,
+            })
+            with self.subTest(rows=rows, changes=changes), \
+                 patch.object(plugins, "build_native_argv", return_value=("fixture",)), \
+                 patch.object(plugins, "run_bounded", return_value=process), \
+                 self.assertRaises(ValueError) as failure:
+                plugins._rpc(self.context, "native-codex", self.source, [(1, "plugin/read", {})], ())
+            self.assertEqual(str(failure.exception), reason)
+
     def test_app_server_and_descendants_use_outer_namespace_with_final_overrides(self):
         raw = b'\n'.join(json.dumps({"id": i, "result": value}).encode() for i, value in ((0, {}), (1, {"marketplaces": []}))) + b'\n'
         process = SimpleNamespace(return_code=0, timed_out=False, executable_missing=False,
@@ -421,6 +458,33 @@ class NativeDynamicRpcTests(NativePluginFixtures):
     def read_log(self, context):
         path = Path(context.environment["CODEX_HOME"]) / "dynamic-rpc-methods.jsonl"
         return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    def test_rpc_failure_uses_requested_method_and_never_exposes_native_text(self):
+        cases = (
+            ("thread/start", -32603, SANDBOX_FAILURE + "\n", "thread-start-sandbox-unavailable"),
+            ("thread/start", -32603, SECRET + SANDBOX_FAILURE, "thread-start-failed"),
+            ("thread/start", -32602, SANDBOX_FAILURE, "thread-start-failed"),
+            ("config/read", -32603, SANDBOX_FAILURE, "config-read-failed"),
+            ("initialize", -32603, SECRET, "initialize-failed"),
+            ("mcpServerStatus/list", -32603, SECRET, "mcp-status-list-failed"),
+            ("thread/unsubscribe", -32603, SECRET, "thread-unsubscribe-failed"),
+        )
+        for index, (method, code, message, cause) in enumerate(cases):
+            context = self.make_context(f"rpc-error-{index}")
+            context.environment["FIXTURE_ERROR_METHOD"] = method
+            context.environment["FIXTURE_RPC_ERROR"] = json.dumps({
+                "code": code, "message": message, "data": {"private": SECRET},
+            })
+            with self.subTest(method=method, cause=cause), self.assertRaises(ValueError) as failure:
+                self.invoke(context)
+            self.assertEqual(str(failure.exception), "native-plugin-rpc-" + cause)
+            log = self.read_log(context)
+            self.assertEqual(log[-1]["event"], "eof")
+            methods = [row["method"] for row in log if row["event"] == "request"]
+            self.assertIn(method, methods)
+            self.assertFalse(any(name.startswith("turn/") for name in methods))
+            if method == "thread/start":
+                self.assertEqual(methods[-1], "thread/start")
 
     def test_native_response_thread_id_drives_full_status_and_unsubscribe_without_model_turn(self):
         source_before = plugins._records(self.source)

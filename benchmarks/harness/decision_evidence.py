@@ -50,7 +50,7 @@ def _assistance_funnel(
             transitions = {}
         return {
             "pairs": int(row.get("total_pairs", 0) or 0),
-            "subject_mcp_calls": int(row.get("subject_mcp_calls", 0) or 0),
+            "subject_mcp_calls": row.get("subject_mcp_calls"),
             "transitions": {
                 name: int(transitions.get(name, 0) or 0)
                 for name in ("gain", "preserved", "unresolved", "regression")

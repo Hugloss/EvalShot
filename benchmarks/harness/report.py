@@ -472,6 +472,16 @@ def _aggregate_condition(receipts: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def _subject_call_total(counts: Iterator[object]) -> int | None:
+    """A missing count or an empty comparison cannot establish a total."""
+    total = None
+    for count in counts:
+        if type(count) is not int or count < 0:
+            return None
+        total = count if total is None else total + count
+    return total
+
+
 def _subject_adoption_summary(
     receipts: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
@@ -520,14 +530,6 @@ def _subject_adoption_summary(
             is True
         ]
         not_invoked = len(observed) - len(invoked)
-        calls = [
-            value
-            for row in group
-            if (
-                value := _agent_metric(row, "subject_mcp_calls")
-            )
-            is not None
-        ]
         routing_timing = Counter(
             timing
             for row in group
@@ -588,7 +590,9 @@ def _subject_adoption_summary(
                 "invoked_trials": len(invoked),
                 "not_invoked_trials": not_invoked,
                 "invocation_unknown_trials": len(group) - len(observed),
-                "subject_mcp_calls": sum(calls),
+                "subject_mcp_calls": _subject_call_total(
+                    _agent_metric(row, "subject_mcp_calls") for row in group
+                ),
                 "subject_tool_names": tools,
                 "routing_timing_counts": dict(sorted(routing_timing.items())),
                 "routing_timing_observed_trials": sum(routing_timing.values()),
@@ -1198,14 +1202,8 @@ def _paired_assistance_usage_summary(
                 "invocation_state": state,
                 "total_pairs": len(group),
                 "gradeable_pairs": transitions.total(),
-                "subject_mcp_calls": sum(
-                    int(value)
-                    for row in group
-                    if isinstance(
-                        (value := row.get("subject_mcp_calls")),
-                        (int, float),
-                    )
-                    and not isinstance(value, bool)
+                "subject_mcp_calls": _subject_call_total(
+                    row.get("subject_mcp_calls") for row in group
                 ),
                 "transitions": {
                     name: transitions.get(name, 0)
@@ -1534,14 +1532,8 @@ def _task_assistance_evidence(
                     "invoked_pairs": len(by_invocation["invoked"]),
                     "not_invoked_pairs": len(by_invocation["not-invoked"]),
                     "unknown_pairs": len(by_invocation["unknown"]),
-                    "subject_mcp_calls": sum(
-                        int(value)
-                        for row in pairs
-                        if isinstance(
-                            (value := row.get("subject_mcp_calls")),
-                            (int, float),
-                        )
-                        and not isinstance(value, bool)
+                    "subject_mcp_calls": _subject_call_total(
+                        row.get("subject_mcp_calls") for row in pairs
                     ),
                     "subject_tool_names": tools,
                 },

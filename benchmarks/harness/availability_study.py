@@ -16,6 +16,7 @@ from typing import Any
 from benchmarks.adapters.codex import (
     _final_message,
     _metrics as codex_metrics,
+    _single_turn_complete,
     _tracked_tool_name,
     parse_codex_jsonl,
 )
@@ -89,40 +90,6 @@ def _completed_tool_order_diagnostic(
         ),
         "subject_first_completed_ordinal": ordinals[0] if ordinals else None,
     }
-
-
-def _codex_tool_lifecycle_conflict(events: list[dict[str, Any]]) -> bool:
-    """Require stable item/tool identity through starts, updates and completions.
-
-    Historical completion-only traces remain valid evidence of completion.
-    Updates may occur without a visible start but cannot rewrite an item ID's
-    type, MCP server, or operation, nor follow a completion.
-    """
-    identities: dict[str, tuple[object, str | None]] = {}
-    completions: set[str] = set()
-    for event in events:
-        phase = event.get("type")
-        if phase not in {"item.started", "item.updated", "item.completed"}:
-            continue
-        item = event.get("item")
-        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
-            return True
-        identity = item["id"]
-        kind = (item.get("type"), _tracked_tool_name(item))
-        if identity in identities and identities[identity] != kind:
-            return True
-        if phase == "item.started":
-            if identity in identities:
-                return True
-        elif phase == "item.updated":
-            if identity in completions:
-                return True
-        else:
-            if identity in completions:
-                return True
-            completions.add(identity)
-        identities[identity] = kind
-    return False
 
 
 def _codex_started_tool_order(
@@ -208,7 +175,7 @@ def _codex_subject_start_observed(
     terminal = next(
         (
             index for index in range(start + 1, len(events))
-            if events[index].get("type") in {"turn.completed", "turn.failed", "error"}
+            if events[index].get("type") in ("turn.completed", "turn.failed", "error")
         ),
         len(events),
     )
@@ -228,19 +195,6 @@ def _codex_subject_start_observed(
             return True
     # Completion-only hosts and incomplete exports cannot prove no start.
     return None
-
-
-def _codex_items_within_turn(events: list[dict[str, Any]]) -> bool:
-    """Native item telemetry must occur after turn start and before its end."""
-    turn_start = next(
-        (i for i, event in enumerate(events) if event.get("type") == "turn.started"),
-        None,
-    )
-    return turn_start is not None and all(
-        turn_start < i < len(events) - 1
-        for i, event in enumerate(events)
-        if event.get("type") in {"item.started", "item.updated", "item.completed"}
-    )
 
 
 def _instruction_notice(message: dict[str, Any]) -> bool:
@@ -344,57 +298,9 @@ def inspect_native_trace(
     if adapter == "codex":
         events, errors = parse_codex_jsonl(raw.encode("utf-8"))
         final = _final_message(events)
-        malformed = any(event.get("type") not in {
-            "thread.started", "turn.started", "turn.completed", "turn.failed", "error",
-            "item.started", "item.updated", "item.completed",
-        } for event in events) or any(
-            event.get("type") in {"item.started", "item.updated", "item.completed"}
-            and (not isinstance(event.get("item"), dict)
-                 or not isinstance(event["item"].get("id"), str)
-                 or not event["item"]["id"]
-                 or event["item"].get("type") not in {
-                     "reasoning", "agent_message", "command_execution", "file_change",
-                     "mcp_tool_call", "web_search", "todo_list", "error",
-                 }
-                 or event["item"].get("type") == "mcp_tool_call" and not all(
-                     isinstance(event["item"].get(key), str) and event["item"][key]
-                     for key in ("server", "tool")
-                 ))
-            for event in events
-        )
-        unfinished = {
-            event["item"].get("id") for event in events
-            if event.get("type") in {"item.started", "item.updated"}
-            and isinstance(event.get("item"), dict)
-        } - {
-            event["item"].get("id") for event in events
-            if event.get("type") == "item.completed"
-            and isinstance(event.get("item"), dict)
-        }
         metrics = codex_metrics(events, subject_server=subject)
-        boundaries = (
-            bool(events) and events[0].get("type") == "thread.started"
-            and sum(event.get("type") == "thread.started" for event in events) == 1
-            and sum(event.get("type") == "turn.started" for event in events) == 1
-            and sum(event.get("type") == "turn.completed" for event in events) == 1
-            and events[-1].get("type") == "turn.completed"
-        )
-        if (
-            not errors
-            and not malformed
-            and not unfinished
-            # An explicit terminal/error event cannot be erased by an
-            # eventual turn.completed marker in the same native trace.
-            and not any(
-                event.get("type") in {"turn.failed", "error"}
-                for event in events
-            )
-            and not _codex_tool_lifecycle_conflict(events)
-            and boundaries
-            and _codex_items_within_turn(events)
-            and final
-            and terminal_complete
-        ):
+        if (not errors and terminal_complete and final
+                and _single_turn_complete(events, native=True)):
             state = "COMPLETE_MCP_TELEMETRY"
     elif adapter == "opencode-native":
         try:

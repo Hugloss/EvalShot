@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import json
 import unittest
 
 from benchmarks.adapters.codex import _metrics
 from benchmarks.adapters.opencode_native import _token_metrics
+from benchmarks.harness.availability_study import inspect_native_trace
 from benchmarks.harness.tool_results import tool_result_evidence
+from benchmarks.harness.treatment_attribution import contracted_treatment_evidence
 
 
 class SubjectToolMeasurementTests(unittest.TestCase):
@@ -73,6 +76,88 @@ class SubjectToolMeasurementTests(unittest.TestCase):
         )
         self.assertEqual(evidence["outcome"], "empty-result")
         self.assertEqual(evidence["result_bytes"], 0)
+
+    def test_completed_mcp_error_counts_the_call_without_awarding_treatment(self) -> None:
+        result = {"isError": True, "content": [{"type": "text", "text": "failed"}]}
+        events = [
+            {"type": "thread.started", "thread_id": "fixture"},
+            {"type": "turn.started"},
+            {"type": "item.completed", "item": {
+                "id": "tool", "type": "mcp_tool_call", "server": "hashmarks",
+                "tool": "find", "status": "completed", "result": result,
+            }},
+            {"type": "item.completed", "item": {
+                "id": "answer", "type": "agent_message", "text": "Unknown",
+            }},
+            {"type": "turn.completed"},
+        ]
+        metrics = _metrics(events, subject_server="hashmarks")
+        self.assertEqual(metrics["subject_mcp_calls"], 1)
+        evidence, = metrics["subject_tool_result_evidence"]
+        size = len(json.dumps(result, separators=(",", ":")).encode())
+        self.assertEqual(metrics["mcp_result_bytes"], size)
+        self.assertEqual(evidence["result_bytes"], size)
+        self.assertEqual(evidence["outcome"], "failed")
+        self.assertIs(evidence["error_present"], True)
+        receipt = {
+            "condition": {"subject_definition": {
+                "id": "hashmarks", "exposure_probe": {"required_tool": "hashmarks_find"},
+            }},
+            "measurements": {"agent": metrics},
+        }
+        treatment = contracted_treatment_evidence(receipt)
+        self.assertEqual(treatment["state"], "contracted-no-usable-result")
+        observed = inspect_native_trace(
+            "\n".join(map(json.dumps, events)), adapter="codex",
+            subject="hashmarks", terminal_complete=True,
+        )
+        self.assertIs(observed["subject_invoked"], True)
+        self.assertIsNone(observed["successful_return_observed"])
+
+    def test_no_success_from_framing_bytes_or_alternate_error_spelling(self) -> None:
+        for result, outcome in (
+            ({"is_error": True, "content": "failed"}, "failed"),
+            ({"is_error": True, "isError": False, "content": "failed"}, "failed"),
+            ({"is_error": "false", "content": "data"}, "result-unobserved"),
+            ({"isError": False, "content": []}, "empty-result"),
+            ({"content": [{"type": "text", "text": ""}]}, "empty-result"),
+            ({"content": [], "structuredContent": None}, "empty-result"),
+            ({}, "empty-result"),
+            ([], "empty-result"),
+            ({"content": [], "structured_content": {"count": 0}}, "successful-result-observed"),
+            ({"content": "evidence"}, "successful-result-observed"),
+            ({"is_error": False, "content": [{"type": "text", "text": "ok"}]},
+             "successful-result-observed"),
+        ):
+            with self.subTest(result=result):
+                evidence = tool_result_evidence(
+                    operation="find", status="completed", result_present=True,
+                    result=result, basis="test",
+                )
+                self.assertEqual(evidence["outcome"], outcome)
+                self.assertGreater(evidence["result_bytes"], 0)
+
+    def test_only_the_mcp_envelope_controls_error_status(self) -> None:
+        nested = {"structuredContent": {"isError": True}}
+        for result in (nested, {"isError": False, **nested}, '{"isError":true}'):
+            with self.subTest(result=result):
+                evidence = tool_result_evidence(
+                    operation="find", status="completed", result_present=True,
+                    result=result, basis="test",
+                )
+                self.assertEqual(evidence["outcome"], "successful-result-observed")
+                self.assertIs(evidence["error_present"], False)
+
+    def test_invalid_mcp_error_flag_cannot_prove_success_or_override_failure(self) -> None:
+        for flag in (None, 0, 1, "false", "true"):
+            for status, expected in (("completed", "result-unobserved"), ("failed", "failed")):
+                with self.subTest(flag=flag, status=status):
+                    evidence = tool_result_evidence(
+                        operation="find", status=status, result_present=True,
+                        result={"isError": flag, "content": []}, basis="test",
+                    )
+                    self.assertEqual(evidence["outcome"], expected)
+                    self.assertGreater(evidence["result_bytes"], 0)
 
     def test_codex_reports_exact_subject_operation_names_as_complete(self) -> None:
         events = [
