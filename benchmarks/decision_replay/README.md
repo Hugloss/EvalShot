@@ -53,3 +53,46 @@ The checks independently reconstruct the two source hashes and AST call
 sites. They reject changed sources and answer keys, undeclared or wrong-target
 citations, a leaking substitute and unsupported absence. A separate inventory
 example exercises closed-scope absence without any programming-language rules.
+
+## Prepare a tool-free replay
+
+Use [write_replay](packets.py) with a new controller directory, the ordered
+resolved cases, an explicit model declaration, a pinned inert repository,
+distinct even-count repeat IDs and a timeout. It writes one ordinary EvalShot
+completion task per case and variant. Store the returned digest independently.
+Use `verify_replay(load_suite(root), cases, expected_digest=pin)` to
+reconstruct the ordered definition-to-packet assignments. Each packet's
+`summary()` gives its visible IDs, prompt byte length and digest. Keep
+the mapping on the controller. Only the instruction and prompt are input
+messages. The model never receives the suite directory or answer key.
+
+| Controller cell | Evidence | Presentation |
+| --- | --- | --- |
+| A | Neutral replacement | Flat |
+| B | Neutral replacement | Grouped by target |
+| C | Decisive fact | Flat |
+| D | Decisive fact | Grouped by target |
+
+The grouped version only reorders rows. Target labels are already present
+in both presentations. Hold the changed row at the beginning or end within
+a case and alternate that placement between cases. Each adjacent pair of
+repeats reverses the order of the four variants. This balances presentation
+order, without creating independent cases from repeats. The same cells
+participate in several contrasts. Keep the product-pair report separate.
+
+Run the offline example from the repository root.
+
+```sh
+taskset -c 0,1 python -B -m unittest benchmarks.tests.test_decision_packets
+```
+
+The example builds two separate directories with an inert declaration and
+compares their schedules. The two public cases give eight prompts and 16
+planned assignments. The late case has 1,009 UTF-8 prompt bytes in every
+cell. The easy case has 997 bytes withheld and 995 bytes with the use
+present. Both presentations have identical byte lengths within a coverage
+level. These counts exclude the system instruction and request framing.
+No model tokens, effective context or real delivery are measured. Invalid
+membership, repeat IDs, order, model, source, prompt and answer substitutions
+are tested against the frozen comparison. Use fresh admitted suites and
+authenticated evidence for any actual model study.
