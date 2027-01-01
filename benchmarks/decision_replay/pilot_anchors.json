@@ -1,0 +1,86 @@
+{
+  "H1": [
+    "hashmarks/digest.py",
+    "encode_text",
+    82,
+    "cd7be7e86f2f885b6fe68675339b025c6b4c18c2b75d6e1268b03bc210dfa1ce",
+    "def encode_text(value: str) -> bytes:"
+  ],
+  "H2": [
+    "hashmarks/codemap/source_coordinates.py",
+    "validated_position",
+    35,
+    "5ef94a7420cefa3a2d3b019ccbdcbecad94dc74c93b6f93bf7cbd8906bd5c149",
+    "def validated_position(value: object) -> dict[str, int]:"
+  ],
+  "H3": [
+    "hashmarks/codemap/structural_caller_preview.py",
+    "displayed_caller_lines",
+    92,
+    "0813ee92729067de49b15cc5d06c9a5cbc515a0671d997bf3d07acd5b6d87429",
+    "def displayed_caller_lines(row: Mapping[str, object]) -> list[object]:"
+  ],
+  "H4": [
+    "hashmarks/digest.py",
+    "encode_field",
+    77,
+    "cd7be7e86f2f885b6fe68675339b025c6b4c18c2b75d6e1268b03bc210dfa1ce",
+    "def encode_field(data: bytes) -> bytes:"
+  ],
+  "H5": [
+    "hashmarks/codemap/source_coordinates.py",
+    "validated_range",
+    43,
+    "5ef94a7420cefa3a2d3b019ccbdcbecad94dc74c93b6f93bf7cbd8906bd5c149",
+    "def validated_range(value: object) -> dict[str, Any]:"
+  ],
+  "H6": [
+    "hashmarks/codemap/manifest_family.py",
+    "manifest_family",
+    44,
+    "5279742c2975ac3ae811fc7ddbf04f439eb2728532779593e1d2735fec167221",
+    "def manifest_family(source: RepositorySource) -> dict[str, object]:"
+  ],
+  "T1": [
+    "src/tokenizer_engine/correction.py",
+    "correct_word",
+    46,
+    "b0414404168f9593607b28a9b7a69025d25dcb845933accd6e0a3d1f6fb6719a",
+    "def correct_word(index: SpellingVariantIndex, word: str) -> Correction:"
+  ],
+  "T2": [
+    "src/tokenizer_engine/context_sets.py",
+    "compile_context_sets",
+    33,
+    "e50238ffdf82e7f924737e01807206ecf821b07545043fa46dafba616daa623e",
+    "def compile_context_sets(source: PreparedMentionContext) -> CompiledContextSets:"
+  ],
+  "T3": [
+    "src/tokenizer_engine/abstention.py",
+    "decide",
+    85,
+    "ae2a8f9885700b3048fdcf46b059316b15fb224747e20ac565e671141fc5e5ea",
+    "def decide(score: Score | float, threshold: CurvePoint | Score | float | None) -> bool:"
+  ],
+  "T4": [
+    "src/tokenizer_engine/compound_snapshot.py",
+    "prepare_compound",
+    48,
+    "8117ea700d863b94cb608889a8ec647e7a5d26722408c9968ebf8027838ab85a",
+    "def prepare_compound(tokenizer: CompoundTokenizer, word: str) -> CompoundSnapshot:"
+  ],
+  "T5": [
+    "src/tokenizer_engine/correction.py",
+    "correct_text",
+    58,
+    "b0414404168f9593607b28a9b7a69025d25dcb845933accd6e0a3d1f6fb6719a",
+    "def correct_text(index: SpellingVariantIndex, text: str) -> str:"
+  ],
+  "T6": [
+    "src/tokenizer_engine/abstention.py",
+    "coverage_curve",
+    36,
+    "ae2a8f9885700b3048fdcf46b059316b15fb224747e20ac565e671141fc5e5ea",
+    "def coverage_curve(scored: ScoredRows) -> tuple[CurvePoint, ...]:"
+  ]
+}

@@ -222,3 +222,9 @@ The separate scripted control supplies one complete stratum with a 20%
 input-token regression. It also checks missing partners, altered revisions,
 reused trials, failed answers, an impossible reported total and a missing
 usage field. The counts in that control are fictional.
+
+## Twelve-case pilot
+
+The [pilot freeze and comparison](PILOT.md) include source pins,
+independent judgments, both strategies, all misses and instructions for
+rebuilding the 96 planned assignments without contacting a model.
