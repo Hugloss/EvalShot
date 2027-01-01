@@ -43,6 +43,107 @@ dependency in the environment. The existing required-tool contract still
 requires a matching server ID. Optional tool exposure, cache state and
 paired reporting need separate verification before scoring a comparison.
 
+## Optional caller reviews
+
+[Caller review v1](caller_review.py) is an opt-in Python integration for the
+[Hashmarks caller study](https://github.com/Hugloss/Hashmarks/issues/851).
+The ordinary campaign admission, launch claims, strict oracle and sealed
+bundles still own the result. A suite cannot select executable host code.
+No live provider or sandbox is bundled with this adapter.
+
+### Reproduce the offline controls
+
+Run from the EvalShot root with the repository Python version. The first
+command exercises the individual controls. The second runs the complete
+one-case matrix through admission, both turns, the oracle and verified readback.
+
+```sh
+taskset -c 0,1 uv run --no-project python -B -m unittest \
+  benchmarks.tests.test_caller_review benchmarks.tests.test_caller_transition \
+  benchmarks.tests.test_caller_readback benchmarks.tests.test_caller_pairs \
+  benchmarks.tests.test_caller_study
+taskset -c 0,1 uv run --no-project python -B -m benchmarks.tests.test_caller_study
+```
+
+The [fixture](../tests/test_caller_review.py) supplies synthetic installations,
+host observations, answers and usage. Its 64 scripted assignments cover 16
+combinations of interface, cache, effort and comparator. The runtime scope
+is `control`. The output is useful for checking the accounting only.
+
+### Freeze a comparison
+
+Use one suite and separate results root per split, channel, cache, effort
+and comparator. Select one `caller-review-v1` agent. Its only configuration
+entry, `caller_review`, is the [CallerProfile](caller_review.py) object.
+Freeze the following fields before collecting evidence.
+
+| Fields | Values |
+| --- | --- |
+| `schema`, `scope` | `evalshot.caller-review.v1`, then `control` for simulations or `observed` for independently monitored execution |
+| `host`, `host_sha256`, `model` | Exact host version, host executable digest and resolved model |
+| `split`, `channel`, `cache`, `effort`, `comparator` | public/private, CLI/MCP, cold/warm, low/high, bare/baseline |
+| `transitions` | Map `replacement` to the private CallerTransition digest if present. Otherwise use an empty object. |
+
+Name the two conditions and subjects `candidate` and the selected comparator.
+Use `none` for the bare adapter and the checkout pins above for each assisted
+subject. Pair replicates 85101 and 85102 using
+[arm_order](../harness/caller_pairs.py). Keep the same prompt, source,
+instructions, task IDs and strict `expected-json-v2` answers across the
+grid. Use commit-only history, read-only tasks and empty edit allowances.
+The controller removes Git metadata from worker view. Do not stage a
+mutation or any after image. The budgets are 600 seconds, 100 tool calls
+and 50,000,000 output bytes. A new suite and runtime freeze are required
+before any empirical run. A historical preview cannot serve as admission.
+
+### Supply the monitor and execute
+
+Only the operator can supply a [CallerHost](caller_review.py). The monitor
+is trusted code outside the worker. It must enforce the budgets and actual
+isolation, observe the effective runtime and complete tool inventory, and
+bind the opaque session and state IDs to the claimed attempt. Never construct
+observations from requested settings or worker answers. Missing host support,
+unverified effort or a conflicting observation stops admission. A host that
+cannot enforce these restrictions is ineligible.
+
+- Expose only list, read and search over the assigned workspace. Deny writes,
+  network, shell, history, controller inputs and every other checkout. Bind
+  just the root guidance, at most 65,536 bytes. Keep prompts uncoached.
+- Offer the selected tool through a constrained CLI action or the neutral
+  Hashmarks MCP catalog, never both. CLI argv and private state paths are
+  controller inputs. Use independent discovery state for MCP. Defer activation
+  of the actual worker state until first use. Warm assisted setup needs one
+  successful controller sync with an indexed source. No sync runs for bare
+  or cold controls.
+- Supply the monitor to `admit_campaign(..., caller_host=monitor)` and
+  `run_trial(..., campaign=campaign, caller_host=monitor)`. Follow the
+  full frozen order. Launches cannot be replaced. The session returns
+  [TurnEvidence](../harness/caller_transition.py) from observed requests,
+  complete per-turn usage deltas including tool definitions and follow-ups,
+  and observed source lines when available. Count cached input only once.
+- For replacement only, also pass `caller_transition=plan` to `run_trial`.
+  Keep the second image and its witness private. After the first verified
+  source read, the controller installs the complete replacement in the same
+  disposable workspace, checks removals and content, then sends the frozen
+  follow-up in the same session. Only the terminal answer can be graded.
+
+### Interpret the report
+
+Call [build_caller_study](../harness/caller_study.py) with the full grid of
+`(suite, results_root)` pairs. Each campaign retains its own pin and complete
+environment. The common comparison excludes only the verified source root.
+Provide two agreeing independent `CallerReview` records per annotated receipt.
+Their issuer identities and independence require external review. Missing
+annotations stay unknown. Keep raw traces, prompts, result bundles, local
+paths and reviewer records private.
+
+The report separates candidate versus bare and candidate versus baseline.
+It shows scheduled and gradeable populations, use and error counts, separate
+exact and possible locations, setup, edit and elapsed time, token and follow-up
+differences, and leave-one-case-out summaries. First use and later work measure
+assisted tool durations. Savings describe matched, measured pairs only.
+Undefined denominators stay null. The report never grants launch permission
+or declares an empirical win.
+
 ## Model completion trials
 
 The [completion adapter](completion.py) runs tool-free chat requests through

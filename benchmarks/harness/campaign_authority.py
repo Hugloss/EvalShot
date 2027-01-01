@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator, Mapping
 
+from benchmarks.adapters.caller_review import CallerHost
 from .admission import TrialAdmission, TrialAdmissionError, admit_trial, harness_identity
 from .bundle import verify_bundle
 from .identity import canonical_json, digest, execution_id
@@ -902,6 +903,7 @@ def audit_campaign(
     cache_root: Path,
     work_root: Path,
     local_source: Path | None = None,
+    caller_host: CallerHost | None = None,
     codex_auth: Path | None = None,
     source: Mapping[str, str] | None = None,
     on_progress: Callable[[dict[str, Any]], None] | None = None,
@@ -998,6 +1000,7 @@ def audit_campaign(
             cache_root=cache_root,
             work_root=work_root,
             local_source=local_source,
+            **({"caller_host": caller_host} if caller_host is not None else {}),
             codex_auth=codex_auth,
             source=source,
             harness_authority=campaign_harness_authority,
@@ -1140,6 +1143,7 @@ def admit_campaign(
     cache_root: Path,
     work_root: Path,
     local_source: Path | None = None,
+    caller_host: CallerHost | None = None,
     codex_auth: Path | None = None,
     source: Mapping[str, str] | None = None,
     on_progress: Callable[[dict[str, Any]], None] | None = None,
@@ -1196,6 +1200,7 @@ def admit_campaign(
             cache_root=cache_root,
             work_root=work_root,
             local_source=local_source,
+            **({"caller_host": caller_host} if caller_host is not None else {}),
             codex_auth=codex_auth,
             source=source,
             on_progress=on_progress,
