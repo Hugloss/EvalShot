@@ -228,3 +228,9 @@ usage field. The counts in that control are fictional.
 The [pilot freeze and comparison](PILOT.md) include source pins,
 independent judgments, both strategies, all misses and instructions for
 rebuilding the 96 planned assignments without contacting a model.
+
+## Decision contrasts
+
+The [analysis plan and controls](ANALYSIS.md) separate supported resolution
+from warranted uncertainty, handle missing assignments and explain how
+to freeze and read back a model-specific study.
