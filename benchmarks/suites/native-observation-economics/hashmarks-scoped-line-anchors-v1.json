@@ -1,0 +1,2590 @@
+{
+  "schema": "evalshot.native-observation-economics.v1",
+  "id": "hashmarks-scoped-line-anchors-v1",
+  "source": {
+    "commit": "f38c1b3f747240381ac1071c05b559c8b63bb0d6",
+    "tree": "01ee21dbb5015836878fdd4ef1cf18729a3ccb9e"
+  },
+  "subjects": {
+    "baseline": {
+      "commit": "f38c1b3f747240381ac1071c05b559c8b63bb0d6",
+      "tree": "01ee21dbb5015836878fdd4ef1cf18729a3ccb9e"
+    },
+    "candidate": {
+      "commit": "640f54cd070f32d3217b0db8cd9b44ff57db5ceb",
+      "tree": "026a3bc55aa9cc6c1f4551ca12b7581548226cda"
+    }
+  },
+  "cache": "cold",
+  "replicates": [
+    1,
+    2
+  ],
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.14.0",
+    "encodings": [
+      "o200k_base",
+      "cl100k_base"
+    ]
+  },
+  "cases": [
+    {
+      "id": "four-cli",
+      "transport": "cli",
+      "arms": {
+        "baseline": [
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_range_receipt.py",
+              "--line",
+              "26"
+            ]
+          },
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_line_correspondence.py",
+              "--line",
+              "85"
+            ]
+          },
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/repository_source_cli.py",
+              "--line",
+              "47"
+            ]
+          },
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/operation_contract.py",
+              "--line",
+              "534"
+            ]
+          }
+        ],
+        "candidate": [
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_range_receipt.py:26",
+              "hashmarks/codemap/source_line_correspondence.py:85",
+              "hashmarks/repository_source_cli.py:47",
+              "hashmarks/operation_contract.py:534",
+              "--result-mode",
+              "anchors"
+            ]
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_range_receipt.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/path"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "2ddcbcee360caf30f7ccd1425c803047710e019225b53a59e7b401d5d7edb2fc",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/member_revision"
+          }
+        },
+        {
+          "id": "p0-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p0-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p0-l26-line",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p0-l26-line_bytes",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l26-line_sha256",
+          "expected": "d8859d90cd1f3fe56c5320926ba0f4509fafda7320c0c9e7d24a19b982fb9773",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l26-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l26-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p0-l26-context_excerpt",
+          "expected": [
+            {
+              "line": 25,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 26,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_range_evidence(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 27,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p1-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/path"
+          }
+        },
+        {
+          "id": "p1-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/member_revision"
+          }
+        },
+        {
+          "id": "p1-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p1-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 1,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p1-l85-line",
+          "expected": 85,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p1-l85-line_bytes",
+          "expected": 24,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p1-l85-line_sha256",
+          "expected": "a04025bbfca76b359c48eaf1de101f4deb999ec64f2e69f3185967387ab66ac5",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p1-l85-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p1-l85-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p1-l85-context_excerpt",
+          "expected": [
+            {
+              "line": 84,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 85,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p2-path",
+          "expected": "hashmarks/repository_source_cli.py",
+          "baseline": {
+            "call": 2,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/member/path"
+          }
+        },
+        {
+          "id": "p2-member_revision",
+          "expected": "0e8d78cf9498f51329ed6586f7dffbc95e936211e02d35470a1b702703654864",
+          "baseline": {
+            "call": 2,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/member/member_revision"
+          }
+        },
+        {
+          "id": "p2-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p2-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 2,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p2-l47-line",
+          "expected": 47,
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p2-l47-line_bytes",
+          "expected": 79,
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p2-l47-line_sha256",
+          "expected": "3a6da369a9619e98c9d703b974acc248d66c8febfd8639af99b13e71d0e105b7",
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p2-l47-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p2-l47-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p2-l47-context_excerpt",
+          "expected": [
+            {
+              "line": 46,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 47,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_observation_request(args: Namespace) -> Callable[[CodeMap], object]:",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 48,
+              "role": "context",
+              "start_column": 1,
+              "text": "    \"\"\"Validate CLI selectors before opening repository state.\"\"\"",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p3-path",
+          "expected": "hashmarks/operation_contract.py",
+          "baseline": {
+            "call": 3,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/member/path"
+          }
+        },
+        {
+          "id": "p3-member_revision",
+          "expected": "8b33af5f505b3cb25ebc73dad6779b2eea1d7a818b0089479229bdfc4d840ea9",
+          "baseline": {
+            "call": 3,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/member/member_revision"
+          }
+        },
+        {
+          "id": "p3-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p3-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 3,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p3-l534-line",
+          "expected": 534,
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p3-l534-line_bytes",
+          "expected": 19,
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p3-l534-line_sha256",
+          "expected": "d4758b8e73277fb46b27f22cb92a3b9dd5b9970ec728943781e45c002ae01395",
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p3-l534-matching_physical_lines",
+          "expected": 2,
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p3-l534-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p3-l534-context_excerpt",
+          "expected": [
+            {
+              "line": 533,
+              "role": "context",
+              "start_column": 1,
+              "text": "def validate_operation_response(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 534,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "    operation: str,",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 535,
+              "role": "context",
+              "start_column": 1,
+              "text": "    value: object,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/context_excerpt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "four-mcp",
+      "transport": "mcp",
+      "arms": {
+        "baseline": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py"
+              ],
+              "result_mode": "member",
+              "context_lines": {
+                "lines": [
+                  26
+                ],
+                "radius": 1
+              }
+            }
+          },
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "member",
+              "context_lines": {
+                "lines": [
+                  85
+                ],
+                "radius": 1
+              }
+            }
+          },
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/repository_source_cli.py"
+              ],
+              "result_mode": "member",
+              "context_lines": {
+                "lines": [
+                  47
+                ],
+                "radius": 1
+              }
+            }
+          },
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/operation_contract.py"
+              ],
+              "result_mode": "member",
+              "context_lines": {
+                "lines": [
+                  534
+                ],
+                "radius": 1
+              }
+            }
+          }
+        ],
+        "candidate": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py",
+                "hashmarks/repository_source_cli.py",
+                "hashmarks/operation_contract.py"
+              ],
+              "result_mode": "anchors",
+              "context_lines": {
+                "anchors": {
+                  "hashmarks/codemap/source_range_receipt.py": [
+                    26
+                  ],
+                  "hashmarks/codemap/source_line_correspondence.py": [
+                    85
+                  ],
+                  "hashmarks/repository_source_cli.py": [
+                    47
+                  ],
+                  "hashmarks/operation_contract.py": [
+                    534
+                  ]
+                },
+                "radius": 1
+              }
+            }
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_range_receipt.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/path"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "2ddcbcee360caf30f7ccd1425c803047710e019225b53a59e7b401d5d7edb2fc",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/member_revision"
+          }
+        },
+        {
+          "id": "p0-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p0-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p0-l26-line",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p0-l26-line_bytes",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l26-line_sha256",
+          "expected": "d8859d90cd1f3fe56c5320926ba0f4509fafda7320c0c9e7d24a19b982fb9773",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l26-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l26-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p0-l26-context_excerpt",
+          "expected": [
+            {
+              "line": 25,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 26,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_range_evidence(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 27,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p1-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/path"
+          }
+        },
+        {
+          "id": "p1-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/member_revision"
+          }
+        },
+        {
+          "id": "p1-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p1-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 1,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p1-l85-line",
+          "expected": 85,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p1-l85-line_bytes",
+          "expected": 24,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p1-l85-line_sha256",
+          "expected": "a04025bbfca76b359c48eaf1de101f4deb999ec64f2e69f3185967387ab66ac5",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p1-l85-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p1-l85-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p1-l85-context_excerpt",
+          "expected": [
+            {
+              "line": 84,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 85,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p2-path",
+          "expected": "hashmarks/repository_source_cli.py",
+          "baseline": {
+            "call": 2,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/member/path"
+          }
+        },
+        {
+          "id": "p2-member_revision",
+          "expected": "0e8d78cf9498f51329ed6586f7dffbc95e936211e02d35470a1b702703654864",
+          "baseline": {
+            "call": 2,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/member/member_revision"
+          }
+        },
+        {
+          "id": "p2-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p2-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 2,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p2-l47-line",
+          "expected": 47,
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p2-l47-line_bytes",
+          "expected": 79,
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p2-l47-line_sha256",
+          "expected": "3a6da369a9619e98c9d703b974acc248d66c8febfd8639af99b13e71d0e105b7",
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p2-l47-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p2-l47-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p2-l47-context_excerpt",
+          "expected": [
+            {
+              "line": 46,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 47,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_observation_request(args: Namespace) -> Callable[[CodeMap], object]:",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 48,
+              "role": "context",
+              "start_column": 1,
+              "text": "    \"\"\"Validate CLI selectors before opening repository state.\"\"\"",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 2,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/3/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p3-path",
+          "expected": "hashmarks/operation_contract.py",
+          "baseline": {
+            "call": 3,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/member/path"
+          }
+        },
+        {
+          "id": "p3-member_revision",
+          "expected": "8b33af5f505b3cb25ebc73dad6779b2eea1d7a818b0089479229bdfc4d840ea9",
+          "baseline": {
+            "call": 3,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/member/member_revision"
+          }
+        },
+        {
+          "id": "p3-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p3-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 3,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p3-l534-line",
+          "expected": 534,
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p3-l534-line_bytes",
+          "expected": 19,
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p3-l534-line_sha256",
+          "expected": "d4758b8e73277fb46b27f22cb92a3b9dd5b9970ec728943781e45c002ae01395",
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p3-l534-matching_physical_lines",
+          "expected": 2,
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p3-l534-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p3-l534-context_excerpt",
+          "expected": [
+            {
+              "line": 533,
+              "role": "context",
+              "start_column": 1,
+              "text": "def validate_operation_response(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 534,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "    operation: str,",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 535,
+              "role": "context",
+              "start_column": 1,
+              "text": "    value: object,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 3,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/2/line_anchors/0/context_excerpt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-cli",
+      "transport": "cli",
+      "arms": {
+        "baseline": [
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_range_receipt.py",
+              "--line",
+              "26"
+            ]
+          },
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_line_correspondence.py",
+              "--line",
+              "85"
+            ]
+          }
+        ],
+        "candidate": [
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_range_receipt.py:26",
+              "hashmarks/codemap/source_line_correspondence.py:85",
+              "--result-mode",
+              "anchors"
+            ]
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_range_receipt.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/path"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "2ddcbcee360caf30f7ccd1425c803047710e019225b53a59e7b401d5d7edb2fc",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/member_revision"
+          }
+        },
+        {
+          "id": "p0-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p0-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p0-l26-line",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p0-l26-line_bytes",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l26-line_sha256",
+          "expected": "d8859d90cd1f3fe56c5320926ba0f4509fafda7320c0c9e7d24a19b982fb9773",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l26-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l26-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p0-l26-context_excerpt",
+          "expected": [
+            {
+              "line": 25,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 26,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_range_evidence(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 27,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p1-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/path"
+          }
+        },
+        {
+          "id": "p1-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/member_revision"
+          }
+        },
+        {
+          "id": "p1-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p1-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 1,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p1-l85-line",
+          "expected": 85,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p1-l85-line_bytes",
+          "expected": 24,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p1-l85-line_sha256",
+          "expected": "a04025bbfca76b359c48eaf1de101f4deb999ec64f2e69f3185967387ab66ac5",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p1-l85-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p1-l85-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p1-l85-context_excerpt",
+          "expected": [
+            {
+              "line": 84,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 85,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/context_excerpt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "two-mcp",
+      "transport": "mcp",
+      "arms": {
+        "baseline": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py"
+              ],
+              "result_mode": "member",
+              "context_lines": {
+                "lines": [
+                  26
+                ],
+                "radius": 1
+              }
+            }
+          },
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "member",
+              "context_lines": {
+                "lines": [
+                  85
+                ],
+                "radius": 1
+              }
+            }
+          }
+        ],
+        "candidate": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "anchors",
+              "context_lines": {
+                "anchors": {
+                  "hashmarks/codemap/source_range_receipt.py": [
+                    26
+                  ],
+                  "hashmarks/codemap/source_line_correspondence.py": [
+                    85
+                  ]
+                },
+                "radius": 1
+              }
+            }
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_range_receipt.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/path"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "2ddcbcee360caf30f7ccd1425c803047710e019225b53a59e7b401d5d7edb2fc",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/member/member_revision"
+          }
+        },
+        {
+          "id": "p0-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p0-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p0-l26-line",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p0-l26-line_bytes",
+          "expected": 26,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l26-line_sha256",
+          "expected": "d8859d90cd1f3fe56c5320926ba0f4509fafda7320c0c9e7d24a19b982fb9773",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l26-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l26-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p0-l26-context_excerpt",
+          "expected": [
+            {
+              "line": 25,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 26,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_range_evidence(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 27,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/1/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p1-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/path"
+          }
+        },
+        {
+          "id": "p1-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 1,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/member_revision"
+          }
+        },
+        {
+          "id": "p1-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p1-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 1,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p1-l85-line",
+          "expected": 85,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p1-l85-line_bytes",
+          "expected": 24,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p1-l85-line_sha256",
+          "expected": "a04025bbfca76b359c48eaf1de101f4deb999ec64f2e69f3185967387ab66ac5",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p1-l85-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p1-l85-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p1-l85-context_excerpt",
+          "expected": [
+            {
+              "line": 84,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 85,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 1,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/context_excerpt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-cli",
+      "transport": "cli",
+      "arms": {
+        "baseline": [
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_line_correspondence.py",
+              "--line",
+              "85",
+              "--line",
+              "86"
+            ]
+          }
+        ],
+        "candidate": [
+          {
+            "argv": [
+              "source-observation",
+              "hashmarks/codemap/source_line_correspondence.py:85",
+              "hashmarks/codemap/source_line_correspondence.py:86",
+              "--result-mode",
+              "anchors"
+            ]
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/path"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/member_revision"
+          }
+        },
+        {
+          "id": "p0-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p0-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p0-l85-line",
+          "expected": 85,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p0-l85-line_bytes",
+          "expected": 24,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l85-line_sha256",
+          "expected": "a04025bbfca76b359c48eaf1de101f4deb999ec64f2e69f3185967387ab66ac5",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l85-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l85-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p0-l85-context_excerpt",
+          "expected": [
+            {
+              "line": 84,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 85,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p0-l86-line",
+          "expected": 86,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/line"
+          }
+        },
+        {
+          "id": "p0-l86-line_bytes",
+          "expected": 15,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l86-line_sha256",
+          "expected": "236c82cb7415d5ec8574eb05932f2ab9914781f0cb52051bf0f3e27152522fcc",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l86-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l86-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/state"
+          }
+        },
+        {
+          "id": "p0-l86-context_excerpt",
+          "expected": [
+            {
+              "line": 85,
+              "role": "context",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 87,
+              "role": "context",
+              "start_column": 1,
+              "text": "    *,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/context_excerpt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-mcp",
+      "transport": "mcp",
+      "arms": {
+        "baseline": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "member",
+              "context_lines": {
+                "lines": [
+                  85,
+                  86
+                ],
+                "radius": 1
+              }
+            }
+          }
+        ],
+        "candidate": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "anchors",
+              "context_lines": {
+                "anchors": {
+                  "hashmarks/codemap/source_line_correspondence.py": [
+                    85,
+                    86
+                  ]
+                },
+                "radius": 1
+              }
+            }
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/path"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 0,
+            "pointer": "/member/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/member/member_revision"
+          }
+        },
+        {
+          "id": "p0-coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/line_coverage"
+          }
+        },
+        {
+          "id": "p0-negative",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        },
+        {
+          "id": "p0-l85-line",
+          "expected": 85,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line"
+          }
+        },
+        {
+          "id": "p0-l85-line_bytes",
+          "expected": 24,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l85-line_sha256",
+          "expected": "a04025bbfca76b359c48eaf1de101f4deb999ec64f2e69f3185967387ab66ac5",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l85-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l85-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/state"
+          }
+        },
+        {
+          "id": "p0-l85-context_excerpt",
+          "expected": [
+            {
+              "line": 84,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 85,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "context",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p0-l86-line",
+          "expected": 86,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/line"
+          }
+        },
+        {
+          "id": "p0-l86-line_bytes",
+          "expected": 15,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/line_bytes"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/line_bytes"
+          }
+        },
+        {
+          "id": "p0-l86-line_sha256",
+          "expected": "236c82cb7415d5ec8574eb05932f2ab9914781f0cb52051bf0f3e27152522fcc",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/line_sha256"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/line_sha256"
+          }
+        },
+        {
+          "id": "p0-l86-matching_physical_lines",
+          "expected": 1,
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/matching_physical_lines"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/matching_physical_lines"
+          }
+        },
+        {
+          "id": "p0-l86-state",
+          "expected": "observed",
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/state"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/state"
+          }
+        },
+        {
+          "id": "p0-l86-context_excerpt",
+          "expected": [
+            {
+              "line": 85,
+              "role": "context",
+              "start_column": 1,
+              "text": "def source_line_anchors(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 86,
+              "role": "anchor",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 87,
+              "role": "context",
+              "start_column": 1,
+              "text": "    *,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/line_anchors/1/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/member_observations/0/line_anchors/1/context_excerpt"
+          }
+        }
+      ]
+    }
+  ]
+}

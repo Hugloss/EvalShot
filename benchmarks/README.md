@@ -20,6 +20,13 @@ existing frozen native campaign. It keeps all assigned trials in its primary
 comparison and leaves historical subject-use qualification unchanged. Native
 tool returns remain separate from unknown submitted-model-request inclusion.
 
+The [native observation economics recipes](suites/native-observation-economics/README.md)
+replay predeclared CLI/MCP evidence sequences against pinned subject versions
+and independently specified facts. They separate observation counts, native
+payload/token estimates, catalog and request overhead from actual model
+usage. Negative and incomplete arms are retained. The historical evidence
+registry links original Hashmarks reports without regrading or duplicating them.
+
 Repository-location scoring keeps semantic correctness and answer-format compliance separate. One unambiguous JSON object, whether bare, in one JSON fence, or in one JSON fence surrounded by prose, may be semantically gradeable; only the bare exact object is format-compliant. Multiple fences, duplicate keys, malformed JSON, or prose with only inline JSON remain ungradeable. Any change to this interpretation advances the frozen experiment/scoring authority before a new campaign.
 
 A benchmark suite freezes repository commit and tree identity, task, mutation digest, oracle identity, conditions, budgets, and scoring before campaign execution. Observed outcomes are preserved as `PASS`, `FAIL`, `INCOMPLETE`, `INVALID`, `CONTAMINATED`, or `NO_QUALIFYING_DEFECT`; infrastructure failures are never silently converted into product failures.
