@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import copy
 import hashlib
+import io
 import json
 import tempfile
 import unittest
@@ -18,7 +19,7 @@ from benchmarks.harness.native_observation_economics import (
 from benchmarks.harness.native_observation_history import verify_history_index
 from benchmarks.harness.native_observation_transport import validate_hashmarks_calls
 from benchmarks.harness.receipt import write_receipt
-from benchmarks.native_observation_economics import readback
+from benchmarks.native_observation_economics import main, readback
 
 PIN1 = {"commit": "a" * 40, "tree": "b" * 40}
 PIN2 = {"commit": "c" * 40, "tree": "d" * 40}
@@ -160,6 +161,37 @@ class TestNativeObservationEconomics(unittest.TestCase):
                 validate_hashmarks_calls("cli", [{"argv": [command, "--state-dir=/another"]}])
         with self.assertRaises(ValueError):
             validate_hashmarks_calls("mcp", [{"tool": "post_change", "arguments": {}}])
+
+    def test_capture_does_not_grade_or_expose_raw_traces(self):
+        recipe = fixture()
+        captured = population(recipe)
+        captured["attempts"][0]["status"] = "INCOMPLETE"
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            path = directory / "recipe.json"
+            path.write_bytes(canonical(recipe))
+            dest = directory / "capture"
+            argv = ["benchmarks.native_observation_economics", "capture",
+                    "--source", str(directory / "baseline"), "--recipe", str(path), "--capture", str(dest)]
+            for arm in ("baseline", "candidate"):
+                (directory / arm).mkdir()
+                argv.extend([f"--{arm}-source", str(directory / arm),
+                             f"--{arm}-launcher-sha256", LAUNCHER])
+            output = io.StringIO()
+            with (patch("sys.argv", argv), patch("sys.stdout", output),
+                  patch("os.sched_getaffinity", return_value={0, 1}, create=True),
+                  patch("benchmarks.native_observation_economics.token_counter",
+                        side_effect=AssertionError("premature tokenizer")),
+                  patch("benchmarks.native_observation_economics._attempt",
+                        side_effect=captured["attempts"])):
+                self.assertEqual(main(), 0)
+            self.assertEqual(strict_json(output.getvalue()), {
+                "status": "CAPTURED", "graded": False, "attempts": 4,
+                "recipe_sha256": recipe_sha256(recipe)})
+            with patch("benchmarks.native_observation_economics.token_counter", return_value=count):
+                graded = readback(recipe, dest)
+            self.assertEqual(graded, report(recipe, captured, count))
+            self.assertFalse(graded["pairs"][0]["qualified"])
 
     def test_readback_rejects_tamper(self):
         r = fixture()

@@ -101,12 +101,11 @@ def _attempt(
     return row
 
 
-def execute(
+def capture_only(
     recipe: dict[str, Any], *, source: Path, installations: dict[str, Path],
     launcher_hashes: dict[str, str], directory: Path,
 ) -> dict[str, Any]:
     validate_recipe(recipe)
-    count = token_counter(recipe)
     affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
     if len(affinity) != 2:
         raise ValueError("run on exactly two CPU cores (for example taskset -c 0,1)")
@@ -133,6 +132,17 @@ def execute(
                "runtime_bindings": {arm: {"commit": b.commit, "tree": b.tree, "executable_sha256": b.executable_sha256} for arm, b in bindings.items()},
                "attempts": rows}
     write_receipt(directory, capture)
+    return capture
+
+
+def execute(
+    recipe: dict[str, Any], *, source: Path, installations: dict[str, Path],
+    launcher_hashes: dict[str, str], directory: Path,
+) -> dict[str, Any]:
+    validate_recipe(recipe)
+    count = token_counter(recipe)
+    capture = capture_only(recipe, source=source, installations=installations,
+                           launcher_hashes=launcher_hashes, directory=directory)
     return report(recipe, capture, count)
 
 
@@ -156,11 +166,11 @@ def readback(recipe: dict[str, Any], directory: Path) -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("run", "readback"):
+    for command in ("run", "capture", "readback"):
         child = commands.add_parser(command)
         child.add_argument("--recipe", type=Path, required=True)
         child.add_argument("--capture", type=Path, required=True)
-        if command == "run":
+        if command in ("run", "capture"):
             child.add_argument("--source", type=Path, required=True)
             for arm in ARMS:
                 child.add_argument(f"--{arm}-source", type=Path, required=True)
@@ -175,13 +185,19 @@ def main() -> int:
             print(canonical(verified).decode("utf-8"))
             return 0 if verified["all_matched"] else 2
         recipe = validate_recipe(_read_json(args.recipe, 1_048_576))
-        if args.command == "run":
-            result = execute(recipe, source=args.source,
+        if args.command in ("run", "capture"):
+            runner = execute if args.command == "run" else capture_only
+            result = runner(recipe, source=args.source,
                              installations={arm: getattr(args, f"{arm}_source") for arm in ARMS},
                              launcher_hashes={arm: getattr(args, f"{arm}_launcher_sha256") for arm in ARMS},
                              directory=args.capture)
         else:
             result = readback(recipe, args.capture)
+        if args.command == "capture":
+            # Never stream raw controller traces or claim any graded result here.
+            print(canonical({"status": "CAPTURED", "recipe_sha256": result["recipe_sha256"],
+                             "attempts": len(result["attempts"]), "graded": False}).decode("utf-8"))
+            return 0
         print(canonical(result).decode("utf-8"))
         return 0 if all(pair["qualified"] for pair in result["pairs"]) else 2
     except (ValueError, OSError, KeyError, TypeError, ImportError, WorkspaceError) as exc:
