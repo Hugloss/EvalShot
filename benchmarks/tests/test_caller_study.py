@@ -144,7 +144,11 @@ class GenericCallerStudyTests(unittest.TestCase):
         group = report["strata"][0]
         repeats = group["repeats"]
         self.assertEqual([r["candidate_status"] for r in repeats], ["PASS"]*4 + ["FAIL"]*4)
+        self.assertEqual(report["schema"], "evalshot.paired-review.v2")
         self.assertEqual(group["paired"]["gradeable"], 8)
+        self.assertEqual(group["paired"]["tokens"]["measured_pairs"], 8)
+        self.assertEqual(group["paired"]["tokens"]["qualified_pairs"], 4)
+        self.assertIsNone(group["paired"]["tokens"]["saved_percent"])
         self.assertEqual(group["paired"]["accuracy_difference"], 0)
         for arm in ("candidate", "bare"):
             evidence = group["arms"][arm]["diagnostics"]["exact"]

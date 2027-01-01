@@ -150,7 +150,7 @@ or declares an empirical win.
 For a new repository or subject comparison, the report projection in
 [caller_pairs.py](../harness/caller_pairs.py) now accepts an explicit
 `PairedReviewDesign` via `paired_review_report`. The new report schema is
-`evalshot.paired-review.v1`. Freeze the namespace, selected splits and their
+`evalshot.paired-review.v2`. Freeze the namespace, selected splits and their
 ordered case membership, interface/cache/effort labels, comparator roles,
 candidate role, and an even set of distinct replicate IDs before observing
 results. `bare_arm` is optional and identifies a native-only comparator when
@@ -160,6 +160,27 @@ No #751 source, #851 repeat IDs, or particular project is required by this
 projection. The existing `CallerSlot` and `CallerObservation` transport the
 verified assignments and observations; do not generate or regrade receipts
 from the report.
+
+Each resource in `paired` reports full scheduled `before`, `after` and
+`delta` totals, measured and qualified pair counts, and `saved_percent`
+in percentage points of baseline consumption. The qualified percentage
+requires both answers passing and both measurements available in **every**
+scheduled pair, with a positive baseline total. A more expensive passing
+candidate has negative savings. The former v1 `savings` field represented
+a raw fraction over matched gradeable pairs. Do not mix it with this metric.
+If the full population is gradeable and consumption falls, the signed
+accuracy change (a fraction) divided by the total reduction appears as
+`accuracy_change_per_unit_saved`. Missing totals or zero reduction leave
+this ratio unknown.
+
+Supply independently reviewed `CallerDiagnostics.supported_decision` on
+passes to calculate each arm's `cost_per_supported_decision`. Include all
+measured failures and unsupported passes in its numerator. Incomplete
+outcomes, missing support reviews on passes, no supported decisions or
+missing measurements leave the corresponding ratio unknown. Keep observed
+unused setup, service times, requests, estimated tokens and wire bytes
+separate. Optional `cached_input_tokens` are already a subset of input.
+The current sealed caller reader leaves that subset unknown.
 
 For location diagnostics use `TargetLocationEvidence`, with tuples of
 `(target_id, path, line, kind)`. Freeze target IDs in the independent oracle;
@@ -229,7 +250,7 @@ independent grading, launch order and sealed receipt checks remain unchanged.
 Use a fresh campaign; do not convert a v1 campaign to v2.
 
 `build_caller_study` verifies every campaign and rejects mixed designs or
-schemas before returning `evalshot.paired-review.v1` for v2. It also checks
+schemas before returning `evalshot.paired-review.v2` for v2. It also checks
 the whole declared grid, with distinct candidates and independent target-aware
 annotations. The report's `evidence_scope` preserves `control` vs `observed`.
 A valid report alone cannot qualify a live result.

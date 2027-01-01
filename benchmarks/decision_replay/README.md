@@ -246,3 +246,12 @@ from the admitted completion campaign.
 Before interpreting citation matches, [replay the source-free controls and
 paired edits](SOURCE_PAIRS.md). The public controls also check whether a
 reader changes a decision after an irrelevant edit.
+
+## Inspect decision errors and cost claims
+
+- [Decision fields](INTERPRETATION.md) show which actions failed even
+  with the expected IDs and which failures concern only formatting.
+- [Budget sensitivity](SENSITIVITY.md) checks both retrieval limits and
+  compares the preview against a stronger baseline.
+- [Generic paired review](../adapters/README.md) reports qualified savings
+  separately from raw changes in consumption.
