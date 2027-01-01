@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar, Iterator
 
+from benchmarks.adapters.caller_review import ADAPTER as CALLER_ADAPTER, CallerAgent, CallerHost, caller_profile
 from benchmarks.adapters.codex import seed_codex_auth
 from benchmarks.adapters.hashmarks import HashmarksSubject
 from benchmarks.adapters.registry import (
@@ -174,6 +175,9 @@ class TrialAdmission:
         self,
         changed_paths: tuple[str, ...],
     ) -> Observation:
+        if isinstance(self.agent, CallerAgent):
+            # A caller trial is read-only. Never sync again to repair an unexpected edit.
+            return Observation({"changed_paths": list(changed_paths)}, "")
         if self.subject_lifecycle_mode is SubjectLifecycleMode.ADAPTER:
             return self.subject.post_change(self.context, changed_paths)
         return Observation(
@@ -553,6 +557,7 @@ def admit_trial(
     codex_auth: Path | None = None,
     source: Mapping[str, str] | None = None,
     harness_authority: dict[str, Any] | None = None,
+    caller_host: CallerHost | None = None,
 ) -> Iterator[TrialAdmission]:
     source = os.environ if source is None else source
     task = suite.tasks[task_id]
@@ -578,6 +583,11 @@ def admit_trial(
     )
 
     agent_definition = suite.agents[str(condition["agent"])]
+    caller = agent_definition["adapter"] == CALLER_ADAPTER
+    if caller != (caller_host is not None):
+        raise TrialAdmissionError("caller monitor missing or outside selected profile")
+    if caller:
+        caller_profile(suite)
     if completion := completion_adapter(suite):
         if task_id not in suite.experiment["tasks"] or task["id"] != task_id:
             raise TrialAdmissionError("completion task is outside the experiment")
@@ -625,6 +635,9 @@ def admit_trial(
             cache_root=cache_root,
             local_source=local_source,
         )
+        if caller:
+            # Git objects and history belong outside the worker's read-only tree.
+            (workspace / ".git").rename(run_root / "controller.git")
         timings_ms["materialize"] = int(
             round((time.monotonic() - stage_started) * 1000)
         )
@@ -724,6 +737,15 @@ def admit_trial(
             temporary_root=context.temporary_root,
         )
 
+        if caller:
+            common = dict(context.environment)
+            common.pop("HASHMARKS_BENCH_SOURCE", None)
+            environment_authority["caller_common_sha256"] = runtime_environment_identity(
+                common, control_root=context.control_root,
+            )["environment_sha256"]
+            if isinstance(subject, HashmarksSubject):
+                subject = dataclasses.replace(subject, expose_mcp=agent.profile.channel == "MCP")
+
         oracle = build_oracle(
             task["oracle"],
             timeout_seconds=int(task["budgets"]["timeout_seconds"]),
@@ -733,7 +755,11 @@ def admit_trial(
 
         lifecycle_mode = agent.subject_lifecycle_mode()
         stage_started = time.monotonic()
-        if lifecycle_mode is SubjectLifecycleMode.ADAPTER:
+        if isinstance(agent, CallerAgent):
+            subject_prepare, agent_prepare = agent.prepare_observed(
+                context, subject, caller_host, resources, task["budgets"],
+            )
+        elif lifecycle_mode is SubjectLifecycleMode.ADAPTER:
             subject_prepare = subject.prepare(context)
             agent_prepare = agent.prepare(context, subject)
         elif lifecycle_mode is SubjectLifecycleMode.AGENT_NATIVE:

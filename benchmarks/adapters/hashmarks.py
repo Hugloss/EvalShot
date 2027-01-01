@@ -27,6 +27,7 @@ _LAUNCHER = Path(".venv/bin/hashmarks")
 class HashmarksSubject:
     timeout_seconds: int = 120
     source_binding: HashmarksSourceBinding | None = None
+    expose_mcp: bool = True
 
     def _source_root(self, context: TrialContext) -> Path | None:
         source = context.environment.get("HASHMARKS_BENCH_SOURCE")
@@ -138,7 +139,7 @@ class HashmarksSubject:
             inherit_environment=False,
         )
 
-    def prepare(self, context: TrialContext) -> Observation:
+    def prepare(self, context: TrialContext, *, sync: bool = True) -> Observation:
         try:
             command = self._executable(context)
         except ValueError as exc:
@@ -158,6 +159,13 @@ class HashmarksSubject:
         source_identity, source_error = self.source_identity(context)
         if source_error:
             return Observation({"available": False, "reason": source_error}, "")
+        observed = {
+            "version": executable.payload["version"],
+            "executable_sha256": executable.payload["executable_sha256"],
+            "source": source_identity,
+        }
+        if not sync:
+            return Observation({"available": True, "observed_identity": observed}, "")
         sync = self._run(context, (*self._base(context), "map", "sync"))
         available = (
             not sync.executable_missing
@@ -180,11 +188,7 @@ class HashmarksSubject:
             {
                 "available": available,
                 "reason": reason,
-                "observed_identity": {
-                    "version": executable.payload["version"],
-                    "executable_sha256": executable.payload["executable_sha256"],
-                    "source": source_identity,
-                },
+                "observed_identity": observed,
                 "sync": sync.metrics(),
                 "stderr": stderr,
             },
@@ -242,7 +246,9 @@ class HashmarksSubject:
         self.verify_binding(context)
         return Observation({}, "")
 
-    def mcp_exposure(self, context: TrialContext) -> McpExposure:
+    def mcp_exposure(self, context: TrialContext) -> McpExposure | None:
+        if not self.expose_mcp:
+            return None
         return McpExposure(
             name="hashmarks",
             command=self._executable(context),

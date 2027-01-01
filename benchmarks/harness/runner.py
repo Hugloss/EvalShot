@@ -11,6 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from benchmarks.adapters.caller_review import CallerAgent, CallerHost, caller_profile
+from benchmarks.harness.caller_transition import CallerTransition
 from benchmarks.adapters.completion import CompletionHost
 from benchmarks.adapters.registry import completion_adapter
 from benchmarks.harness.admission import TrialAdmissionError, admit_trial
@@ -386,12 +388,23 @@ def run_trial(
     campaign: dict[str, Any] | None = None,
     on_progress: Callable[[str], None] | None = None,
     completion_host: CompletionHost | None = None,
+    caller_host: CallerHost | None = None,
+    caller_transition: CallerTransition | None = None,
 ) -> TrialRunResult:
     def emit_stage(value: str) -> None:
         if on_progress is not None:
             on_progress(value)
 
     try:
+        if caller_host is not None or caller_transition is not None:
+            if caller_host is None or campaign is None or completion_host is not None:
+                raise TrialRunnerError("caller review requires its own monitored campaign")
+            suite, campaign, caller_transition = deepcopy((suite, campaign, caller_transition))
+            caller_profile(suite)
+            verify_campaign_suite_authority(suite=suite, campaign=campaign)
+            if campaign["selected_definitions"] != sorted(
+                    r["definition_id"] for r in suite.trial_definitions()):
+                raise TrialRunnerError("caller review requires the full campaign")
         completion = completion_adapter(suite)
         if completion is not None or completion_host is not None:
             if (completion is None or type(completion_host) is not CompletionHost
@@ -416,6 +429,7 @@ def run_trial(
                 raise TrialRunnerError("completion requires the full admitted campaign")
         emit_stage("admission")
         admission_context = admit_trial(
+            **({"caller_host": caller_host} if caller_host is not None else {}),
             suite=suite,
             task_id=task_id,
             condition_id=condition_id,
@@ -466,6 +480,11 @@ def run_trial(
                     campaign=campaign,
                     admission=admission,
                 )
+                if isinstance(agent, CallerAgent):
+                    if authority_epoch_binding.epoch != 1:
+                        raise TrialRunnerError("caller authority changed")
+                    agent.validate_plan(task, caller_transition)
+                    agent.recheck()
                 if completion_host is not None and authority_epoch_binding.epoch != 1:
                     raise TrialRunnerError("completion authority changed")
                 trial_id = campaign_trial_id(
@@ -480,6 +499,13 @@ def run_trial(
                     definition_id=definition,
                     trial_id=trial_id,
                 )
+                if isinstance(agent, CallerAgent) and state != "COMPLETE":
+                    claims, interrupted = read_launch_lineage(results_root, campaign)
+                    if state != "UNCLAIMED" or definition in interrupted:
+                        raise TrialRunnerError("caller assignments cannot be replaced")
+                    order = [row["definition_id"] for row in suite.trial_definitions()]
+                    if set(claims) | set(interrupted) != set(order[:order.index(definition)]):
+                        raise TrialRunnerError("caller assignment outside frozen launch order")
                 if state in {"INTERRUPTED", "STALE_INTERRUPTED"}:
                     emit_stage("recovery")
                     recovered_interruption_attempt = record_interrupted_attempt(
@@ -638,6 +664,7 @@ def run_trial(
                     {
                         "tool_available": (
                             agent_prepare.payload.get("mcp_exposure") is not None
+                            or isinstance(agent, CallerAgent) and agent.access.channel == "CLI"
                         ),
                         "mode": task["mode"],
                         # The private profile stores the digest in place of its prompt.
@@ -655,7 +682,9 @@ def run_trial(
                 )
                 emit_stage("agent-execution")
                 try:
-                    if completion_host is not None:
+                    if isinstance(agent, CallerAgent):
+                        agent_observation = agent.run_claimed(context, task, trial_id, caller_transition)
+                    elif completion_host is not None:
                         agent_observation = agent.run_claimed(
                             host=completion_host, suite=suite, task=task, condition=expanded_condition,
                             campaign_id=campaign["campaign_id"], definition_id=definition,
@@ -664,18 +693,21 @@ def run_trial(
                     else:
                         agent_observation = agent.run(context, resolved_prompt, subject)
                 except Exception as exc:
-                    agent_exception_traceback = None if private_trial else traceback.format_exc()
+                    caller_failure = isinstance(agent, CallerAgent)
+                    redact = private_trial or caller_failure
+                    agent_exception_traceback = None if redact else traceback.format_exc()
                     agent_observation = Observation(
                         {
                             "terminal_event": {
                                 "type": "turn.failed",
-                                "reason": "private exchange failed" if private_trial else str(exc),
+                                "reason": ("caller monitor failed" if caller_failure else
+                                           "private exchange failed" if private_trial else str(exc)),
                             },
                             "terminal_complete": False,
                             "final_message": None,
                             "process": {},
                         },
-                        "" if private_trial else repr(exc),
+                        "" if redact else repr(exc),
                     )
                 emit(
                     "agent.completed",
@@ -761,7 +793,8 @@ def run_trial(
                     )
                 )
                 contamination = classify_contamination(
-                    before=admitted_state,
+                    before=(getattr(agent, "expected_after", admitted_state)
+                            if isinstance(agent, CallerAgent) else admitted_state),
                     after=observed_state,
                     allowed_change_globs=tuple(
                         contamination_config["allowed_change_globs"]
