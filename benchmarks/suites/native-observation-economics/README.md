@@ -108,3 +108,6 @@ input/output tokens, observed followups and low/high reasoning effort,
 use the existing paired-campaign and independently monitored host contracts
 (see [EvalShot issue 161](https://github.com/Hugloss/EvalShot/issues/161)).
 A successful native observation replay cannot satisfy that live-host gate.
+The [exploratory blinded Luna-low pilot](../../../docs/native-observation-blind-luna-20270101.md)
+records separate actual agent answers and a two-turn controller-edit control; it is
+not an independently monitored native-host comparison.
