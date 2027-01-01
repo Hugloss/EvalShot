@@ -3,24 +3,30 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from benchmarks.adapters.runtime import observe_executable
-from benchmarks.harness.workspace import WorkspaceError, _run_git
+from benchmarks.adapters.runtime import _sha256_file, observe_executable
 from benchmarks.harness.model import (
     McpExposure,
     Observation,
     ParticipantIdentity,
     TrialContext,
 )
+from benchmarks.harness.runtime_authority import HashmarksSourceBinding
+from benchmarks.harness.workspace import WorkspaceError, _run_git
 from scripts.agent_economics.bounded_process import ProcessLimits, run_bounded
 from scripts.agent_economics.hashmarks_cli import hashmarks_argv, hashmarks_base
+
+
+_LAUNCHER = Path(".venv/bin/hashmarks")
 
 
 @dataclass(frozen=True)
 class HashmarksSubject:
     timeout_seconds: int = 120
+    source_binding: HashmarksSourceBinding | None = None
 
     def _source_root(self, context: TrialContext) -> Path | None:
         source = context.environment.get("HASHMARKS_BENCH_SOURCE")
@@ -32,7 +38,15 @@ class HashmarksSubject:
             raise ValueError(
                 "HASHMARKS_BENCH_SOURCE is required; PATH lookup is not benchmark authority"
             )
-        return str((root / ".venv" / "bin" / "hashmarks").resolve())
+        # Check before even the version probe or a native MCP exposure.
+        self.verify_binding(context)
+        return str((root / _LAUNCHER).resolve())
+
+    def verify_binding(self, context: TrialContext) -> None:
+        if self.source_binding:
+            _, error = self.source_identity(context)
+            if error:
+                raise ValueError(error)
 
     def source_identity(
         self, context: TrialContext
@@ -40,8 +54,11 @@ class HashmarksSubject:
         root = self._source_root(context)
         if root is None:
             return None, "HASHMARKS_BENCH_SOURCE is required for scored native runs"
-        expected = Path(self._executable(context))
+        expected = root / _LAUNCHER
+        binding = self.source_binding
         if not expected.is_file():
+            if binding:
+                return None, "pinned Hashmarks launcher is unavailable"
             return None, f"Hashmarks benchmark executable does not exist: {expected}"
 
         def git(*args: str) -> bytes:
@@ -52,6 +69,13 @@ class HashmarksSubject:
             start_head = start_head_raw.decode().strip()
 
             tree_raw = git("rev-parse", f"{start_head}^{{tree}}")
+            if binding:
+                if Path(git("rev-parse", "--show-toplevel").decode().strip()) != root:
+                    return None, "pinned Hashmarks source must be the checkout root"
+                if start_head != binding.commit or tree_raw.decode().strip() != binding.tree:
+                    return None, "Hashmarks commit or tree differs from the selected binding"
+                if git("diff", "--cached", "--name-only", start_head):
+                    return None, "pinned Hashmarks index must be clean"
             diff = git("diff", "--binary", start_head)
             untracked_raw = git("ls-files", "--others", "--exclude-standard", "-z")
 
@@ -66,6 +90,12 @@ class HashmarksSubject:
             final_untracked = git("ls-files", "--others", "--exclude-standard", "-z")
             if final_diff != diff or final_untracked != untracked_raw:
                 return None, "Hashmarks benchmark source changed during identity observation"
+            if binding and (
+                expected.resolve() != expected
+                or not os.access(expected, os.X_OK)
+                or _sha256_file(expected) != binding.executable_sha256
+            ):
+                return None, "Hashmarks launcher differs from the selected binding"
         except (OSError, WorkspaceError, UnicodeDecodeError):
             return None, "cannot fingerprint Hashmarks source checkout"
 
@@ -76,6 +106,7 @@ class HashmarksSubject:
             "tree": tree_raw.decode().strip(),
             "working_copy_sha256": fingerprint.hexdigest(),
             "working_copy_clean": True,
+            **({"executable_sha256": binding.executable_sha256} if binding else {}),
         }, None
 
     def identity(self) -> ParticipantIdentity:
@@ -119,6 +150,11 @@ class HashmarksSubject:
         )
         if not executable.payload["available"]:
             return executable
+        if (
+            self.source_binding
+            and executable.payload.get("executable_sha256") != self.source_binding.executable_sha256
+        ):
+            return Observation({"available": False, "reason": "Hashmarks launcher mismatch"}, "")
         source_identity, source_error = self.source_identity(context)
         if source_error:
             return Observation({"available": False, "reason": source_error}, "")
@@ -203,6 +239,7 @@ class HashmarksSubject:
         )
 
     def cleanup(self, context: TrialContext) -> Observation:
+        self.verify_binding(context)
         return Observation({}, "")
 
     def mcp_exposure(self, context: TrialContext) -> McpExposure:

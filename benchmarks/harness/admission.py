@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, ClassVar, Iterator
 
 from benchmarks.adapters.codex import seed_codex_auth
+from benchmarks.adapters.hashmarks import HashmarksSubject
 from benchmarks.adapters.registry import (
     build_agent,
     build_oracle,
@@ -186,6 +187,8 @@ class TrialAdmission:
     def cleanup_subject(self) -> Observation:
         if self.subject_lifecycle_mode is SubjectLifecycleMode.ADAPTER:
             return self.subject.cleanup(self.context)
+        if isinstance(self.subject, HashmarksSubject):
+            self.subject.verify_binding(self.context)
         return Observation({"lifecycle_owner": "agent-native"}, "")
 
     @property
@@ -217,6 +220,11 @@ class TrialAdmission:
                 if isinstance(reason, str) and reason
                 else "agent unavailable or preparation failed",
             )
+        if isinstance(self.subject, HashmarksSubject):
+            try:
+                self.subject.verify_binding(self.context)
+            except ValueError as exc:
+                return TrialStatus.INCOMPLETE, str(exc)
         if not self.oracle_authority["healthy"]:
             return (
                 TrialStatus.INVALID,
@@ -395,6 +403,11 @@ def _native_subject_preparation(
         and native_identity.get("verified") is True
         and native_identity.get("subject") == identity.participant_id
         and isinstance(native_identity.get("executable_sha256"), str)
+        and (
+            not isinstance(subject, HashmarksSubject)
+            or not subject.source_binding
+            or native_identity["executable_sha256"] == subject.source_binding.executable_sha256
+        )
     )
     available = (
         bool(agent_prepare.payload.get("available"))
@@ -629,7 +642,9 @@ def admit_trial(
             control_root, source=source, temporary_root=temporary_root
         )
         try:
-            transport_runtime_authority(source, environment)
+            transport_runtime_authority(
+                source, environment, suite=suite, subject_id=str(condition["subject"]),
+            )
         except ValueError as exc:
             raise TrialAdmissionError(str(exc)) from exc
         context = TrialContext(

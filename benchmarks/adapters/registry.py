@@ -19,6 +19,7 @@ from benchmarks.adapters.oracles import (
     RepositoryLocationOracle,
 )
 from benchmarks.adapters.subjects import NoneSubject
+from benchmarks.harness.runtime_authority import HashmarksSourceBinding
 from benchmarks.harness.suite import SuiteDefinition
 
 
@@ -62,6 +63,7 @@ def build_subject(definition: dict[str, Any]):
         return NoneSubject()
     if adapter == "hashmarks":
         return HashmarksSubject(
+            source_binding=HashmarksSourceBinding.from_subject(definition),
             timeout_seconds=int(config.get("timeout_seconds", 120)),
         )
     if adapter == "enola":

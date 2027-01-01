@@ -270,7 +270,7 @@ def probe_subject_catalog_contracts(
         workspace.mkdir(parents=True)
         control.mkdir(parents=True)
         environment = isolated_environment(control, source=source)
-        transport_runtime_authority(source, environment)
+        transport_runtime_authority(source, environment, suite=suite, subject_id=subject_id)
         context = TrialContext(
             workspace=workspace,
             control_root=control,

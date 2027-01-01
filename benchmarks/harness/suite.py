@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.harness.identity import definition_id
+from benchmarks.harness.runtime_authority import validate_hashmarks_bindings
 from benchmarks.hashmarks_format_trial import validate_format_trial
 from benchmarks.harness.schema_validation import (
     SchemaValidationError,
@@ -278,6 +279,10 @@ def load_runtime_suite(root: Path) -> SuiteDefinition:
     if not subjects or not agents:
         raise SuiteError("runtime suite requires subjects and agents")
     _validate_participant_references(experiment, subjects, agents)
+    try:
+        validate_hashmarks_bindings(subjects)
+    except ValueError as exc:
+        raise SuiteError(str(exc)) from exc
     _validate_context_conditions(experiment)
     return SuiteDefinition(
         root=root,

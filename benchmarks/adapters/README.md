@@ -14,6 +14,35 @@ EvalShot MCP subject. The versioned
 [release-pair diagnostic](../suites/repository-intelligence/oh-goon-hashmarks-release-pair-v1/README.md)
 compares two released dependency versions without a bare arm.
 
+## Comparing Hashmarks checkouts
+
+A single unpinned Hashmarks subject uses `HASHMARKS_BENCH_SOURCE` as before.
+For two builds, give each subject a distinct ID, keep the adapter and tool
+identity `hashmarks`, and freeze these four fields in each subject's
+`configuration.source_binding` before admission.
+
+| Field | Required value |
+| --- | --- |
+| `role` | `baseline` or `candidate`, matching the ID when it uses one of those names |
+| `commit` | Full lowercase Git commit ID, 40 hex digits |
+| `tree` | Full lowercase Git tree ID, 40 hex digits |
+| `executable_sha256` | SHA-256 of that checkout's installed `.venv/bin/hashmarks` launcher, 64 lowercase hex digits |
+
+The two roles must name different commits and trees. Keep absolute checkout
+paths in the controller's private environment file under
+`HASHMARKS_BENCH_BASELINE_SOURCE` and `HASHMARKS_BENCH_CANDIDATE_SOURCE`.
+Only the selected installation is passed as `HASHMARKS_BENCH_SOURCE`.
+Bare trials in this suite receive neither installation. Keep local authority
+records private, including resolved paths. Reinstalling a launcher may
+change its bytes and require a new frozen definition.
+
+The [binding tests](../tests/test_hashmarks_source_binding.py) exercise
+selection, clean source checks and launcher verification without inference.
+These checks cover the Git checkout and launcher. They do not attest every
+dependency in the environment. The existing required-tool contract still
+requires a matching server ID. Optional tool exposure, cache state and
+paired reporting need separate verification before scoring a comparison.
+
 ## Model completion trials
 
 The [completion adapter](completion.py) runs tool-free chat requests through
