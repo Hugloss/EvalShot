@@ -37,6 +37,29 @@ def result_bytes(value: object) -> int | None:
     return None
 
 
+def _empty_result(result: object) -> bool:
+    """Distinguish empty MCP framing from an observed application payload."""
+    if isinstance(result, list):
+        return not result
+    if not isinstance(result, dict):
+        return False
+    if not result:
+        return True
+    if not any(key in result for key in (
+        "content", "structuredContent", "structured_content", "isError", "is_error", "_meta",
+    )):
+        return False
+    if any(result.get(key) for key in ("structuredContent", "structured_content")):
+        return False
+    content = result.get("content")
+    if not isinstance(content, list):
+        return not content
+    return all(
+        isinstance(block, dict) and block.get("type") == "text" and not block.get("text")
+        for block in content
+    )
+
+
 def tool_result_evidence(
     *,
     operation: str,
@@ -53,7 +76,12 @@ def tool_result_evidence(
         else None
     )
     measured = result_bytes(result) if result_present else None
-    error_present = not (
+    # A completed host call may carry an MCP tool failure. Only the envelope
+    # owns isError. Opaque text and structuredContent are application data.
+    flags = [
+        result[key] for key in ("isError", "is_error") if key in result
+    ] if result_present and isinstance(result, dict) else []
+    error_present = any(flag is True for flag in flags) or not (
         error is None
         or error is False
         or error == ""
@@ -64,12 +92,12 @@ def tool_result_evidence(
     )
     if explicit_failure:
         outcome = "failed"
-    elif measured is not None and measured > 0:
-        outcome = "successful-result-observed"
-    elif measured == 0:
+    elif measured is None or any(type(flag) is not bool for flag in flags):
+        outcome = "result-unobserved"
+    elif measured == 0 or _empty_result(result):
         outcome = "empty-result"
     else:
-        outcome = "result-unobserved"
+        outcome = "successful-result-observed"
 
     return {
         "operation": operation,

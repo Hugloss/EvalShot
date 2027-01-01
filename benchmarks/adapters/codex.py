@@ -107,7 +107,7 @@ def _completed_items(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def _tracked_tool_name(item: dict[str, Any]) -> str | None:
     """One native tool label shared by scoring and start-order observations."""
     item_type = item.get("type")
-    if item_type in {"command_execution", "file_change"}:
+    if item_type in ("command_execution", "file_change"):
         return str(item_type)
     if item_type == "mcp_tool_call":
         server = item.get("server")
@@ -123,11 +123,64 @@ def _tracked_tool_name(item: dict[str, Any]) -> str | None:
     return None
 
 
+def _single_turn_complete(events: list[dict[str, Any]], *, native: bool = False) -> bool:
+    """Check one exec stream. Native qualification requires both start markers.
+
+    Older generic exports may omit starts and completion IDs. Once a start or
+    update appears its item must finish with the same type and MCP operation.
+    """
+    if not events or events[-1].get("type") != "turn.completed":
+        return False
+    first = 0
+    for marker in ("thread.started", "turn.started"):
+        if events[first].get("type") == marker:
+            first += 1
+        elif native:
+            return False
+
+    identities: dict[str, tuple[str, str | None, str | None]] = {}
+    finished: set[str] = set()
+    for event in events[first:-1]:
+        phase = event.get("type")
+        if phase not in ("item.started", "item.updated", "item.completed"):
+            return False
+        item = event.get("item")
+        if not isinstance(item, dict):
+            return False
+        kind = item.get("type")
+        if kind not in (
+            "reasoning", "agent_message", "command_execution", "file_change",
+            "mcp_tool_call", "web_search", "todo_list", "error",
+        ):
+            return False
+        server = tool = None
+        if kind == "mcp_tool_call":
+            server, tool = item.get("server"), item.get("tool")
+            if not all(isinstance(value, str) and value for value in (server, tool)):
+                return False
+        if not native and phase == "item.completed" and "id" not in item:
+            continue
+        identity = item.get("id")
+        if not isinstance(identity, str) or not identity or identity in finished:
+            return False
+        signature = (kind, server, tool)
+        if identity in identities and (
+            phase == "item.started" or identities[identity] != signature
+        ):
+            return False
+        identities[identity] = signature
+        if phase == "item.completed":
+            finished.add(identity)
+    return len(finished) == len(identities)
+
+
 def _metrics(
     events: list[dict[str, Any]],
     *,
     subject_server: str | None,
+    stream_complete: bool = True,
 ) -> dict[str, Any]:
+    complete = stream_complete and _single_turn_complete(events)
     items = _completed_items(events)
     commands = [item for item in items if item.get("type") == "command_execution"]
     changes = [item for item in items if item.get("type") == "file_change"]
@@ -170,8 +223,7 @@ def _metrics(
         for item in subject_calls
         if isinstance(item.get("tool"), str) and item.get("tool")
     ]
-    completed = [event for event in events if event.get("type") == "turn.completed"]
-    usage = completed[-1].get("usage", {}) if completed else {}
+    usage = events[-1].get("usage", {}) if complete else {}
     if not isinstance(usage, dict):
         usage = {}
     mcp_result_bytes = 0
@@ -179,39 +231,43 @@ def _metrics(
         measured = result_bytes(item.get("result")) if "result" in item else None
         if measured is not None:
             mcp_result_bytes += measured
-    subject_invoked = bool(subject_calls)
+    # Partial traces can establish individual returns, never total counts or
+    # non-use. Retain the completed items for diagnostics and budget checks.
+    subject_invoked = True if subject_calls else False if complete else None
     return {
         "event_count": len(events),
-        "command_calls": len(commands),
-        "file_change_events": len(changes),
-        "tool_calls": len(commands) + len(changes) + len(mcp_calls),
-        "mcp_calls": len(mcp_calls),
-        "subject_mcp_calls": len(subject_calls),
+        "command_calls": len(commands) if complete else None,
+        "file_change_events": len(changes) if complete else None,
+        "tool_calls": len(tool_sequence) if complete else None,
+        "mcp_calls": len(mcp_calls) if complete else None,
+        "subject_mcp_calls": len(subject_calls) if complete else None,
         "subject_tool_configured": subject_server is not None,
         "subject_tool_invoked": subject_invoked,
         "subject_tool_names": subject_tool_names,
-        "subject_tool_observability": "complete",
+        "subject_tool_observability": "complete" if complete else "partial",
         "subject_tool_result_evidence": subject_tool_result_evidence,
-        "mcp_result_bytes": mcp_result_bytes,
+        "mcp_result_bytes": mcp_result_bytes if complete else None,
         **{
             key: value if type(value) is int and value >= 0 else None
             for key in ("input_tokens", "cached_input_tokens", "output_tokens")
             for value in (usage.get(key),)
         },
         "source_read_observability": ("not-authoritatively-exposed-by-codex-jsonl"),
-        "tool_strategy_observability": "codex-item-completed",
+        "tool_strategy_observability": (
+            "codex-item-completed" if complete else "codex-item-completed-partial"
+        ),
         "tool_name_counts": dict(sorted(Counter(tool_sequence).items())),
         "tool_sequence": tool_sequence,
         "subject_tool_call_ordinals": subject_ordinals,
         "subject_first_tool_call_ordinal": (
-            subject_ordinals[0] if subject_ordinals else None
+            subject_ordinals[0] if complete and subject_ordinals else None
         ),
         "subject_routing_timing": subject_routing_timing(
             tool_sequence,
             subject_ordinals,
             configured=subject_server is not None,
-            invocation_observed=subject_invoked,
-            order_complete=True,
+            invocation_observed=subject_invoked if complete else None,
+            order_complete=complete,
         ),
     }
 
@@ -251,27 +307,15 @@ def seed_codex_auth(
 
 
 def _final_message(events: list[dict[str, Any]]) -> str | None:
-    terminals = [
-        index
-        for index, event in enumerate(events)
-        if event.get("type") in {"turn.completed", "turn.failed", "error"}
-    ]
-    if not terminals or events[terminals[-1]].get("type") != "turn.completed":
+    if not _single_turn_complete(events):
         return None
-    if any(
-        event.get("type") == "item.completed" for event in events[terminals[-1] + 1 :]
-    ):
-        return None
-    for event in reversed(events[: terminals[-1]]):
-        if event.get("type") != "item.completed":
-            continue
-        item = event.get("item")
-        if not isinstance(item, dict):
-            return None
-        if item.get("type") != "agent_message":
-            return None
-        value = item.get("text")
-        return value if isinstance(value, str) and value.strip() else None
+    for event in reversed(events[:-1]):
+        if event.get("type") == "item.completed":
+            item = event["item"]
+            if item["type"] != "agent_message":
+                return None
+            value = item.get("text")
+            return value if isinstance(value, str) and value.strip() else None
     return None
 
 
@@ -398,11 +442,15 @@ class CodexAgent:
         config_path.write_text(config, encoding="utf-8")
 
         try:
-            command = self._executable(context)
+            argv = self._exec_argv(context, "")
         except ValueError as exc:
             return Observation({"available": False, "reason": str(exc)}, "")
-        observed = observe_executable(context, command)
+        observed = observe_executable(context, argv[0])
         payload = dict(observed.payload)
+        if payload["available"]:
+            reason = self._generic_launch_error(context, argv)
+            if reason:
+                payload.update(available=False, reason=reason)
         payload.update(
             {
                 "config_sha256": hashlib.sha256(config.encode()).hexdigest(),
@@ -420,6 +468,40 @@ class CodexAgent:
             observed.raw,
             observed.measurements,
         )
+
+    def _generic_launch_error(
+        self, context: TrialContext, argv: tuple[str, ...]
+    ) -> str | None:
+        """Check the generic participant's existing launch contract without inference."""
+        result = run_bounded(
+            repository_root=context.workspace,
+            argv=(*argv[:2], "--help"),
+            environment=context.environment,
+            limits=ProcessLimits(
+                timeout_seconds=min(30.0, self.timeout_seconds),
+                max_stdout_bytes=200_000,
+                max_stderr_bytes=200_000,
+            ),
+            inherit_environment=False,
+            close_stdin=True,
+        )
+        if (
+            result.executable_missing or result.timed_out or result.return_code != 0
+            or result.stdout_truncated or result.stderr_truncated
+        ):
+            return "generic Codex exec --help failed or returned incomplete output"
+
+        # Match option declarations, including short aliases like '-m, --model'.
+        advertised = set(re.findall(
+            r"(?m)^[ \t]*(?:-[a-zA-Z0-9],[ \t]+)?(--[\w-]+)(?=[ \t=\r]|$)",
+            result.stdout.decode("utf-8", errors="replace"),
+        ))
+        # Generic argv ends with [--model VALUE] PROMPT. Never quote values or help text.
+        required = argv[2:-2] if self.model else argv[2:-1]
+        missing = [flag for flag in required if flag not in advertised]
+        if missing:
+            return "generic Codex exec --help lacks required options: " + ", ".join(missing)
+        return None
 
     def _prepare_native(
         self, context: TrialContext, exposure: McpExposure | None
@@ -707,7 +789,7 @@ class CodexAgent:
             (
                 event
                 for event in reversed(events)
-                if event.get("type") in {"turn.completed", "turn.failed", "error"}
+                if event.get("type") in ("turn.completed", "turn.failed", "error")
             ),
             None,
         )
@@ -732,18 +814,26 @@ class CodexAgent:
             if authority_error:
                 terminal = None
         subject_server = exposure.name if exposure else None
-        metrics = _metrics(events, subject_server=subject_server)
+        stream_complete = (
+            not parse_errors and not authority_error
+            and not result.stdout_truncated and not result.stderr_truncated
+            and not result.timed_out and result.return_code == 0
+        )
+        metrics = _metrics(
+            events, subject_server=subject_server, stream_complete=stream_complete,
+        )
         metrics["duration_ms"] = result.elapsed_ms
         metrics["stdout_bytes"] = len(result.stdout)
         metrics["stderr_bytes"] = len(result.stderr)
-        tool_calls = int(metrics["tool_calls"])
+        tool_calls = len(metrics["tool_sequence"])
+        final_message = _final_message(events) if stream_complete else None
         payload = {
             "available": not result.executable_missing,
             "terminal_event": terminal,
             "terminal_complete": bool(
                 terminal and terminal.get("type") in {"turn.completed", "turn.failed"}
             ),
-            "final_message": None if authority_error else _final_message(events),
+            "final_message": final_message,
             "reason": authority_error,
             "native_input_integrity_reason": input_integrity_reason,
             "authority_revalidation": (

@@ -227,6 +227,34 @@ def verify_native_plugin_inputs(context: TrialContext, manifest: dict[str, Any])
         return False
 
 
+_RPC_STAGES = {
+    "initialize": "initialize",
+    "plugin/installed": "plugin-installed",
+    "plugin/read": "plugin-read",
+    "plugin/skill/read": "plugin-skill-read",
+    "config/read": "config-read",
+    "thread/start": "thread-start",
+    "mcpServerStatus/list": "mcp-status-list",
+    "thread/unsubscribe": "thread-unsubscribe",
+}
+
+
+def _rpc_failure(method: str, error: Any) -> str:
+    """Only locally defined categories may leave the private app-server exchange."""
+    stage = _RPC_STAGES.get(method)
+    if (stage is None or not isinstance(error, dict) or type(error.get("code")) is not int
+            or not isinstance(error.get("message"), str)):
+        raise ValueError("native-plugin-rpc-response-invalid")
+    if (method == "thread/start" and error["code"] == -32603
+            and error["message"].strip().lower() == (
+                "error creating thread: failed to load agents.md instructions for environment `local`: "
+                "fs sandbox helper failed with status exit status: 1: "
+                "bwrap: loopback: failed to create netlink_route socket: operation not permitted"
+            )):
+        return "native-plugin-rpc-thread-start-sandbox-unavailable"
+    return f"native-plugin-rpc-{stage}-failed"
+
+
 def _rpc(context: TrialContext, command: str, source_home: Path, requests: list[tuple[int, str, dict]], overrides: tuple[str, ...]) -> dict[int, Any]:
     validate_private_state(context)
     def encode(value: Any) -> bytes:
@@ -234,6 +262,7 @@ def _rpc(context: TrialContext, command: str, source_home: Path, requests: list[
 
     def responses(raw: bytes, final: bool = False) -> dict[int, Any]:
         result = {}
+        failure = None
         if final and raw and not raw.endswith(b"\n"):
             raise ValueError("native-plugin-rpc-truncated-line")
         complete = raw if final else raw[:raw.rfind(b"\n") + 1]
@@ -246,10 +275,19 @@ def _rpc(context: TrialContext, command: str, source_home: Path, requests: list[
                 raise ValueError("native-plugin-rpc-malformed-line") from None
             if not isinstance(value, dict):
                 raise ValueError("native-plugin-rpc-malformed-message")
-            if isinstance(value, dict) and type(value.get("id")) is int:
-                if "error" in value or value["id"] in result:
-                    raise ValueError("native-plugin-rpc-response-invalid")
-                result[value["id"]] = value.get("result")
+            if "id" not in value and isinstance(value.get("method"), str) and "result" not in value and "error" not in value:
+                continue  # Native notification.
+            identity = value.get("id")
+            if (type(identity) is not int or identity not in methods or identity in result
+                    or "method" in value or ("error" in value) == ("result" in value)):
+                raise ValueError("native-plugin-rpc-response-invalid")
+            if "error" in value:
+                # Check the whole batch for malformed or duplicate replies first.
+                cause = _rpc_failure(methods[identity], value["error"])
+                failure = failure or cause
+            result[identity] = value.get("result")
+        if failure:
+            raise ValueError(failure)
         return result
 
     def ready(raw: bytes, ids: set[int]) -> bool:
@@ -262,6 +300,8 @@ def _rpc(context: TrialContext, command: str, source_home: Path, requests: list[
     expected = {i for i, _, _ in requests}
     if len(expected) != len(requests) or expected.intersection({0, 2_147_483_646, 2_147_483_647}):
         raise ValueError("native-plugin-rpc-request-identity")
+    methods = {i: method for i, method, _ in requests}
+    methods[0] = "initialize"
     runtime = [(i, method, params) for i, method, params in requests if method == "mcpServerStatus/list" and "threadId" not in params]
     initial = [request for request in requests if request not in runtime]
     payload = encode({"method": "initialized"}) + b"".join(encode({"id": i, "method": method, "params": params}) for i, method, params in initial)
@@ -272,6 +312,8 @@ def _rpc(context: TrialContext, command: str, source_home: Path, requests: list[
         # an ephemeral native thread, never a turn, and ask that same runtime.
         thread_request = 2_147_483_646
         close_request = 2_147_483_647
+        methods[thread_request] = "thread/start"
+        methods[close_request] = "thread/unsubscribe"
         payload += encode({"id": thread_request, "method": "thread/start", "params": {"cwd": str(context.workspace), "ephemeral": True}})
         def thread_id(raw: bytes) -> str:
             value = responses(raw).get(thread_request)
@@ -312,6 +354,7 @@ def _rpc(context: TrialContext, command: str, source_home: Path, requests: list[
             while unused in expected or unused in followups.values():
                 unused -= 1
             followups[identity] = unused
+            methods[unused] = methods[identity]
             unused -= 1
         def final_runtime_payload(raw: bytes) -> bytes:
             selected = thread_id(raw)
