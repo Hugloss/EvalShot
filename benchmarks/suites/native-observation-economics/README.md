@@ -65,6 +65,12 @@ python -m benchmarks.native_observation_economics readback \
   --recipe "$recipe" --capture /path/to/new-private-capture
 ```
 
+For separate collection and grading, replace `run` with `capture` using
+the same arguments. Capture writes the identical create-once receipt
+format without loading either tokenizer. Its exit 0 only records a
+written cohort, which may contain failed attempts. It prints no raw
+traces. Run `readback` with the pinned tokenizer to verify and grade it.
+
 Choose two CPU IDs actually available on the host. A run or readback returns
 2 if any pair is not qualified (including the deliberately negative recipes).
 Do not delete those receipts or rerun only a failing arm. Raw capture data
@@ -79,6 +85,10 @@ belongs outside Git and may contain local paths; keep it private.
 | [Mixed-literal v1](hashmarks-source-path-diversity-negative-v1.json) | Retained rejected pointer-order protocol (both arms failed the original fixed-position rubric) |
 | [Mixed-literal v2](hashmarks-source-path-diversity-negative-v2.json) | Fresh independently specified mixed-literal counterexample; balanced preview loses required locator |
 | [Authored documentation fragments](hashmarks-toc-declared-fragments-v1.json) | Same first CLI/MCP question; three exact authored link locators retained from independently read Markdown |
+
+See [TOC-001](../../../docs/toc-001.md) for the Markdown workload preparation,
+the retained [pointer failure](hashmarks-toc-markdown-v1.json) and the
+[corrected baseline](hashmarks-toc-markdown-v2.json).
 
 The [qualification report](../../../docs/native-observation-economics-20270101.md)
 records the actual measured results, negative controls and host-readiness limit.
