@@ -1,0 +1,593 @@
+{
+  "schema": "evalshot.native-observation-economics.v1",
+  "id": "hashmarks-source-path-diversity-v1",
+  "source": {
+    "commit": "5a84e142b30b1d2da93695cf71787f5bfdc8e6e3",
+    "tree": "7eaeb55898b2e312d24a809aecf2f0af56cba0ee"
+  },
+  "subjects": {
+    "baseline": {
+      "commit": "5a84e142b30b1d2da93695cf71787f5bfdc8e6e3",
+      "tree": "7eaeb55898b2e312d24a809aecf2f0af56cba0ee"
+    },
+    "candidate": {
+      "commit": "f38c1b3f747240381ac1071c05b559c8b63bb0d6",
+      "tree": "01ee21dbb5015836878fdd4ef1cf18729a3ccb9e"
+    }
+  },
+  "cache": "cold",
+  "replicates": [
+    1,
+    2
+  ],
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.14.0",
+    "encodings": [
+      "o200k_base",
+      "cl100k_base"
+    ]
+  },
+  "cases": [
+    {
+      "id": "bounded-followup",
+      "transport": "mcp",
+      "arms": {
+        "baseline": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "literals",
+              "literal": [
+                "raw: bytes,"
+              ],
+              "limit": 2,
+              "context_lines": 1
+            }
+          },
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py"
+              ],
+              "result_mode": "literals",
+              "literal": [
+                "raw: bytes,"
+              ],
+              "limit": 1,
+              "context_lines": 1
+            }
+          }
+        ],
+        "candidate": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "literals",
+              "literal": [
+                "raw: bytes,"
+              ],
+              "limit": 2,
+              "context_lines": 1,
+              "balance_paths": true
+            }
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/path"
+          }
+        },
+        {
+          "id": "p0-line",
+          "expected": 30,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/line"
+          }
+        },
+        {
+          "id": "p0-literal",
+          "expected": "raw: bytes,",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/literal"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/literal"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/member_revision"
+          }
+        },
+        {
+          "id": "p0-column",
+          "expected": 18,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/column"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/column"
+          }
+        },
+        {
+          "id": "p0-context_excerpt",
+          "expected": [
+            {
+              "line": 29,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 30,
+              "role": "match",
+              "start_column": 1,
+              "text": "def source_shape(raw: bytes, *, long_line_threshold: int) -> dict[str, object]:",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 31,
+              "role": "context",
+              "start_column": 1,
+              "text": "    \"\"\"Measure physical source properties over the canonical stable byte capture.\"\"\"",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p1-path",
+          "expected": "hashmarks/codemap/source_range_receipt.py",
+          "baseline": {
+            "call": 1,
+            "pointer": "/occurrences/0/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/path"
+          }
+        },
+        {
+          "id": "p1-line",
+          "expected": 27,
+          "baseline": {
+            "call": 1,
+            "pointer": "/occurrences/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/line"
+          }
+        },
+        {
+          "id": "p1-literal",
+          "expected": "raw: bytes,",
+          "baseline": {
+            "call": 1,
+            "pointer": "/occurrences/0/literal"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/literal"
+          }
+        },
+        {
+          "id": "p1-member_revision",
+          "expected": "2ddcbcee360caf30f7ccd1425c803047710e019225b53a59e7b401d5d7edb2fc",
+          "baseline": {
+            "call": 1,
+            "pointer": "/occurrences/0/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/member_revision"
+          }
+        },
+        {
+          "id": "p1-column",
+          "expected": 5,
+          "baseline": {
+            "call": 1,
+            "pointer": "/occurrences/0/column"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/column"
+          }
+        },
+        {
+          "id": "p1-context_excerpt",
+          "expected": [
+            {
+              "line": 26,
+              "role": "context",
+              "start_column": 1,
+              "text": "def source_range_evidence(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 27,
+              "role": "match",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 28,
+              "role": "context",
+              "start_column": 1,
+              "text": "    member: Mapping[str, object],",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 1,
+            "pointer": "/occurrences/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/context_excerpt"
+          }
+        },
+        {
+          "id": "exact_match_count",
+          "expected": 3,
+          "baseline": {
+            "call": 0,
+            "pointer": "/exact_match_count"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/exact_match_count"
+          }
+        },
+        {
+          "id": "source_coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/source_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/source_coverage"
+          }
+        },
+        {
+          "id": "negative_evidence",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        }
+      ]
+    },
+    {
+      "id": "roomy-control",
+      "transport": "mcp",
+      "arms": {
+        "baseline": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "literals",
+              "literal": [
+                "raw: bytes,"
+              ],
+              "limit": 3,
+              "context_lines": 1
+            }
+          }
+        ],
+        "candidate": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py"
+              ],
+              "result_mode": "literals",
+              "literal": [
+                "raw: bytes,"
+              ],
+              "limit": 2,
+              "context_lines": 1,
+              "balance_paths": true
+            }
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/path"
+          }
+        },
+        {
+          "id": "p0-line",
+          "expected": 30,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/line"
+          }
+        },
+        {
+          "id": "p0-literal",
+          "expected": "raw: bytes,",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/literal"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/literal"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/member_revision"
+          }
+        },
+        {
+          "id": "p0-column",
+          "expected": 18,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/column"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/column"
+          }
+        },
+        {
+          "id": "p0-context_excerpt",
+          "expected": [
+            {
+              "line": 29,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 30,
+              "role": "match",
+              "start_column": 1,
+              "text": "def source_shape(raw: bytes, *, long_line_threshold: int) -> dict[str, object]:",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 31,
+              "role": "context",
+              "start_column": 1,
+              "text": "    \"\"\"Measure physical source properties over the canonical stable byte capture.\"\"\"",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p1-path",
+          "expected": "hashmarks/codemap/source_range_receipt.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/2/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/path"
+          }
+        },
+        {
+          "id": "p1-line",
+          "expected": 27,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/2/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/line"
+          }
+        },
+        {
+          "id": "p1-literal",
+          "expected": "raw: bytes,",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/2/literal"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/literal"
+          }
+        },
+        {
+          "id": "p1-member_revision",
+          "expected": "2ddcbcee360caf30f7ccd1425c803047710e019225b53a59e7b401d5d7edb2fc",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/2/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/member_revision"
+          }
+        },
+        {
+          "id": "p1-column",
+          "expected": 5,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/2/column"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/column"
+          }
+        },
+        {
+          "id": "p1-context_excerpt",
+          "expected": [
+            {
+              "line": 26,
+              "role": "context",
+              "start_column": 1,
+              "text": "def source_range_evidence(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 27,
+              "role": "match",
+              "start_column": 1,
+              "text": "    raw: bytes,",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 28,
+              "role": "context",
+              "start_column": 1,
+              "text": "    member: Mapping[str, object],",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/2/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/context_excerpt"
+          }
+        },
+        {
+          "id": "exact_match_count",
+          "expected": 3,
+          "baseline": {
+            "call": 0,
+            "pointer": "/exact_match_count"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/exact_match_count"
+          }
+        },
+        {
+          "id": "source_coverage",
+          "expected": "complete",
+          "baseline": {
+            "call": 0,
+            "pointer": "/source_coverage"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/source_coverage"
+          }
+        },
+        {
+          "id": "negative_evidence",
+          "expected": "not-admissible",
+          "baseline": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/negative_evidence"
+          }
+        }
+      ]
+    }
+  ]
+}

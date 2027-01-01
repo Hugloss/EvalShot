@@ -1,0 +1,250 @@
+{
+  "schema": "evalshot.native-observation-economics.v1",
+  "id": "hashmarks-source-path-diversity-negative-v2",
+  "source": {
+    "commit": "5a84e142b30b1d2da93695cf71787f5bfdc8e6e3",
+    "tree": "7eaeb55898b2e312d24a809aecf2f0af56cba0ee"
+  },
+  "subjects": {
+    "baseline": {
+      "commit": "5a84e142b30b1d2da93695cf71787f5bfdc8e6e3",
+      "tree": "7eaeb55898b2e312d24a809aecf2f0af56cba0ee"
+    },
+    "candidate": {
+      "commit": "f38c1b3f747240381ac1071c05b559c8b63bb0d6",
+      "tree": "01ee21dbb5015836878fdd4ef1cf18729a3ccb9e"
+    }
+  },
+  "cache": "cold",
+  "replicates": [
+    1,
+    2
+  ],
+  "tokenizer": {
+    "package": "tiktoken",
+    "version": "0.14.0",
+    "encodings": [
+      "o200k_base",
+      "cl100k_base"
+    ]
+  },
+  "cases": [
+    {
+      "id": "mixed-literal-cap",
+      "transport": "mcp",
+      "arms": {
+        "baseline": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py",
+                "hashmarks/operation_contract.py"
+              ],
+              "result_mode": "literals",
+              "literal": [
+                "raw: bytes,",
+                "def validate_operation_response("
+              ],
+              "limit": 2,
+              "context_lines": 1
+            }
+          }
+        ],
+        "candidate": [
+          {
+            "tool": "source_observation",
+            "arguments": {
+              "paths": [
+                "hashmarks/codemap/source_range_receipt.py",
+                "hashmarks/codemap/source_line_correspondence.py",
+                "hashmarks/operation_contract.py"
+              ],
+              "result_mode": "literals",
+              "literal": [
+                "raw: bytes,",
+                "def validate_operation_response("
+              ],
+              "limit": 2,
+              "context_lines": 1,
+              "balance_paths": true
+            }
+          }
+        ]
+      },
+      "facts": [
+        {
+          "id": "p0-path",
+          "expected": "hashmarks/codemap/source_line_correspondence.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/1/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/path"
+          }
+        },
+        {
+          "id": "p0-line",
+          "expected": 30,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/1/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/line"
+          }
+        },
+        {
+          "id": "p0-literal",
+          "expected": "raw: bytes,",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/1/literal"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/literal"
+          }
+        },
+        {
+          "id": "p0-member_revision",
+          "expected": "e2c9b2f59557cc07524a0fe1ac4a3f94370f9e7707403f47d4b15250f0787724",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/1/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/member_revision"
+          }
+        },
+        {
+          "id": "p0-context_excerpt",
+          "expected": [
+            {
+              "line": 29,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 30,
+              "role": "match",
+              "start_column": 1,
+              "text": "def source_shape(raw: bytes, *, long_line_threshold: int) -> dict[str, object]:",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 31,
+              "role": "context",
+              "start_column": 1,
+              "text": "    \"\"\"Measure physical source properties over the canonical stable byte capture.\"\"\"",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/1/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/0/context_excerpt"
+          }
+        },
+        {
+          "id": "p1-path",
+          "expected": "hashmarks/operation_contract.py",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/path"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/path"
+          }
+        },
+        {
+          "id": "p1-line",
+          "expected": 533,
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/line"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/line"
+          }
+        },
+        {
+          "id": "p1-literal",
+          "expected": "def validate_operation_response(",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/literal"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/literal"
+          }
+        },
+        {
+          "id": "p1-member_revision",
+          "expected": "8b33af5f505b3cb25ebc73dad6779b2eea1d7a818b0089479229bdfc4d840ea9",
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/member_revision"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/member_revision"
+          }
+        },
+        {
+          "id": "p1-context_excerpt",
+          "expected": [
+            {
+              "line": 532,
+              "role": "context",
+              "start_column": 1,
+              "text": "",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 533,
+              "role": "match",
+              "start_column": 1,
+              "text": "def validate_operation_response(",
+              "truncated_left": false,
+              "truncated_right": false
+            },
+            {
+              "line": 534,
+              "role": "context",
+              "start_column": 1,
+              "text": "    operation: str,",
+              "truncated_left": false,
+              "truncated_right": false
+            }
+          ],
+          "baseline": {
+            "call": 0,
+            "pointer": "/occurrences/0/context_excerpt"
+          },
+          "candidate": {
+            "call": 0,
+            "pointer": "/occurrences/1/context_excerpt"
+          }
+        }
+      ]
+    }
+  ]
+}
