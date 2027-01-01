@@ -1,0 +1,25 @@
+{
+  "schema": "evalshot.documentation.v1",
+  "subject": "Hugloss/Hashmarks",
+  "commit": "b4a4038c94646c4805227cc854113c0e038a082c",
+  "tree": "7494ccf090178458a547bf9a5e424c3a6fadb0fd",
+  "instruction_sha256": "e81b0e3fe1543b2961e911ac6bf20e5765a021c190eb0aa484f39529bd0cae40",
+  "splits": {
+    "dev": {
+      "families": {
+        "procedure": 2,
+        "scope": 2,
+        "uncertainty": 2
+      },
+      "digest": "65bf9bb35f7167951c664557eea6ad27bb466e9e8c7eff06f45353e72341b1bd"
+    },
+    "holdout": {
+      "families": {
+        "procedure": 4,
+        "scope": 4,
+        "uncertainty": 4
+      },
+      "digest": "42c44209b87af6381b7232916e794b03a464ff53ab886af0300beae8840ea0ea"
+    }
+  }
+}

@@ -1,0 +1,254 @@
+[
+  {
+    "id": "procedure-01",
+    "family": "procedure",
+    "question": "A required full-suite test shard failed after its plan was uploaded successfully. The artifact is still available. Separately, publication infrastructure failed after approval and has since been repaired. What should the two retries reuse?",
+    "claims": [
+      {
+        "text": "Rerunning the failed shard in the same workflow run must use the original successful upload's artifact ID.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/maintainers/CI_VERIFICATION.md",
+            "start": 136,
+            "end": 139,
+            "sha256": "4b8c6bd4647aea02c6321f29c6104ce34dd0dc8d4324e3c80da8eb75dbf52bfa"
+          },
+          {
+            "path": "docs/maintainers/CI_VERIFICATION.md",
+            "start": 173,
+            "end": 176,
+            "sha256": "5dbbe0401dae83c17e91d4d3ab3ac28e25239804201b8321e39edf3168eb6660"
+          }
+        ]
+      },
+      {
+        "text": "The publication retry should keep the reviewed release source fixed and increase the publication attempt number even if it runs newer tooling.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/maintainers/RELEASING.md",
+            "start": 245,
+            "end": 247,
+            "sha256": "1abc8a11343a659fe720310756586ed77e9772d101b31397a0954b79571bbab9"
+          }
+        ]
+      },
+      {
+        "text": "If the package version is unchanged, the release operator can relabel a previous executable receipt for this attempt.",
+        "answer": "no",
+        "support": [
+          {
+            "path": "docs/maintainers/RELEASING.md",
+            "start": 255,
+            "end": 257,
+            "sha256": "b5dfb8ec739985c4826a2f219b3e8ab4986f3e25b01496f64a5a4afe2269cda5"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "procedure-02",
+    "family": "procedure",
+    "question": "A setup without an interactive terminal runs hashmarks upgrade with HASHMARKS_NO_UPDATE_CHECK=1. The next step obtains a successful local doctor --mcp readiness report. What can the operator conclude without inspecting the client?",
+    "claims": [
+      {
+        "text": "The environment setting blocks the explicit request for release information.",
+        "answer": "no",
+        "support": [
+          {
+            "path": "docs/GETTING_STARTED.md",
+            "start": 34,
+            "end": 34,
+            "sha256": "699e29dd38183963eeb1fc957f4a58089f02ddd11dbbc9d84024b150720af2bb"
+          }
+        ]
+      },
+      {
+        "text": "The upgrade command leaves the installed executable unchanged in this run.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/GETTING_STARTED.md",
+            "start": 70,
+            "end": 70,
+            "sha256": "9c49e2cd666425e3896dafbfa8a31f655a5d34e359109c55361b34a0d2bb4ad6"
+          }
+        ]
+      },
+      {
+        "text": "The client actually launched the checked executable against the intended workspace.",
+        "answer": "unknown",
+        "support": [
+          {
+            "path": "docs/integration/MCP.md",
+            "start": 76,
+            "end": 79,
+            "sha256": "62ac5c8530e038f0bc7890fb5b06ee1307e0e51f04fbdd48de3023e3cbb0a450"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "scope-01",
+    "family": "scope",
+    "question": "A package root contains two selected hard links to the same 500-byte file, a selected symlink to it, and one 80-byte cache file in a nested __pycache__ ignored by the native walk. There are no other files. Which inventory figures and collection methods apply?",
+    "claims": [
+      {
+        "text": "The selected regular-file byte total is 1,000.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/reference/INPUT_OBSERVATIONS.md",
+            "start": 163,
+            "end": 165,
+            "sha256": "f2e0c882f7a0ccee18ab411e0c63c1aa944019c1b8aede097b234981252ba9aa"
+          }
+        ]
+      },
+      {
+        "text": "The daemon can supply the physical counts alongside the selected inventory.",
+        "answer": "no",
+        "support": [
+          {
+            "path": "docs/integration/STANDALONE_CONSUMERS.md",
+            "start": 98,
+            "end": 98,
+            "sha256": "72d46b0c7daf314275af27618a7277e41c5404451c564a9931672eef8325e80e"
+          }
+        ]
+      },
+      {
+        "text": "The local directory observation counts the cache file in physical materialization without adding it to hashed membership.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/reference/INPUT_OBSERVATIONS.md",
+            "start": 188,
+            "end": 191,
+            "sha256": "3bc943ba6094b0d70eebacac614e04fb5abd10bbc57e0c1eec4929b1dec1d0bd"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "scope-02",
+    "family": "scope",
+    "question": "An admitted notes.txt contains just the UTF-8 bytes for `ééABC` with no BOM or newline. A reviewer searches for `ABC` with the single-member literal observer and wants to retrieve the same bytes with a range receipt. How should the two locations be interpreted?",
+    "claims": [
+      {
+        "text": "The byte receipt for [3, 6) captures the complete match.",
+        "answer": "no",
+        "support": [
+          {
+            "path": "docs/reference/SOURCE_RANGE_RECEIPTS.md",
+            "start": 47,
+            "end": 47,
+            "sha256": "c6203f4c828cce33b7551123da683ebb54231e437d63578cf7e605f9ddece0b8"
+          }
+        ]
+      },
+      {
+        "text": "The literal observer reports the match at line 1, column 3.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/reference/SOURCE_OBSERVATION.md",
+            "start": 69,
+            "end": 70,
+            "sha256": "722897f391c74ba3f701b12efd0722ea341f23eb8386ddacf35cbf9f8de40b27"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "uncertainty-01",
+    "family": "uncertainty",
+    "question": "Yesterday a collector submitted an empty member list. Today its member list is null. The saved observation from yesterday passes ordinary packet validation, with no new repository read or execution log. What can the verification dashboard report?",
+    "claims": [
+      {
+        "text": "Today's membership observation records the same numerical count as yesterday's.",
+        "answer": "no",
+        "support": [
+          {
+            "path": "docs/reference/VERIFICATION_MEMBERSHIP_HANDOFF.md",
+            "start": 173,
+            "end": 180,
+            "sha256": "d466eced89501b1fc9cbbc3ddef3d39cd335b2a7958927d02cbe74008817ac6f"
+          }
+        ]
+      },
+      {
+        "text": "Yesterday's observation still describes the current repository.",
+        "answer": "unknown",
+        "support": [
+          {
+            "path": "docs/reference/VERIFICATION_MEMBERSHIP_HANDOFF.md",
+            "start": 195,
+            "end": 197,
+            "sha256": "1abf110481d38b24233425446991c15edb08ec6b6a570bca30b1ee54b95703bd"
+          }
+        ]
+      },
+      {
+        "text": "Issuing a pass or fail belongs to the external runner.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/integration/OH_GOON_INTEGRATION.md",
+            "start": 209,
+            "end": 214,
+            "sha256": "6612bc216db59228b2a75152a4ebbb724ca1e97b68d6756ca59dd438fcad04d3"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "uncertainty-02",
+    "family": "uncertainty",
+    "question": "A function makes two statically resolved calls to render on each of four lines. The caller witness view displays its entire short source file and includes a string containing the name on an extra line. How should a signature reviewer count the uses?",
+    "claims": [
+      {
+        "text": "The eight calls in this function contribute one exact caller row.",
+        "answer": "yes",
+        "support": [
+          {
+            "path": "docs/reference/CALLER_COVERAGE.md",
+            "start": 15,
+            "end": 17,
+            "sha256": "0b45ef5e9a5d7097fb5d60343a1eecd80903625875e0662856ab8fdf597d5bf9"
+          }
+        ]
+      },
+      {
+        "text": "The extra line gains a confirmed caller classification by appearing in the full file block.",
+        "answer": "no",
+        "support": [
+          {
+            "path": "docs/reference/CALLER_SOURCE_WITNESSES.md",
+            "start": 61,
+            "end": 63,
+            "sha256": "661f3249b7d09939130ad288fcabbafa48f1ad4a8aa46cafe709bba1a73133c9"
+          }
+        ]
+      },
+      {
+        "text": "The string is used to dispatch a call at runtime.",
+        "answer": "unknown",
+        "support": [
+          {
+            "path": "docs/reference/CALLER_SOURCE_WITNESSES.md",
+            "start": 43,
+            "end": 44,
+            "sha256": "1449dc82df198b6b2eb0600ff97ac49e4448783ae1fd278f2d60686c091d3f57"
+          }
+        ]
+      }
+    ]
+  }
+]
