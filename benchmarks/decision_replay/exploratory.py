@@ -33,12 +33,8 @@ def _components(grade):
             "order_only_failure": matches and target and action and not grade["passed"]}
 
 
-def exploratory_report(slots, cases, repositories, repeats, records):
-    """Match one record per verified assignment in order. Use None for a missing answer.
-
-    An input digest matches the declared packet only. It cannot prove delivery,
-    reader isolation, model settings or the order in which sessions ran.
-    """
+def _transcript_rows(slots, cases, repeats, records, *, project=None):
+    """Share assignment validation and the original strict parse across projections."""
     grid, order = _grid(cases, repeats)
     if len(slots) != len(order) or len(records) != len(order):
         raise ValueError("one transcript record required per scheduled assignment")
@@ -68,6 +64,8 @@ def exploratory_report(slots, cases, repositories, repeats, records):
             row.update(_diagnose(case, slot, grade.get("actual")))
             row.update(status="PASS" if grade["passed"] else "FAIL", posthoc=_components(grade),
                        delivery={"source": "transcript", "packet": summary})
+            if project is not None:
+                row["fields"] = project(case, slot, grade)
             row["costs"]["packet_bytes"] = summary["bytes"]
             try:
                 raw = answer.encode()
@@ -78,6 +76,16 @@ def exploratory_report(slots, cases, repositories, repeats, records):
                 row["costs"]["answer_bytes"] = len(raw)
                 row["answer_sha256"] = sha256(raw).hexdigest()
         rows.append(row)
+    return rows
+
+
+def exploratory_report(slots, cases, repositories, repeats, records):
+    """Match one record per verified assignment in order. Use None for a missing answer.
+
+    An input digest matches the declared packet only. It cannot prove delivery,
+    reader isolation, model settings or the order in which sessions ran.
+    """
+    rows = _transcript_rows(slots, cases, repeats, records)
     components = [r["posthoc"] for r in rows if r["posthoc"] is not None]
     summary = {
         "statuses": dict(Counter(r["status"] for r in rows)),

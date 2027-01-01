@@ -91,7 +91,7 @@ def _trial_id(suite, slot, campaign):
     )
 
 
-def _observation(suite, case, slot, receipt):
+def _observation(suite, case, slot, receipt, project=None):
     status = receipt["status"]
     execution = receipt["execution"]
     if (status not in {s.value for s in TrialStatus}
@@ -108,7 +108,10 @@ def _observation(suite, case, slot, receipt):
     if (digest(grade) != digest(receipt["scoring"]["oracle_grade"])
             or grade["passed"] != (status == "PASS")):
         raise ValueError("sealed result differs from the frozen oracle")
-    return {"status": status, **_diagnose(case, slot, grade.get("actual"))}
+    observation = {"status": status, **_diagnose(case, slot, grade.get("actual"))}
+    if project is not None:
+        observation["fields"] = project(case, slot, grade)
+    return observation
 
 
 def _summary(rows):
@@ -131,9 +134,8 @@ def _summary(rows):
     }
 
 
-def decision_report(suite: SuiteDefinition, cases: tuple[DecisionCase, ...], *,
-                    expected_digest: str, results_root: Path) -> dict:
-    """Reconcile the whole design. The assignment order is planned, not host-attested."""
+def _verified_rows(suite, cases, *, expected_digest, results_root, project=None):
+    """Project optional fields only after verification of the full frozen grade."""
     slots = verify_replay(suite, cases, expected_digest=expected_digest)
     case_map = {case.case_id: case for case in cases}
     campaign = read_campaign(results_root)
@@ -178,7 +180,7 @@ def decision_report(suite: SuiteDefinition, cases: tuple[DecisionCase, ...], *,
                 if bundle is None:
                     raise ValueError(f"invalid replay bundle: {reason}")
                 row["receipt_sha256"] = bundle.receipt_sha256
-                row.update(_observation(suite, case, slot, bundle.receipt))
+                row.update(_observation(suite, case, slot, bundle.receipt, project))
                 execution = bundle.receipt["execution"]
                 terminal = execution.get("agent_terminal") or {}
                 if (terminal.get("type") == "turn.completed"
@@ -193,7 +195,15 @@ def decision_report(suite: SuiteDefinition, cases: tuple[DecisionCase, ...], *,
                         "answer_bytes": len(execution["agent_answer"].encode()),
                     }
         rows.append(row)
+    return campaign["campaign_id"], rows
+
+
+def decision_report(suite: SuiteDefinition, cases: tuple[DecisionCase, ...], *,
+                    expected_digest: str, results_root: Path) -> dict:
+    """Reconcile the whole design. The assignment order is planned, not host-attested."""
+    campaign_id, rows = _verified_rows(suite, cases, expected_digest=expected_digest,
+                                       results_root=results_root)
     return {"schema": SCHEMA, "scope": "diagnostic-only", "plan_sha256": expected_digest,
-            "campaign_id": campaign["campaign_id"], "summary": _summary(rows),
+            "campaign_id": campaign_id, "summary": _summary(rows),
             "by_cell": {cell: _summary([r for r in rows if r["cell"] == cell]) for cell in "ABCD"},
             "rows": rows}

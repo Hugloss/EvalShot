@@ -14,14 +14,18 @@ from .pilot import PLAN, REPEATS, cases, schedule
 from .pilot_analysis import GROUPS
 
 
-def readback(path, expected_sha256):
+def read_records(path, expected_sha256):
     raw = path.read_bytes()
     if sha256(raw).hexdigest() != expected_sha256:
         raise ValueError("transcript differs from independently retained input")
     records = strict_json(raw)
     if type(records) is not list:
         raise ValueError("expected an ordered transcript")
-    report = exploratory_report(schedule(), cases(), GROUPS, REPEATS, records)
+    return records
+
+
+def readback(path, expected_sha256):
+    report = exploratory_report(schedule(), cases(), GROUPS, REPEATS, read_records(path, expected_sha256))
     return {**report, "transcript_sha256": expected_sha256, "plan_sha256": PLAN,
             "analysis_sha256": analysis_digest(PLAN, GROUPS)}
 

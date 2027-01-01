@@ -271,14 +271,14 @@ class GenericPairedReviewTests(unittest.TestCase):
                         output_tokens=0, worker_requests=3 if s.arm == d.candidate_arm else 5)
                 for s in self.plan]
         report = paired_review_report(d, self.plan, reversed(rows))
-        self.assertEqual(report["schema"], "evalshot.paired-review.v1")
+        self.assertEqual(report["schema"], "evalshot.paired-review.v2")
         self.assertEqual(report["design"]["replicate_ids"], [11, 12, 13, 14])
         self.assertEqual(report["design"]["cases_by_split"]["development"], ["calculate", "summarize"])
         self.assertEqual(report["scheduled"], 64)
         self.assertEqual(report["receipts"], 64)
-        self.assertEqual(self.group(report)["paired"]["tokens"]["savings"], 0.5)
-        self.assertEqual(self.group(report, "search")["paired"]["tokens"]["savings"], -1)
-        self.assertEqual(self.group(report)["paired"]["followups"]["savings"], 0.5)
+        self.assertEqual(self.group(report)["paired"]["tokens"]["saved_percent"], 50)
+        self.assertEqual(self.group(report, "search")["paired"]["tokens"]["saved_percent"], -100)
+        self.assertEqual(self.group(report)["paired"]["followups"]["saved_percent"], 50)
         self.assertEqual(self.group(report)["leave_one_case_out"][0]["gradeable"], 4)
         axes = "shell", "fresh", "standard", "old-index"
         order = [paired_arm_order(d, "calculate", *axes, rep) for rep in d.replicate_ids]
@@ -355,7 +355,97 @@ class GenericPairedReviewTests(unittest.TestCase):
         ])
         group = self.group(report)
         self.assertEqual(group["paired"]["gradeable"], 1)
-        self.assertIsNone(group["paired"]["tokens"]["savings"])
+        self.assertIsNone(group["paired"]["tokens"]["saved_percent"])
         self.assertEqual(group["paired"]["tokens"]["zero_denominators"], 1)
         self.assertEqual(group["arms"]["new-index"]["status"]["MISSING"], 7)
         self.assertEqual(group["arms"]["new-index"]["correct_per_scheduled"], 0.125)
+
+    def test_usage_reduction_cannot_hide_failed_answers(self):
+        for passed in (True, False):
+            rows = []
+            for slot in self.plan:
+                candidate = slot.arm == self.design.candidate_arm
+                rows.append(receipt(
+                    slot, status="FAIL" if candidate and not passed else "PASS",
+                    input_tokens=10 if candidate else 100, output_tokens=0,
+                    worker_requests=2 if candidate else 11, elapsed_ms=10 if candidate else 100,
+                    setup_ms=10 if candidate else 100, later_work_ms=10 if candidate else 100,
+                ))
+            group = self.group(paired_review_report(self.design, self.plan, rows))
+            costs = group["paired"]
+            self.assertEqual(costs["accuracy_difference"], 0 if passed else -1)
+            tokens = costs["tokens"]
+            self.assertEqual((tokens["before"], tokens["after"], tokens["delta"]), (800, 80, -720))
+            self.assertEqual(tokens["accuracy_change_per_unit_saved"], 0 if passed else -1/720)
+            for name in ("tokens", "followups", "elapsed_ms", "setup_ms", "later_work_ms"):
+                self.assertNotIn("savings", costs[name])
+                self.assertEqual(costs[name]["qualified_pairs"], 8 if passed else 0)
+                self.assertEqual(costs[name]["saved_percent"], 90 if passed else None)
+                for leave_out in group["leave_one_case_out"]:
+                    self.assertEqual(leave_out[name]["saved_percent"], 90 if passed else None)
+            self.assertIsNone(group["arms"]["new-index"]["cost_per_supported_decision"]["tokens"])
+
+    def test_per_supported_decision_includes_failed_and_unsupported_work(self):
+        rows = []
+        for slot in self.plan:
+            success = slot.case == "calculate"
+            rows.append(receipt(
+                slot, status="PASS" if success else "FAIL", use="bare" if slot.arm == "search" else "non_use",
+                input_tokens=8, output_tokens=2, cached_input_tokens=5, setup_ms=4, elapsed_ms=11,
+                wire_bytes=30, estimated_tokens=12, worker_requests=2,
+                diagnostics=CallerDiagnostics(supported_decision=slot.replicate_id < 14) if success else None,
+            ))
+        def arm():
+            return self.group(paired_review_report(self.design, self.plan, rows))["arms"]["new-index"]
+        observed = arm()
+        self.assertEqual(observed["supported_decisions"], 3)
+        self.assertEqual(observed["reviewed_passes"], 4)
+        self.assertEqual(observed["cached_input_tokens"]["sum"], 40)
+        self.assertEqual(observed["unused_setup_ms"], {"non_use": 8, "observed": 8, "sum": 32})
+        rates = observed["cost_per_supported_decision"]
+        self.assertEqual(rates["tokens"], 80 / 3)
+        self.assertEqual(rates["estimated_tokens"], 96 / 3)
+        self.assertEqual(rates["wire_bytes"], 240 / 3)
+        self.assertEqual(rates["setup_ms"], 32 / 3)
+        self.assertEqual(rates["elapsed_ms"], 88 / 3)
+        self.assertIsNone(rates["first_use_ms"])
+        i = self.plan.index(self.slot())
+        saved = rows[i]
+        rows[i] = replace(saved, diagnostics=None)
+        self.assertIsNone(arm()["cost_per_supported_decision"]["tokens"])
+        rows[i] = replace(saved, output_tokens=None)
+        self.assertIsNone(arm()["cost_per_supported_decision"]["tokens"])
+        for bad in (replace(saved, cached_input_tokens=9), replace(saved, cached_input_tokens=True),
+                    replace(saved, status="FAIL"), replace(saved, diagnostics=CallerDiagnostics(
+                        supported_decision=1))):
+            rows[i] = bad
+            with self.assertRaises(ValueError):
+                arm()
+
+    def test_incomplete_costs_ungraded_attempts_zero_and_regressions(self):
+        rows = [receipt(s, input_tokens=120 if s.arm == "new-index" else 100, output_tokens=0,
+                        worker_requests=0, setup_ms=10) for s in self.plan]
+
+        def metrics():
+            return self.group(paired_review_report(self.design, self.plan, rows))["paired"]
+        costs = metrics()
+        self.assertEqual(costs["tokens"]["saved_percent"], -20)
+        self.assertEqual(costs["tokens"]["delta"], 160)
+        self.assertIsNone(costs["tokens"]["accuracy_change_per_unit_saved"])
+        self.assertIsNone(costs["setup_ms"]["accuracy_change_per_unit_saved"])
+        self.assertIsNone(costs["followups"]["saved_percent"])
+        self.assertEqual(costs["followups"]["zero_denominators"], 8)
+        i = self.plan.index(self.slot())
+        one = rows[i]
+        rows[i] = replace(one, output_tokens=None)
+        self.assertIsNone(metrics()["tokens"]["saved_percent"])
+        self.assertEqual(metrics()["setup_ms"]["saved_percent"], 0)
+        rows[i] = replace(one, setup_ms=0, status="INCOMPLETE")
+        self.assertEqual(metrics()["setup_ms"]["delta"], -10)
+        self.assertIsNone(metrics()["setup_ms"]["accuracy_change_per_unit_saved"])
+        self.assertIsNone(metrics()["setup_ms"]["saved_percent"])
+        del rows[i]
+        tokens = metrics()["tokens"]
+        self.assertEqual((tokens["measured_pairs"], tokens["qualified_pairs"]), (7, 7))
+        self.assertIsNone(tokens["delta"])
+        self.assertIsNone(tokens["saved_percent"])

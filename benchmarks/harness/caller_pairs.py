@@ -17,11 +17,12 @@ from collections.abc import Iterable
 from dataclasses import KW_ONLY, asdict, dataclass
 from typing import Any
 
+from benchmarks.decision_replay.costs import comparison
 from benchmarks.harness.model import TrialStatus
 
 
 SCHEMA = "evalshot.caller-pairs.v1"
-PAIRED_REVIEW_SCHEMA = "evalshot.paired-review.v1"
+PAIRED_REVIEW_SCHEMA = "evalshot.paired-review.v2"
 _ABSENT = ("UNLAUNCHED", "MISSING")
 _STATUSES = tuple(s.value for s in TrialStatus) + ("FAILED", "UNAVAILABLE", *_ABSENT)
 _USE = ("unknown", "bare", "used", "non_use", "failed", "unavailable")
@@ -134,6 +135,8 @@ class CallerDiagnostics:
     unsupported_absence: int | None = None
     qualified_uncertainty: int | None = None
     semantic_parity: bool | None = None
+    # Independent evidence review, never inferred from a PASS or a tool call.
+    supported_decision: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -152,6 +155,7 @@ class CallerObservation:
     use: str = "unknown"
     input_tokens: int | None = None
     output_tokens: int | None = None
+    cached_input_tokens: int | None = None
     worker_requests: int | None = None
     tool_errors: int | None = None
     setup_ms: int | float | None = None
@@ -273,6 +277,10 @@ def _validate(row: CallerObservation, design: PairedReviewDesign) -> None:
         if name in _TIMES and type(value) is float and math.isfinite(value) and 0 <= value < 2**63:
             continue
         raise ValueError(f"invalid caller measurement {name}")
+    cached = row.cached_input_tokens
+    if cached is not None and (type(cached) is not int or row.input_tokens is None
+                               or not 0 <= cached <= row.input_tokens):
+        raise ValueError("invalid cached input subset")
     if row.worker_requests is not None and (
         (row.worker_requests == 0 and row.use in ("used", "failed"))
         or (row.tool_errors is not None and row.tool_errors > row.worker_requests)
@@ -288,6 +296,10 @@ def _validate(row: CallerObservation, design: PairedReviewDesign) -> None:
                 raise ValueError(f"invalid caller count {field}")
         if d.semantic_parity is not None and type(d.semantic_parity) is not bool:
             raise ValueError("invalid semantic parity")
+        if d.supported_decision is not None and (
+            type(d.supported_decision) is not bool or d.supported_decision and row.status != "PASS"
+        ):
+            raise ValueError("invalid supported decision")
 
 
 def _locations(records: list[LocationEvidence | TargetLocationEvidence], *,
@@ -343,12 +355,37 @@ def _arm(rows: list[CallerObservation], *, legacy: bool) -> dict[str, Any]:
         "correct_per_gradeable": status["PASS"] / gradeable if gradeable else None,
         "measurements": {name: _total(rows, name)
                          for name in (*_COUNTS, *_TIMES, "tokens", "followups")},
+        **({} if legacy else _support_costs(rows)),
         "diagnostics": {
             **{name: _total(reviews, name) for name in (*_FLAGS, "semantic_parity")},
             **{name: _locations([v for d in reviews if (v := getattr(d, name)) is not None],
                                legacy=legacy)
                for name in ("exact", "possible")},
         },
+    }
+
+
+_RESOURCES = ("tokens", "followups", *_TIMES, "wire_bytes", "estimated_tokens")
+
+
+def _support_costs(rows: list[CallerObservation]) -> dict:
+    """Charge the whole arm, including failures, for its reviewed successes."""
+    unused = [r for r in rows if r.use == "non_use"]
+    passing = [r for r in rows if r.status == "PASS"]
+    reviewed = [r.diagnostics.supported_decision for r in passing
+                if r.diagnostics is not None and r.diagnostics.supported_decision is not None]
+    known = all(r.gradeable for r in rows) and len(reviewed) == len(passing)
+    supported = sum(reviewed) if known else None
+    costs = {}
+    for field in _RESOURCES:
+        total = _total(rows, field)
+        costs[field] = total["sum"] / supported if supported and total["observed"] == len(rows) else None
+    return {
+        "supported_decisions": supported,
+        "reviewed_passes": len(reviewed),
+        "cost_per_supported_decision": costs,
+        "unused_setup_ms": {"non_use": len(unused), **_total(unused, "setup_ms")},
+        "cached_input_tokens": _total(rows, "cached_input_tokens"),
     }
 
 
@@ -370,17 +407,38 @@ def _cost(pairs: list[Pair], field: str) -> dict[str, Any]:
     }
 
 
-def _paired(pairs: list[Pair]) -> dict[str, Any]:
+def _resources(pairs: list[Pair], accuracy: float | None) -> dict:
+    """Compare every scheduled pair. Costs and gradeability have separate denominators."""
+    def costs(row):
+        return {key: getattr(row, key) for key in _RESOURCES}
+
+    if not pairs:  # Leaving out the only case gives no comparison.
+        return {}
+    metrics = comparison([(costs(a), costs(b), a.status == b.status == "PASS") for a, b in pairs])
+    for metric in metrics.values():
+        delta = metric["delta"]
+        metric["accuracy_change_per_unit_saved"] = (
+            accuracy / -delta if delta is not None and delta < 0 and accuracy is not None else None
+        )
+    return metrics
+
+
+def _paired(pairs: list[Pair], *, legacy: bool) -> dict[str, Any]:
     valid = [(a, b) for a, b in pairs if a.gradeable and b.gradeable]
     wins = sum(a.status == "FAIL" and b.status == "PASS" for a, b in valid)
     losses = sum(a.status == "PASS" and b.status == "FAIL" for a, b in valid)
-    return {
+    accuracy = (wins - losses) / len(valid) if valid else None
+    result = {
         "scheduled": len(pairs), "gradeable": len(valid),
         "candidate_only_correct": wins, "comparator_only_correct": losses,
-        "accuracy_difference": (wins - losses) / len(valid) if valid else None,
-        "tokens": _cost(valid, "tokens"), "followups": _cost(valid, "followups"),
-        "elapsed_ms": _cost(valid, "elapsed_ms"), "setup_ms": _cost(valid, "setup_ms"),
+        "accuracy_difference": accuracy,
     }
+    if legacy:
+        # Keep the original descriptive subset fractions at their original schema.
+        result.update({k: _cost(valid, k) for k in ("tokens", "followups", "elapsed_ms", "setup_ms")})
+    else:
+        result.update(_resources(pairs, accuracy if len(valid) == len(pairs) else None))
+    return result
 
 
 def _stratum(slots: list[CallerSlot], rows: dict[str, CallerObservation],
@@ -392,23 +450,22 @@ def _stratum(slots: list[CallerSlot], rows: dict[str, CallerObservation],
     cases = sorted({s.case for s in slots})
     repeats = []
     for a, b in pairs:
-        item = _paired([(a, b)])
+        gradeable = a.gradeable and b.gradeable
         repeats.append({
             "case": a.slot.case, "replicate_id": a.slot.replicate_id,
             "comparator_status": a.status, "candidate_status": b.status,
-            "accuracy_difference": item["accuracy_difference"],
-            "tokens_difference": item["tokens"]["difference"],
-            "followups_difference": item["followups"]["difference"],
+            "accuracy_difference": (float(b.status == "PASS") - float(a.status == "PASS")
+                                    if gradeable else None),
             **{f"{name}_difference": _cost([(a, b)], name)["difference"]
-               if item["gradeable"] else None for name in _TIMES},
+               if gradeable or not legacy else None for name in ("tokens", "followups", *_TIMES)},
         })
     return {
         "split": first.split, "interface": first.interface, "cache": first.cache,
         "effort": first.effort, "comparator": first.comparator, "cases": len(cases),
         "arms": {arm: _arm(records, legacy=legacy) for arm, records in arms.items()},
-        "paired": _paired(pairs), "repeats": repeats,
+        "paired": _paired(pairs, legacy=legacy), "repeats": repeats,
         "leave_one_case_out": [
-            {"omitted": case, **_paired([(a, b) for a, b in pairs if a.slot.case != case])}
+            {"omitted": case, **_paired([(a, b) for a, b in pairs if a.slot.case != case], legacy=legacy)}
             for case in cases
         ],
     }

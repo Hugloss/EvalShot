@@ -58,20 +58,22 @@ def _follow_up(symbol, module, lines):
     return aliases.most_common(1)[0][0] if aliases else module
 
 
-def _requests(target, root, paths, strategy):
+def _requests(target, root, paths, strategy, *, limit, budget):
     """Only the public target, enumerated scope and returned lines steer retrieval."""
     *_, module, symbol = target.split(".")
     query = symbol
     for _ in range(2):
-        rows, metadata = strategy(root, paths, query, limit=MATCHES)
-        visible, used, clipped, overflow = excerpt(rows)
+        rows, metadata = strategy(root, paths, query, limit=limit)
+        visible, used, clipped, overflow = excerpt(rows, budget=budget)
         yield visible, dict(metadata, query=query, excerpt_bytes=used, clipped=clipped,
                             budget_exceeded=overflow)
         query = _follow_up(symbol, module, visible)
 
 
-def compare(case, sources, strategies):
+def compare(case, sources, strategies, *, limit=MATCHES, budget=BUDGET):
     """Score only after both requests. A hit is an exact excerpt, never proof of absence."""
+    if type(limit) is not int or limit <= 0 or type(budget) is not int or budget <= 0:
+        raise ValueError("invalid retrieval budget")
     inventory = {f.id: (f.path, f.line, f.text) for f in case.facts}
     for path, line, text in inventory.values():
         if sources[path].decode().splitlines()[line - 1] != text:
@@ -88,7 +90,7 @@ def compare(case, sources, strategies):
             dest.write_bytes(data)
         paths = sorted(sources)
         for name, strategy in strategies.items():
-            events = list(_requests(case.target, root, paths, strategy))
+            events = list(_requests(case.target, root, paths, strategy, limit=limit, budget=budget))
             visible = set()
             report[name] = []
             for lines, cost in events:
