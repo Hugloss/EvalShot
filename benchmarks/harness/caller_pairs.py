@@ -14,15 +14,14 @@ import math
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from dataclasses import KW_ONLY, dataclass
+from dataclasses import KW_ONLY, asdict, dataclass
 from typing import Any
 
 from benchmarks.harness.model import TrialStatus
 
 
 SCHEMA = "evalshot.caller-pairs.v1"
-_AXES = (("CLI", "MCP"), ("cold", "warm"), ("low", "high"), ("bare", "baseline"))
-_REPEATS = (85101, 85102)
+PAIRED_REVIEW_SCHEMA = "evalshot.paired-review.v1"
 _ABSENT = ("UNLAUNCHED", "MISSING")
 _STATUSES = tuple(s.value for s in TrialStatus) + ("FAILED", "UNAVAILABLE", *_ABSENT)
 _USE = ("unknown", "bare", "used", "non_use", "failed", "unavailable")
@@ -32,6 +31,66 @@ _TIMES = ("setup_ms", "edit_ms", "first_use_ms", "later_work_ms", "elapsed_ms")
 _FLAGS = ("false_confirmations", "unsupported_absence", "qualified_uncertainty")
 _KINDS = ("direct", "unknown-receiver", "callback", "dynamic", "decoy", "stale")
 Location = tuple[str, int, str]
+TargetLocation = tuple[str, str, int, str]
+
+
+def _label(value: object) -> bool:
+    return type(value) is str and bool(value.strip()) and value == value.strip() and "|" not in value
+
+
+@dataclass(frozen=True, kw_only=True)
+class PairedReviewDesign:
+    """Explicit, predeclared comparison grid; no project or case dependency.
+
+    Each case has a distinct candidate attempt for every comparator and repeat.
+    Even repeat counts alternate order, with a deterministic first orientation.
+    This describes analysis of verified assignments, not runtime admission.
+    """
+
+    namespace: str
+    splits: tuple[str, ...]
+    interfaces: tuple[str, ...]
+    caches: tuple[str, ...]
+    efforts: tuple[str, ...]
+    comparators: tuple[str, ...]
+    replicate_ids: tuple[int, ...]
+    candidate_arm: str
+    bare_arm: str | None = None
+    cases_by_split: tuple[tuple[str, tuple[str, ...]], ...] | None = None
+
+    def __post_init__(self) -> None:
+        labels = (self.splits, self.interfaces, self.caches, self.efforts, self.comparators)
+        if (not _label(self.namespace) or not _label(self.candidate_arm)
+                or any(type(axis) is not tuple or not axis or not all(_label(v) for v in axis)
+                       or len(set(axis)) != len(axis) for axis in labels)
+                or self.candidate_arm in self.comparators
+                or self.bare_arm is not None and self.bare_arm not in self.comparators
+                or type(self.replicate_ids) is not tuple or not self.replicate_ids
+                or len(self.replicate_ids) % 2
+                or any(type(v) is not int or v < 0 for v in self.replicate_ids)
+                or len(set(self.replicate_ids)) != len(self.replicate_ids)):
+            raise ValueError("invalid paired review design")
+        if self.cases_by_split is not None:
+            membership = self.cases_by_split
+            if (type(membership) is not tuple
+                    or any(type(entry) is not tuple or len(entry) != 2 or not _label(entry[0])
+                           or type(entry[1]) is not tuple or not entry[1]
+                           or any(not _label(case) for case in entry[1])
+                           or len(set(entry[1])) != len(entry[1]) for entry in membership)
+                    or {split for split, _ in membership} != set(self.splits)
+                    or len(membership) != len(self.splits)):
+                raise ValueError("invalid paired review case membership")
+
+    @property
+    def axes(self) -> tuple[tuple[str, ...], ...]:
+        return self.interfaces, self.caches, self.efforts, self.comparators
+
+
+_CALLER_V1 = PairedReviewDesign(
+    namespace="caller-851-v1", splits=("public", "private"), interfaces=("CLI", "MCP"),
+    caches=("cold", "warm"), efforts=("low", "high"), comparators=("bare", "baseline"),
+    replicate_ids=(85101, 85102), candidate_arm="candidate", bare_arm="bare",
+)
 
 
 @dataclass(frozen=True)
@@ -55,10 +114,22 @@ class LocationEvidence:
     observed: tuple[Location, ...]
 
 
+@dataclass(frozen=True)
+class TargetLocationEvidence:
+    """Independently annotated (target, path, line, kind) locations.
+
+    A target is a stable evaluator-owned identifier, not a spelling inferred
+    from the agent's answer. Two targets on the same line are distinct.
+    """
+
+    expected: tuple[TargetLocation, ...]
+    observed: tuple[TargetLocation, ...]
+
+
 @dataclass(frozen=True, kw_only=True)
 class CallerDiagnostics:
-    exact: LocationEvidence | None = None
-    possible: LocationEvidence | None = None
+    exact: LocationEvidence | TargetLocationEvidence | None = None
+    possible: LocationEvidence | TargetLocationEvidence | None = None
     false_confirmations: int | None = None
     unsupported_absence: int | None = None
     qualified_uncertainty: int | None = None
@@ -110,27 +181,44 @@ class CallerObservation:
 def arm_order(case: str, interface: str, cache: str, effort: str, comparator: str,
               replicate_id: int) -> tuple[str, str]:
     """The order is fixed across splits. Assignment IDs still bind the split."""
-    key = "|".join(("caller-851-v1", case, interface, cache, effort, comparator))
+    return _ordered_arms(_CALLER_V1, case, (interface, cache, effort, comparator), replicate_id)
+
+
+def paired_arm_order(design: PairedReviewDesign, case: str, interface: str, cache: str,
+                     effort: str, comparator: str, replicate_id: int) -> tuple[str, str]:
+    axes = interface, cache, effort, comparator
+    if (type(design) is not PairedReviewDesign or not _label(case) or type(replicate_id) is not int
+            or any(item not in choices for item, choices in zip(axes, design.axes))
+            or replicate_id not in design.replicate_ids):
+        raise ValueError("invalid paired review order inputs")
+    return _ordered_arms(design, case, axes, replicate_id)
+
+
+def _ordered_arms(design: PairedReviewDesign, case: str, axes: tuple[str, ...],
+                  replicate_id: int) -> tuple[str, str]:
+    key = "|".join((design.namespace, case, *axes))
     first = hashlib.sha256(key.encode()).digest()[0] % 2
-    if first ^ _REPEATS.index(replicate_id):
-        return "candidate", comparator
-    return comparator, "candidate"
+    if first ^ (design.replicate_ids.index(replicate_id) % 2):
+        return design.candidate_arm, axes[-1]
+    return axes[-1], design.candidate_arm
 
 
 def _identity(value: str | None) -> bool:
     return type(value) is str and re.fullmatch("[0-9a-f]{64}", value) is not None
 
 
-def _schedule(slots: list[CallerSlot]) -> dict[tuple[str, ...], list[CallerSlot]]:
+def _schedule(slots: list[CallerSlot], design: PairedReviewDesign, *,
+              legacy: bool) -> dict[tuple[str, ...], list[CallerSlot]]:
     groups = defaultdict(list)
     cases = defaultdict(set)
     definitions = set()
     for slot in slots:
         axes = slot.interface, slot.cache, slot.effort, slot.comparator
-        if (slot.split not in ("public", "private") or not isinstance(slot.case, str)
+        if (slot.split not in design.splits or not isinstance(slot.case, str)
                 or not slot.case.strip() or "|" in slot.case
+                or not legacy and not _label(slot.case)
                 or type(slot.replicate_id) is not int
-                or any(item not in choices for item, choices in zip(axes, _AXES))):
+                or any(item not in choices for item, choices in zip(axes, design.axes))):
             raise ValueError("invalid caller assignment")
         if not _identity(slot.definition_id) or slot.definition_id in definitions:
             raise ValueError("invalid or duplicate caller definition")
@@ -139,21 +227,29 @@ def _schedule(slots: list[CallerSlot]) -> dict[tuple[str, ...], list[CallerSlot]
         groups[slot.split, *axes].append(slot)
     if not groups:
         raise ValueError("empty caller schedule")
+    if not legacy and set(cases) != set(design.splits):
+        raise ValueError("missing declared review split")
+    membership = dict(design.cases_by_split or ())
+    if not legacy and cases != {split: set(labels) for split, labels in membership.items()}:
+        raise ValueError("review cases differ from declared membership")
+    block = 2 * len(design.replicate_ids)
     for split, labels in cases.items():
-        for axes in itertools.product(*_AXES):
+        for axes in itertools.product(*design.axes):
             group = groups[split, *axes]
-            if len(group) != 4 * len(labels) or {s.case for s in group[::4]} != labels:
+            if len(group) != block * len(labels) or {s.case for s in group[::block]} != labels:
                 raise ValueError("incomplete caller schedule")
-            for i in range(0, len(group), 4):
+            if not legacy and tuple(s.case for s in group[::block]) != membership[split]:
+                raise ValueError("review case order differs from declared membership")
+            for i in range(0, len(group), block):
                 case = group[i].case
-                order = [(case, rep, arm) for rep in _REPEATS
-                         for arm in arm_order(case, *axes, rep)]
-                if [(s.case, s.replicate_id, s.arm) for s in group[i:i+4]] != order:
+                order = [(case, rep, arm) for rep in design.replicate_ids
+                         for arm in _ordered_arms(design, case, axes, rep)]
+                if [(s.case, s.replicate_id, s.arm) for s in group[i:i+block]] != order:
                     raise ValueError("caller assignment order or arm mismatch")
     return groups
 
 
-def _validate(row: CallerObservation) -> None:
+def _validate(row: CallerObservation, design: PairedReviewDesign) -> None:
     if row.status not in _STATUSES or row.use not in _USE:
         raise ValueError("unknown caller outcome or use classification")
     if row.status in _ABSENT:
@@ -164,7 +260,7 @@ def _validate(row: CallerObservation) -> None:
         return
     if not _identity(row.trial_id):
         raise ValueError("invalid caller trial identity")
-    if row.use != "unknown" and (row.slot.arm == "bare") != (row.use == "bare"):
+    if row.use != "unknown" and (row.slot.arm == design.bare_arm) != (row.use == "bare"):
         raise ValueError("inconsistent bare control use classification")
     if row.use == "non_use" and not row.gradeable:
         raise ValueError("unverified voluntary non-use")
@@ -194,25 +290,36 @@ def _validate(row: CallerObservation) -> None:
             raise ValueError("invalid semantic parity")
 
 
-def _locations(records: list[LocationEvidence]) -> dict[str, Any]:
+def _locations(records: list[LocationEvidence | TargetLocationEvidence], *,
+               legacy: bool) -> dict[str, Any]:
     counts = {key: Counter() for key in ("true", "missed", "spurious")}
+    targets = {key: Counter() for key in counts}
     for record in records:
-        if not isinstance(record, LocationEvidence):
+        if not isinstance(record, LocationEvidence if legacy else TargetLocationEvidence):
             raise ValueError("invalid location evidence")
         for items in (record.expected, record.observed):
-            if any(not isinstance(path, str) or not path or type(line) is not int
-                   or line <= 0 or kind not in _KINDS for path, line, kind in items):
+            if legacy and any(not isinstance(item, tuple) or len(item) != 3 for item in items):
                 raise ValueError("invalid caller location")
-            if len({(path, line) for path, line, _ in items}) != len(set(items)):
+            if not legacy and (type(items) is not tuple or any(
+                    type(item) is not tuple or len(item) != 4 or not _label(item[0]) for item in items)):
+                raise ValueError("invalid target-qualified location")
+            if any(not isinstance(path, str) or not path or type(line) is not int
+                   or line <= 0 or kind not in _KINDS for path, line, kind in
+                   (item[-3:] for item in items)):
+                raise ValueError("invalid caller location")
+            if len({item[:-1] for item in items}) != len(set(items)):
                 raise ValueError("conflicting kinds at one caller location")
         expected, observed = set(record.expected), set(record.observed)
-        counts["true"].update(kind for _, _, kind in expected & observed)
-        counts["missed"].update(kind for _, _, kind in expected - observed)
-        counts["spurious"].update(kind for _, _, kind in observed - expected)
+        for key, items in (("true", expected & observed), ("missed", expected - observed),
+                           ("spurious", observed - expected)):
+            counts[key].update(item[-1] for item in items)
+            if not legacy:
+                targets[key].update(item[0] for item in items)
     return {
         "reviewed": len(records),
         **{key: values.total() if records else None for key, values in counts.items()},
         "by_kind": {key: dict(values) for key, values in counts.items()},
+        **({"by_target": {key: dict(values) for key, values in targets.items()}} if not legacy else {}),
     }
 
 
@@ -221,7 +328,7 @@ def _total(rows, field):
     return {"observed": len(values), "sum": sum(values) if values else None}
 
 
-def _arm(rows: list[CallerObservation]) -> dict[str, Any]:
+def _arm(rows: list[CallerObservation], *, legacy: bool) -> dict[str, Any]:
     status = Counter(row.status for row in rows)
     use = Counter(row.use for row in rows)
     gradeable = status["PASS"] + status["FAIL"]
@@ -238,7 +345,8 @@ def _arm(rows: list[CallerObservation]) -> dict[str, Any]:
                          for name in (*_COUNTS, *_TIMES, "tokens", "followups")},
         "diagnostics": {
             **{name: _total(reviews, name) for name in (*_FLAGS, "semantic_parity")},
-            **{name: _locations([v for d in reviews if (v := getattr(d, name)) is not None])
+            **{name: _locations([v for d in reviews if (v := getattr(d, name)) is not None],
+                               legacy=legacy)
                for name in ("exact", "possible")},
         },
     }
@@ -275,11 +383,12 @@ def _paired(pairs: list[Pair]) -> dict[str, Any]:
     }
 
 
-def _stratum(slots: list[CallerSlot], rows: dict[str, CallerObservation]) -> dict[str, Any]:
+def _stratum(slots: list[CallerSlot], rows: dict[str, CallerObservation],
+             design: PairedReviewDesign, *, legacy: bool) -> dict[str, Any]:
     first = slots[0]
     arms = {arm: [rows[s.definition_id] for s in slots if s.arm == arm]
-            for arm in (first.comparator, "candidate")}
-    pairs = list(zip(arms[first.comparator], arms["candidate"], strict=True))
+            for arm in (first.comparator, design.candidate_arm)}
+    pairs = list(zip(arms[first.comparator], arms[design.candidate_arm], strict=True))
     cases = sorted({s.case for s in slots})
     repeats = []
     for a, b in pairs:
@@ -296,7 +405,7 @@ def _stratum(slots: list[CallerSlot], rows: dict[str, CallerObservation]) -> dic
     return {
         "split": first.split, "interface": first.interface, "cache": first.cache,
         "effort": first.effort, "comparator": first.comparator, "cases": len(cases),
-        "arms": {arm: _arm(records) for arm, records in arms.items()},
+        "arms": {arm: _arm(records, legacy=legacy) for arm, records in arms.items()},
         "paired": _paired(pairs), "repeats": repeats,
         "leave_one_case_out": [
             {"omitted": case, **_paired([(a, b) for a, b in pairs if a.slot.case != case])}
@@ -314,8 +423,29 @@ def caller_pair_report(
     Use unlaunched=True exclusively for a known zero-attempt schedule.
     No savings threshold or launch decision is inferred from matched subsets.
     """
+    return _pair_report(_CALLER_V1, slots, observations, unlaunched=unlaunched, legacy=True)
+
+
+def paired_review_report(
+    design: PairedReviewDesign, slots: Iterable[CallerSlot],
+    observations: Iterable[CallerObservation] = (), *, unlaunched: bool = False,
+) -> dict[str, Any]:
+    """Versioned generic projection for a separately frozen review design.
+
+    Callers must verify assignment/receipt authority independently, before
+    passing it here. Target-qualified diagnostics do not admit an experiment.
+    """
+    if type(design) is not PairedReviewDesign or design.cases_by_split is None:
+        raise ValueError("paired review requires a declared design and case membership")
+    return _pair_report(design, slots, observations, unlaunched=unlaunched, legacy=False)
+
+
+def _pair_report(
+    design: PairedReviewDesign, slots: Iterable[CallerSlot], observations: Iterable[CallerObservation],
+    *, unlaunched: bool, legacy: bool,
+) -> dict[str, Any]:
     plan = list(slots)
-    groups = _schedule(plan)
+    groups = _schedule(plan, design, legacy=legacy)
     by_definition = {s.definition_id: s for s in plan}
     rows = {}
     seen = set()
@@ -327,7 +457,7 @@ def caller_pair_report(
         key = row.slot.definition_id
         if type(row.slot.replicate_id) is not int or by_definition.get(key) != row.slot or key in rows:
             raise ValueError("unassigned, mismatched or duplicate caller observation")
-        _validate(row)
+        _validate(row, design)
         if row.trial_id is not None:
             if row.trial_id in seen:
                 raise ValueError("reused caller trial")
@@ -337,7 +467,10 @@ def caller_pair_report(
         if key not in rows:
             rows[key] = CallerObservation(slot, None, "UNLAUNCHED" if unlaunched else "MISSING")
     return {
-        "schema": SCHEMA, "claim_scope": "descriptive-only",
+        "schema": SCHEMA if legacy else PAIRED_REVIEW_SCHEMA, "claim_scope": "descriptive-only",
+        **({"design": {**{k: list(v) if isinstance(v, tuple) else v for k, v in asdict(design).items()},
+                       "cases_by_split": {split: list(labels) for split, labels in design.cases_by_split or ()}},
+            "location_identity": "target-path-line-kind"} if not legacy else {}),
         "scheduled": len(plan), "receipts": sum(r.status not in _ABSENT for r in rows.values()),
-        "strata": [_stratum(group, rows) for _, group in sorted(groups.items())],
+        "strata": [_stratum(group, rows, design, legacy=legacy) for _, group in sorted(groups.items())],
     }

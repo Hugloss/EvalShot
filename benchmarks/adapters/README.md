@@ -144,6 +144,49 @@ assisted tool durations. Savings describe matched, measured pairs only.
 Undefined denominators stay null. The report never grants launch permission
 or declares an empirical win.
 
+### Reuse paired review analysis for new studies
+
+For a new repository or subject comparison, the report projection in
+[caller_pairs.py](../harness/caller_pairs.py) now accepts an explicit
+`PairedReviewDesign` via `paired_review_report`. The new report schema is
+`evalshot.paired-review.v1`. Freeze the namespace, selected splits and their
+ordered case membership, interface/cache/effort labels, comparator roles,
+candidate role, and an even set of distinct replicate IDs before observing
+results. `bare_arm` is optional and identifies a native-only comparator when
+present. Use `paired_arm_order` to calculate the alternating order for a
+case and stratum. Each comparator must have distinct candidate assignments.
+No #751 source, #851 repeat IDs, or particular project is required by this
+projection. The existing `CallerSlot` and `CallerObservation` transport the
+verified assignments and observations; do not generate or regrade receipts
+from the report.
+
+For location diagnostics use `TargetLocationEvidence`, with tuples of
+`(target_id, path, line, kind)`. Freeze target IDs in the independent oracle;
+qualify them by source and symbol when comparing different repositories.
+Repeated observations of the same target/location/kind count once, but two
+different targets on one line count separately. A same-line observation of
+the wrong target is a miss and a spurious observation, not an exact match.
+Legacy line-only evidence is not admitted to this target-aware projection.
+The `by_target` and `by_kind` diagnostic summaries supplement the sealed
+decision grade; they do not prove runtime invocation or causality.
+
+The existing `caller_pair_report` and `build_caller_study` retain the original
+caller-review v1 design and report meaning. This reusable projection does not
+generalize the existing live adapter, supply a host monitor, or authenticate
+new receipts. New studies still need their own pinned suites, independent
+oracles, verified campaign/receipt reader and isolated host. No inference is
+needed to exercise the [generic reporting controls](../tests/test_caller_pairs.py):
+
+```sh
+taskset -c 0,1 python -B -m unittest benchmarks.tests.test_caller_pairs
+```
+
+The controls include a different 64-slot design with four repeats, comparators
+that give opposite token-savings signs, missing and zero-denominator pairs,
+whole-case/split omissions, reordered assignments, reused trials, and
+same-line distinct/wrong-target locations. A byte-digest check preserves the
+original v1 report. Synthetic results establish the projection contract only.
+
 ## Model completion trials
 
 The [completion adapter](completion.py) runs tool-free chat requests through
