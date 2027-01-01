@@ -179,6 +179,19 @@ def decision_report(suite: SuiteDefinition, cases: tuple[DecisionCase, ...], *,
                     raise ValueError(f"invalid replay bundle: {reason}")
                 row["receipt_sha256"] = bundle.receipt_sha256
                 row.update(_observation(suite, case, slot, bundle.receipt))
+                execution = bundle.receipt["execution"]
+                terminal = execution.get("agent_terminal") or {}
+                if (terminal.get("type") == "turn.completed"
+                        and isinstance(execution.get("agent_answer"), str)):
+                    agent = bundle.receipt["measurements"]["agent"]
+                    row["delivery"] = {
+                        "packet": slot.packet.summary(),
+                        "usage": {"state": agent.get("usage_state", "unknown"),
+                                  **{k: agent.get("usage_" + k) for k in
+                                     ("input_tokens", "output_tokens", "cached_tokens")}},
+                        "exchange_us": agent.get("exchange_us"),
+                        "answer_bytes": len(execution["agent_answer"].encode()),
+                    }
         rows.append(row)
     return {"schema": SCHEMA, "scope": "diagnostic-only", "plan_sha256": expected_digest,
             "campaign_id": campaign["campaign_id"], "summary": _summary(rows),
