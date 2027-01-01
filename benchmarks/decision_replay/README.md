@@ -96,3 +96,56 @@ No model tokens, effective context or real delivery are measured. Invalid
 membership, repeat IDs, order, model, source, prompt and answer substitutions
 are tested against the frozen comparison. Use fresh admitted suites and
 authenticated evidence for any actual model study.
+
+## Inspect decision quality
+
+Use [decision_report](scoring.py) on an admitted results directory with
+the same suite, cases and original plan digest. The reader verifies
+assignment, campaign selection, launch lineage and bundle integrity.
+For each graded answer it checks that the original strict JSON oracle
+reproduces the sealed grade. A changed grade, swapped assignment, repeated
+trial or changed campaign authority stops comparison. Missing bundles and
+unlaunched slots retain separate statuses. The report describes recorded
+outcomes and does not attest to launch order, model identity, voluntary
+adoption, token use or a causal effect.
+
+The following commands exercise the native completion path using disposable
+local Git repositories, a scripted exchange and test-only receipts. They
+need no credentials, provider connection or installed product.
+
+```sh
+taskset -c 0,1 python -B -m benchmarks.tests.test_decision_scoring
+taskset -c 0,1 python -B -m unittest benchmarks.tests.test_decision_manifest benchmarks.tests.test_decision_packets benchmarks.tests.test_decision_scoring benchmarks.tests.test_model_completion
+```
+
+The [scripted answers](../tests/test_decision_scoring.py) are independent
+of the generated answer key. The first command rebuilds the sanitized
+counts below. Two fresh builds produced identical aggregate JSON, SHA-256
+`88eafca6bff489609263c848d8464c09592ae7f35a66b82f8c85b0f3f53e64b1`.
+Disposable campaign and receipt identities are intentionally excluded
+from that aggregate. Keep real traces and operator files private.
+
+| Scripted check | Scheduled | Bundles | Oracle graded | Gradeable decisions | Supported resolutions | Warranted uncertainty |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before launch | 16 | 0 | 0 | 0 | 0 | 0 |
+| One missing bundle and one unlaunched | 16 | 14 | 13 | 12 | 3 | 2 |
+| Final control readback | 16 | 16 | 15 | 14 | 4 | 3 |
+
+The final control has seven oracle passes, eight failures and one incomplete
+timeout. One duplicate-key answer correctly failed strict grading and has
+no interpretable decision. Nine answers named the right target and source
+action. Five lacked the required support. Of the seven passes, four
+resolved the source question and three appropriately requested additional
+evidence. The resolved fractions are 4/16 scheduled and 4/14 gradeable.
+Before launch the per-gradeable fraction is undefined.
+
+Overlapping error flags retain one false confirmation, one unsupported
+absence, one wrong target, two withheld citations, one unknown citation,
+three extra citations, five missing supports, two wrong decisions and the
+five unsupported correct answers. Correctly identifying a line cannot
+establish the wrong mechanism. A separate shadowed-name check exercises
+this boundary. Additional controls reject reused or swapped IDs even for
+missing and interrupted attempts. A closed inventory can justify absence.
+
+These constructed answers test the diagnostic categories. No participant
+performance or product advantage can be inferred from these counts.
