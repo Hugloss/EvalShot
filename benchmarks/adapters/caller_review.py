@@ -19,7 +19,7 @@ from typing import Protocol
 
 from benchmarks.adapters.hashmarks import HashmarksSubject
 from benchmarks.adapters.subjects import NoneSubject
-from benchmarks.harness.caller_pairs import arm_order
+from benchmarks.harness.caller_pairs import PairedReviewDesign, arm_order, paired_arm_order
 from benchmarks.harness.caller_transition import (
     CallerSession, CallerTransition, TurnEvidence, run_caller_single, run_caller_transition,
 )
@@ -31,6 +31,9 @@ from benchmarks.harness.workspace import isolated_environment, snapshot
 
 ADAPTER = "caller-review-v1"
 SCHEMA = "evalshot.caller-review.v1"
+ADAPTER_V2 = "caller-review-v2"
+SCHEMA_V2 = "evalshot.caller-review.v2"
+ADAPTERS = (ADAPTER, ADAPTER_V2)
 READS = ("list", "read", "search")
 TRANSITION = "The supplied edit is now present. Compare with your first read."
 
@@ -52,51 +55,108 @@ class CallerProfile:
     host_sha256: str
     transitions: dict[str, str]
     scope: str
+    design: PairedReviewDesign | None = None
 
     def __post_init__(self):
-        if (self.schema != SCHEMA or self.channel not in ("CLI", "MCP")
-                or self.split not in ("public", "private") or self.cache not in ("cold", "warm")
+        if (self.schema not in (SCHEMA, SCHEMA_V2) or self.channel not in ("CLI", "MCP")
+                or self.cache not in ("cold", "warm")
                 or self.effort not in ("low", "high") or self.comparator not in ("bare", "baseline")
                 or self.scope not in ("control", "observed") or not _sha(self.host_sha256)
                 or not all(type(v) is str and v.strip() for v in (self.host, self.model))
                 or type(self.transitions) is not dict
                 or any(not _sha(v) for v in self.transitions.values())):
             raise ValueError("invalid caller review configuration")
+        if self.schema == SCHEMA:
+            if self.design is not None or self.split not in ("public", "private"):
+                raise ValueError("invalid legacy caller profile")
+        else:
+            d = self.design
+            if (type(d) is not PairedReviewDesign or d.cases_by_split is None
+                    or d.candidate_arm != "candidate"
+                    or not set(d.interfaces) <= {"CLI", "MCP"}
+                    or not set(d.caches) <= {"cold", "warm"}
+                    or not set(d.efforts) <= {"low", "high"}
+                    or not set(d.comparators) <= {"bare", "baseline"}
+                    or d.bare_arm != ("bare" if "bare" in d.comparators else None)
+                    or self.split not in d.splits
+                    or any(v not in choices for v, choices in zip(
+                        (self.channel, self.cache, self.effort, self.comparator), d.axes))):
+                raise ValueError("unsupported caller design or profile outside declared grid")
+
+
+def parse_caller_profile(definition: dict) -> CallerProfile:
+    """Decode an explicit JSON profile, without importing a host from configuration."""
+    if definition["adapter"] not in ADAPTERS or set(definition["configuration"]) != {"caller_review"}:
+        raise ValueError("caller review requires an explicit profile")
+    try:
+        raw = definition["configuration"]["caller_review"]
+        if type(raw) is not dict:
+            raise ValueError("caller profile must be a JSON object")
+        raw = dict(raw)
+        if definition["adapter"] == ADAPTER:
+            if raw["schema"] != SCHEMA or "design" in raw:
+                raise ValueError("legacy caller profile cannot declare a design")
+        else:
+            if raw["schema"] != SCHEMA_V2:
+                raise ValueError("caller adapter and schema mismatch")
+            if type(raw["design"]) is not dict:
+                raise ValueError("caller design must be a JSON object")
+            design = dict(raw["design"])
+            for key in ("splits", "interfaces", "caches", "efforts", "comparators", "replicate_ids"):
+                if type(design[key]) is not list:
+                    raise ValueError("caller design axes must be JSON arrays")
+                design[key] = tuple(design[key])
+            membership = design["cases_by_split"]
+            if type(membership) is not dict or any(type(v) is not list for v in membership.values()):
+                raise ValueError("caller design requires ordered case lists")
+            if set(membership) != set(design["splits"]):
+                raise ValueError("caller cases must cover declared splits")
+            design["cases_by_split"] = tuple((split, tuple(membership[split])) for split in design["splits"])
+            raw["design"] = PairedReviewDesign(**design)
+        return CallerProfile(**raw)
+    except (KeyError, TypeError) as exc:
+        raise ValueError("invalid caller profile fields") from exc
 
 
 def caller_profile(suite: SuiteDefinition) -> CallerProfile:
     if len(suite.agents) != 1:
         raise ValueError("caller review requires one pinned agent")
     agent_id, agent = next(iter(suite.agents.items()))
-    if agent["adapter"] != ADAPTER or set(agent["configuration"]) != {"caller_review"}:
-        raise ValueError("caller review requires an explicit profile")
-    try:
-        profile = CallerProfile(**agent["configuration"]["caller_review"])
-    except TypeError as exc:
-        raise ValueError("invalid caller profile fields") from exc
+    profile = parse_caller_profile(agent)
+    repeats = profile.design.replicate_ids if profile.design else (85101, 85102)
     subjects = suite.subjects
     conditions = suite.experiment["conditions"]
     bindings = validate_hashmarks_bindings(subjects)
     if (set(subjects) != {profile.comparator, "candidate"}
             or len(conditions) != 2 or {c["id"] for c in conditions} != set(subjects)
             or any(c["agent"] != agent_id or c["subject"] != c["id"] or "context" in c
-                   or "seed" in c or c.get("trials") != 2 or c.get("replicate_ids") != [85101, 85102]
+                   or "seed" in c or c.get("trials") != len(repeats)
+                   or c.get("replicate_ids") != list(repeats)
+                   or any(type(rep) is not int for rep in c["replicate_ids"])
                    for c in conditions)
             or set(bindings) != set(subjects) - {"bare"}
             or any(binding.role != arm for arm, binding in bindings.items())
             or "bare" in subjects and subjects["bare"]["adapter"] != "none"):
         raise ValueError("invalid caller arms or repeats")
     if (not suite.tasks or len(suite.experiment["tasks"]) != len(suite.tasks)
-            or set(suite.experiment["tasks"]) != set(suite.tasks)
-            or set(profile.transitions) != set(suite.tasks).intersection({"replacement"})):
+            or set(suite.experiment["tasks"]) != set(suite.tasks)):
+        raise ValueError("invalid caller case membership")
+    if profile.design:
+        if (tuple(suite.experiment["tasks"]) != dict(profile.design.cases_by_split)[profile.split]
+                or not set(profile.transitions) <= set(suite.tasks)):
+            raise ValueError("caller cases or transitions differ from declared design")
+    elif set(profile.transitions) != set(suite.tasks).intersection({"replacement"}):
         raise ValueError("caller transition must be frozen for the replacement case only")
     ordered = [
         {"task_id": case, "condition_id": arm, "replicate_id": rep}
-        for case in suite.experiment["tasks"] for rep in (85101, 85102)
-        for arm in arm_order(case, profile.channel, profile.cache,
-                             profile.effort, profile.comparator, rep)
+        for case in suite.experiment["tasks"] for rep in repeats
+        for arm in (paired_arm_order(profile.design, case, profile.channel, profile.cache,
+                                     profile.effort, profile.comparator, rep) if profile.design
+                    else arm_order(case, profile.channel, profile.cache,
+                                   profile.effort, profile.comparator, rep))
     ]
-    if suite.experiment.get("execution_order") != ordered:
+    if (suite.experiment.get("execution_order") != ordered
+            or any(type(row["replicate_id"]) is not int for row in suite.experiment["execution_order"])):
         raise ValueError("caller comparison requires the frozen reversed order")
     for name, task in suite.tasks.items():
         if (name != task["id"] or task["mode"] != "read_only" or task["mutation"] is not None
@@ -186,7 +246,7 @@ class CallerAgent:
         self.turns: list[TurnEvidence] = []
 
     def identity(self):
-        return ParticipantIdentity(self.agent_id, "coding_agent", SCHEMA)
+        return ParticipantIdentity(self.agent_id, "coding_agent", self.profile.schema)
 
     def subject_lifecycle_mode(self):
         return SubjectLifecycleMode.ADAPTER
@@ -265,7 +325,7 @@ class CallerAgent:
             "available": True, "version": obs.host, "model": obs.model,
             "reasoning_effort": obs.effort, "executable_sha256": obs.host_sha256,
             "mcp_exposure": exposure.semantic_identity if exposure else None,
-            "execution_runtime_identity": {"schema": SCHEMA, "scope": obs.scope,
+            "execution_runtime_identity": {"schema": profile.schema, "scope": obs.scope,
                                            "permissions": list(obs.permissions), "cpus": [0, 1]},
             "native_config_observation": {
                 "channel": channel, "cache": profile.cache, "controller_syncs": syncs,

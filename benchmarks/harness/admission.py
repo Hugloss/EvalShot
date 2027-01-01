@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar, Iterator
 
-from benchmarks.adapters.caller_review import ADAPTER as CALLER_ADAPTER, CallerAgent, CallerHost, caller_profile
+from benchmarks.adapters.caller_review import ADAPTERS as CALLER_ADAPTERS, CallerAgent, CallerHost, caller_profile
 from benchmarks.adapters.codex import seed_codex_auth
 from benchmarks.adapters.hashmarks import HashmarksSubject
 from benchmarks.adapters.registry import (
@@ -583,7 +583,7 @@ def admit_trial(
     )
 
     agent_definition = suite.agents[str(condition["agent"])]
-    caller = agent_definition["adapter"] == CALLER_ADAPTER
+    caller = agent_definition["adapter"] in CALLER_ADAPTERS
     if caller != (caller_host is not None):
         raise TrialAdmissionError("caller monitor missing or outside selected profile")
     if caller:

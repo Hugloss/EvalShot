@@ -10,7 +10,7 @@ from pathlib import Path
 
 from benchmarks.adapters.caller_review import READS, TRANSITION, caller_profile, tool_summary
 from benchmarks.harness.caller_pairs import (
-    CallerDiagnostics, CallerObservation, CallerSlot, caller_pair_report,
+    CallerDiagnostics, CallerObservation, CallerSlot, caller_pair_report, paired_review_report,
 )
 from benchmarks.harness.caller_readback import (
     CallerReadbackError, common_runtime_digest, read_caller_campaign,
@@ -128,8 +128,11 @@ def build_caller_study(
     slots, outcomes, sessions = [], [], set()
     scopes, identities, sources, grids = set(), set(), {}, set()
     inputs, surfaces = {}, {}
+    profiles = set()
     for suite, root in campaigns:
         p = caller_profile(suite)
+        profiles.add((p.schema, p.design))
+        _check(len(profiles) == 1, "mixed caller study designs")
         records = read_caller_campaign(suite=suite, results_root=root)
         campaign = read_campaign(root)
         _check(records[0].campaign_id == campaign["campaign_id"], "campaign changed during read")
@@ -161,6 +164,8 @@ def build_caller_study(
                 raise CallerReadbackError("inconsistent caller observation") from exc
     _check(len(scopes) == len(identities) == 1, "mixed or absent caller runtime authority")
     _check(not annotations, "reviews outside the gradeable caller population")
-    report = caller_pair_report(slots, outcomes)
+    _, design = profiles.pop()
+    report = (paired_review_report(design, slots, outcomes) if design
+              else caller_pair_report(slots, outcomes))
     report["evidence_scope"] = scopes.pop()
     return report

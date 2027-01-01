@@ -7,7 +7,7 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from benchmarks.adapters.caller_review import ADAPTER as CALLER_ADAPTER, CallerAgent, CallerProfile
+from benchmarks.adapters.caller_review import ADAPTERS as CALLER_ADAPTERS, CallerAgent, parse_caller_profile
 from benchmarks.adapters.codex import CodexAgent
 from benchmarks.adapters.completion import ModelCompletion
 from benchmarks.adapters.oh_goon import OhGoonAgent
@@ -75,9 +75,9 @@ def build_subject(definition: dict[str, Any]):
 def build_agent(definition: dict[str, Any], *, budgets: dict[str, Any], suite_root: Path | None = None):
     adapter = definition["adapter"]
     config = definition.get("configuration", {})
-    if adapter == CALLER_ADAPTER:
+    if adapter in CALLER_ADAPTERS:
         try:
-            return CallerAgent(definition["id"], CallerProfile(**config["caller_review"]))
+            return CallerAgent(definition["id"], parse_caller_profile(definition))
         except (KeyError, TypeError, ValueError) as exc:
             raise AdapterConfigurationError("invalid caller profile") from exc
     if completion := _completion_type(adapter):
