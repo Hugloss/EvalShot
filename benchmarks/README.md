@@ -20,6 +20,11 @@ existing frozen native campaign. It keeps all assigned trials in its primary
 comparison and leaves historical subject-use qualification unchanged. Native
 tool returns remain separate from unknown submitted-model-request inclusion.
 
+The [documentation benchmark](suites/documentation/README.md) freezes
+cross-document questions and grades each judgment and source citation
+independently. The first subject is Hashmarks. The confirmation set stays
+outside the reader workspace and public repository.
+
 The [native observation economics recipes](suites/native-observation-economics/README.md)
 replay predeclared CLI/MCP evidence sequences against pinned subject versions
 and independently specified facts. They separate observation counts, native
