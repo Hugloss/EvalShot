@@ -255,3 +255,10 @@ reader changes a decision after an irrelevant edit.
   compares the preview against a stronger baseline.
 - [Generic paired review](../adapters/README.md) reports qualified savings
   separately from raw changes in consumption.
+
+## Check presentation before inference
+
+Use the [cue audit](CUES.md), [offline qualification](QUALIFICATION.md)
+and [lossless layouts](LAYOUTS.md) before the [paired comparison](LAYOUT_PILOT.md).
+The comparison varies row order and measures changes against identical
+repeats. Its public examples remain separate from hidden confirmation.
