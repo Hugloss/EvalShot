@@ -88,3 +88,6 @@ taskset -c 0,1 python -B -m benchmarks.decision_replay.layout_pilot "$TRANSCRIPT
 The [analysis](layout_analysis.py) verifies the declared pair grid and
 grades the answer against the matching original packet. A transcript pin
 checks bytes. It cannot certify independent delivery or host isolation.
+
+See the [exploratory results and readback pins](LAYOUT_RESULTS.md) for all
+96 first submissions, including errors and unresolved comparisons.
