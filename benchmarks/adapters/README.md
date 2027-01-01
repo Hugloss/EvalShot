@@ -120,7 +120,8 @@ cannot enforce these restrictions is ineligible.
   [TurnEvidence](../harness/caller_transition.py) from observed requests,
   complete per-turn usage deltas including tool definitions and follow-ups,
   and observed source lines when available. Count cached input only once.
-- For replacement only, also pass `caller_transition=plan` to `run_trial`.
+- For the v1 replacement case (or a v2 case with a declared transition),
+  also pass `caller_transition=plan` to `run_trial`.
   Keep the second image and its witness private. After the first verified
   source read, the controller installs the complete replacement in the same
   disposable workspace, checks removals and content, then sends the frozen
@@ -170,12 +171,12 @@ Legacy line-only evidence is not admitted to this target-aware projection.
 The `by_target` and `by_kind` diagnostic summaries supplement the sealed
 decision grade; they do not prove runtime invocation or causality.
 
-The existing `caller_pair_report` and `build_caller_study` retain the original
-caller-review v1 design and report meaning. This reusable projection does not
-generalize the existing live adapter, supply a host monitor, or authenticate
-new receipts. New studies still need their own pinned suites, independent
-oracles, verified campaign/receipt reader and isolated host. No inference is
-needed to exercise the [generic reporting controls](../tests/test_caller_pairs.py):
+`caller_pair_report` and v1 campaigns passed to `build_caller_study` retain
+the original caller-review v1 design and report meaning. The standalone
+projection cannot supply a host monitor or authenticate receipts. New studies
+still need their own pinned suites, independent oracles, verified campaign/receipt
+reader and isolated host. No inference is needed to exercise the
+[generic reporting controls](../tests/test_caller_pairs.py):
 
 ```sh
 taskset -c 0,1 python -B -m unittest benchmarks.tests.test_caller_pairs
@@ -186,6 +187,61 @@ that give opposite token-savings signs, missing and zero-denominator pairs,
 whole-case/split omissions, reordered assignments, reused trials, and
 same-line distinct/wrong-target locations. A byte-digest check preserves the
 original v1 report. Synthetic results establish the projection contract only.
+
+### Admit a new Hashmarks review design (v2)
+
+Select `caller-review-v2` and `evalshot.caller-review.v2` for newly frozen
+studies. The `caller_review` configuration has the same host, model, scope,
+split, channel, cache, effort, comparator and transitions fields as v1 plus
+a required `design` JSON object. For example, a small study with four repeats
+may declare:
+
+```json
+{
+  "namespace": "invoice-review-v1",
+  "splits": ["validation"],
+  "interfaces": ["CLI"],
+  "caches": ["cold"],
+  "efforts": ["low"],
+  "comparators": ["bare"],
+  "replicate_ids": [11, 19, 23, 71],
+  "candidate_arm": "candidate",
+  "bare_arm": "bare",
+  "cases_by_split": {"validation": ["renamed-invoice", "static-invoice"]}
+}
+```
+
+All grid campaigns must carry exactly the same design and each split's tasks
+must match its declared case order. Each campaign selects one stratum, uses
+both arms, and freezes the exact repeat IDs and order from `paired_arm_order`.
+The transition map may name any subset of the campaign's task IDs, binding
+each to the independently supplied plan digest. A task not in the map must
+have no transition plan. Predeclare all inputs before admission; the transition
+controller still only accepts its existing closed, flat source images and
+unchanged follow-up protocol. Case names alone are not authorization for edits.
+
+This adapter supports the same CLI/MCP, cold/warm, low/high and bare/baseline
+surfaces (or declared subsets), with the fixed `candidate` role. Set
+`bare_arm` to `"bare"` if present or null/omit it otherwise. Arbitrary project
+or task identities do not mean arbitrary tool capabilities. Task budgets,
+read-only policy, source pins, host/monitor trust, two-core affinity,
+independent grading, launch order and sealed receipt checks remain unchanged.
+Use a fresh campaign; do not convert a v1 campaign to v2.
+
+`build_caller_study` verifies every campaign and rejects mixed designs or
+schemas before returning `evalshot.paired-review.v1` for v2. It also checks
+the whole declared grid, with distinct candidates and independent target-aware
+annotations. The report's `evidence_scope` preserves `control` vs `observed`.
+A valid report alone cannot qualify a live result.
+
+The new [sealed-control tests](../tests/test_caller_study.py) run 16 attempts
+across two custom cases and four nonconsecutive repeats: 8 deliberately correct
+and 8 deliberately incorrect answers. Both arms have zero matched accuracy
+difference, and each arm's wrong-target annotations retain 8 misses and 8
+spurious observations rather than being credited for the shared source line.
+They reject invalid repeat membership, reordered cases, unknown transitions,
+mixed designs, changed edit permissions and an absent monitor. No live model
+or actual Hashmarks benefit is established by these controls.
 
 ## Model completion trials
 

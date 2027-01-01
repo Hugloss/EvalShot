@@ -9,11 +9,13 @@ from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
 
-from benchmarks.adapters.caller_review import caller_profile
-from benchmarks.harness.caller_pairs import CallerDiagnostics, CallerSlot, arm_order
+from benchmarks.adapters.caller_review import ADAPTER_V2, SCHEMA_V2, caller_profile
+from benchmarks.harness.caller_pairs import (CallerDiagnostics, CallerSlot, TargetLocationEvidence,
+                                               arm_order, paired_arm_order)
 from benchmarks.harness.caller_readback import CallerReadbackError, read_caller_campaign
 from benchmarks.harness.caller_study import CallerReview, _observe, build_caller_study
 from benchmarks.harness.caller_transition import ToolEvidence
+from benchmarks.harness.admission import TrialAdmissionError
 from benchmarks.tests.test_caller_review import CallerFixture, ControlHost
 
 
@@ -64,6 +66,101 @@ class CallerStudyTests(unittest.TestCase):
                 _observe(slot, record, profile, {}, prior)
             with self.assertRaisesRegex(ValueError, "incomplete caller schedule"):
                 build_caller_study([(f.suite, f.results_root)])
+
+
+class GenericCallerStudyTests(unittest.TestCase):
+    def fixture(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        f = CallerFixture(root, replacement=True)
+        suite = f.suite
+        agent = suite.agents["reader"]
+        agent["adapter"] = ADAPTER_V2
+        config = agent["configuration"]["caller_review"]
+        config.update(schema=SCHEMA_V2, split="validation", transitions={"renamed-invoice": f.plan.digest})
+        cases = ["renamed-invoice", "static-invoice"]
+        repeats = [11, 19, 23, 71]
+        config["design"] = dict(namespace="invoice-review-v1", splits=["validation"],
+                                interfaces=["CLI"], caches=["cold"], efforts=["low"],
+                                comparators=["bare"], replicate_ids=repeats, candidate_arm="candidate",
+                                bare_arm="bare", cases_by_split={"validation": cases})
+        task = suite.tasks.pop("replacement")
+        suite.tasks.update({case: dict(task, id=case) for case in cases})
+        suite.experiment["tasks"] = cases
+        for cond in suite.experiment["conditions"]:
+            cond.update(trials=len(repeats), replicate_ids=repeats)
+        from benchmarks.adapters.caller_review import parse_caller_profile
+        design = parse_caller_profile(agent).design
+        suite.experiment["execution_order"] = [
+            dict(task_id=case, condition_id=arm, replicate_id=rep)
+            for case in cases for rep in repeats
+            for arm in paired_arm_order(design, case, "CLI", "cold", "low", "bare", rep)
+        ]
+        return f
+
+    def test_generic_design_admission_rejects_drift(self):
+        f = self.fixture()
+        original = deepcopy(f.suite)
+        for mutate in (
+            lambda s, c: c.update(schema="evalshot.caller-review.v1"),
+            lambda s, c: c["design"].update(interfaces=["other"]),
+            lambda s, c: c["design"].update(replicate_ids=[11, 19, 23]),
+            lambda s, c: c["design"]["cases_by_split"].update(validation=["static-invoice", "renamed-invoice"]),
+            lambda s, c: c["transitions"].update(other="a"*64),
+            lambda s, c: s.experiment["execution_order"].reverse(),
+            lambda s, c: s.tasks["static-invoice"]["contamination"].update(allowed_change_globs=["*"]),
+        ):
+            with self.subTest(mutation=mutate):
+                suite = deepcopy(original)
+                mutate(suite, suite.agents["reader"]["configuration"]["caller_review"])
+                with self.assertRaises(ValueError):
+                    caller_profile(suite)
+        f.kwargs.update(suite=original)
+        with self.assertRaisesRegex(TrialAdmissionError, "monitor"):
+            from benchmarks.harness.campaign_authority import admit_campaign
+            admit_campaign(**f.kwargs, rows=original.trial_definitions())
+        self.assertEqual(f.host.prompts, [])
+
+    def test_custom_cases_repeats_and_sealed_negative_evidence(self):
+        f = self.fixture()
+        plan = f.plan
+        f.admit()
+        for row in f.suite.trial_definitions():
+            f.plan = plan if row["task_id"] == "renamed-invoice" else None
+            result = f.run(row)
+            self.assertEqual(result.status, "PASS" if f.plan else "FAIL")
+        reviews = []
+        for record in read_caller_campaign(suite=f.suite, results_root=f.results_root):
+            for reviewer in ("one", "two"):
+                evidence = TargetLocationEvidence(
+                    expected=(("invoice", "a.py", 2, "direct"),),
+                    observed=(("unrelated", "a.py", 2, "direct"),),
+                )
+                reviews.append(CallerReview(record.bundle.receipt_sha256, reviewer,
+                                            CallerDiagnostics(exact=evidence)))
+        report = build_caller_study([(f.suite, f.results_root)], reviews=reviews)
+        self.assertEqual((report["evidence_scope"], report["scheduled"], report["receipts"]),
+                         ("control", 16, 16))
+        self.assertEqual(report["design"]["replicate_ids"], [11, 19, 23, 71])
+        group = report["strata"][0]
+        repeats = group["repeats"]
+        self.assertEqual([r["candidate_status"] for r in repeats], ["PASS"]*4 + ["FAIL"]*4)
+        self.assertEqual(group["paired"]["gradeable"], 8)
+        self.assertEqual(group["paired"]["accuracy_difference"], 0)
+        for arm in ("candidate", "bare"):
+            evidence = group["arms"][arm]["diagnostics"]["exact"]
+            self.assertEqual((evidence["true"], evidence["missed"], evidence["spurious"]), (0, 8, 8))
+        with self.assertRaisesRegex(CallerReadbackError, "mixed caller study designs"):
+            changed = deepcopy(f.suite)
+            changed.agents["reader"]["configuration"]["caller_review"]["design"]["namespace"] = "other"
+            # Recompute the altered schedule to make this a well-formed independent design.
+            from benchmarks.adapters.caller_review import parse_caller_profile
+            d = parse_caller_profile(changed.agents["reader"]).design
+            changed.experiment["execution_order"] = [
+                dict(task_id=case, condition_id=arm, replicate_id=rep)
+                for case in changed.experiment["tasks"] for rep in d.replicate_ids
+                for arm in paired_arm_order(d, case, "CLI", "cold", "low", "bare", rep)
+            ]
+            build_caller_study([(f.suite, f.results_root), (changed, f.results_root)], reviews=reviews)
 
 
 def control_matrix(root: Path) -> dict:
