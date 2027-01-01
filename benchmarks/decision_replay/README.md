@@ -240,3 +240,9 @@ to freeze and read back a model-specific study.
 The [96-reader Luna-low study](LUNA.md) compares strict decisions with
 the evidence IDs readers selected. Its transcript analysis stays separate
 from the admitted completion campaign.
+
+## Test for shortcuts
+
+Before interpreting citation matches, [replay the source-free controls and
+paired edits](SOURCE_PAIRS.md). The public controls also check whether a
+reader changes a decision after an irrelevant edit.
