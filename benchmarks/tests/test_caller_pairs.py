@@ -13,7 +13,11 @@ from benchmarks.harness.caller_pairs import (
     CallerObservation,
     CallerSlot,
     LocationEvidence,
+    PairedReviewDesign,
+    TargetLocationEvidence,
     caller_pair_report,
+    paired_arm_order,
+    paired_review_report,
 )
 from benchmarks.harness.identity import digest
 
@@ -205,3 +209,153 @@ class CallerPairTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 caller_pair_report(self.plan, rows)
+
+    def test_existing_v1_report_is_unchanged(self):
+        plan = schedule("first", "second") + schedule("other", split="private")
+        rows = [receipt(s, status="FAIL" if s.arm == "baseline" else "PASS",
+                        input_tokens=3, output_tokens=2, worker_requests=1,
+                        diagnostics=CallerDiagnostics(exact=LocationEvidence(
+                            (("source.py", 1, "direct"),), (("source.py", 1, "direct"),))))
+                for s in plan]
+        raw = json.dumps(caller_pair_report(plan, rows), sort_keys=True, separators=(",", ":"),
+                         allow_nan=False).encode()
+        # Captured on the original ead76c8 implementation before the refactor.
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "edb6a2d629191ddfb616c26987ff2830ffc95e023e4f2799ba86ae68226ba4bc")
+
+
+def generic_schedule(design, *cases):
+    slots = []
+    for split in design.splits:
+        for axes in itertools.product(*design.axes):
+            for case in cases:
+                # Construct independently rather than trusting the function under test.
+                key = "|".join((design.namespace, case, *axes))
+                order = [axes[-1], design.candidate_arm]
+                if hashlib.sha256(key.encode()).digest()[0] % 2:
+                    order.reverse()
+                for rep in design.replicate_ids:
+                    for arm in order:
+                        definition = digest([split, case, *axes, rep, arm])
+                        slots.append(CallerSlot(split, case, *axes, rep, arm, definition))
+                    order.reverse()
+    return slots
+
+
+class GenericPairedReviewTests(unittest.TestCase):
+    def setUp(self):
+        # No reserved #851 case, repeats, role names or axis values.
+        self.design = PairedReviewDesign(
+            namespace="library-review-2", splits=("development", "held-out"),
+            interfaces=("shell",), caches=("fresh",), efforts=("standard",),
+            comparators=("search", "old-index"), candidate_arm="new-index", bare_arm="search",
+            replicate_ids=(11, 12, 13, 14),
+            cases_by_split=(("development", ("calculate", "summarize")),
+                            ("held-out", ("calculate", "summarize"))),
+        )
+        self.plan = generic_schedule(self.design, "calculate", "summarize")
+
+    def group(self, report, comparator="old-index"):
+        return next(s for s in report["strata"] if s["split"] == "development"
+                    and s["comparator"] == comparator)
+
+    def slot(self):
+        return next(s for s in self.plan if s.split == "development"
+                    and s.comparator == "old-index" and s.arm == "new-index")
+
+    def test_explicit_matrix_preserves_separate_control_effects(self):
+        d = self.design
+        rows = [receipt(s, use="bare" if s.arm == d.bare_arm else "used",
+                        input_tokens=50 if s.arm == d.candidate_arm else (
+                            100 if s.comparator == "old-index" else 25),
+                        output_tokens=0, worker_requests=3 if s.arm == d.candidate_arm else 5)
+                for s in self.plan]
+        report = paired_review_report(d, self.plan, reversed(rows))
+        self.assertEqual(report["schema"], "evalshot.paired-review.v1")
+        self.assertEqual(report["design"]["replicate_ids"], [11, 12, 13, 14])
+        self.assertEqual(report["design"]["cases_by_split"]["development"], ["calculate", "summarize"])
+        self.assertEqual(report["scheduled"], 64)
+        self.assertEqual(report["receipts"], 64)
+        self.assertEqual(self.group(report)["paired"]["tokens"]["savings"], 0.5)
+        self.assertEqual(self.group(report, "search")["paired"]["tokens"]["savings"], -1)
+        self.assertEqual(self.group(report)["paired"]["followups"]["savings"], 0.5)
+        self.assertEqual(self.group(report)["leave_one_case_out"][0]["gradeable"], 4)
+        axes = "shell", "fresh", "standard", "old-index"
+        order = [paired_arm_order(d, "calculate", *axes, rep) for rep in d.replicate_ids]
+        self.assertEqual(order, [order[0], order[0][::-1], order[0], order[0][::-1]])
+        json.dumps(report, allow_nan=False)
+
+    def test_target_identity_does_not_conflate_same_line_or_wrong_target(self):
+        one = ("module:price", "sales.py", 3, "direct")
+        two = ("module:tax", "sales.py", 3, "direct")
+        wrong = ("other:tax", "sales.py", 3, "direct")
+        for observed, true, missed, spurious in (((one,), 1, 1, 0),
+                                                  ((one, one, two), 2, 0, 0),
+                                                  ((one, wrong), 1, 1, 1)):
+            row = receipt(self.slot(), diagnostics=CallerDiagnostics(
+                exact=TargetLocationEvidence((one, two), observed)))
+            metrics = self.group(paired_review_report(self.design, self.plan, [row]))[
+                "arms"]["new-index"]["diagnostics"]["exact"]
+            self.assertEqual((metrics["true"], metrics["missed"], metrics["spurious"]),
+                             (true, missed, spurious))
+            self.assertEqual(metrics["by_target"]["true"]["module:price"], 1)
+            if missed:
+                self.assertEqual(metrics["by_target"]["missed"], {"module:tax": 1})
+            if spurious:
+                self.assertEqual(metrics["by_target"]["spurious"], {"other:tax": 1})
+
+    def test_reject_mixed_line_only_and_target_qualified_diagnostics(self):
+        target = ("module:price", "sales.py", 3, "direct")
+        for bad in (LocationEvidence((("sales.py", 3, "direct"),), ()),
+                    TargetLocationEvidence((target,), (target, (*target[:-1], "decoy"))),
+                    TargetLocationEvidence((target,), (("", "sales.py", 3, "direct"),)),
+                    TargetLocationEvidence((target,), (("module:price", "sales.py", True, "direct"),))):
+            with self.assertRaises(ValueError):
+                paired_review_report(self.design, self.plan, [receipt(
+                    self.slot(), diagnostics=CallerDiagnostics(exact=bad))])
+        legacy = schedule("case")
+        with self.assertRaises(ValueError):
+            caller_pair_report(legacy, [receipt(legacy[0], diagnostics=CallerDiagnostics(
+                exact=TargetLocationEvidence((target,), (target,))))])
+        with self.assertRaises(ValueError):
+            caller_pair_report(legacy, [receipt(legacy[0], diagnostics=CallerDiagnostics(
+                exact=LocationEvidence((target,), (target,))))])
+
+    def test_invalid_design_and_incomplete_grid_fail_closed(self):
+        d = self.design
+        for changes in ({"replicate_ids": (1, 2, 3)}, {"replicate_ids": (True, 2)},
+                        {"replicate_ids": (1, 1)}, {"interfaces": ("shell", "shell")},
+                        {"namespace": "a|b"}, {"candidate_arm": "search"},
+                        {"bare_arm": "unknown"}, {"splits": ()},
+                        {"cases_by_split": (("development", ("calculate",)),)},
+                        {"cases_by_split": (("development", ("calculate", "calculate")),
+                                            ("held-out", ("calculate",)))}):
+            with self.assertRaises(ValueError):
+                replace(d, **changes)
+        for plan in (self.plan[1:], [s for s in self.plan if s.split == "development"],
+                     [s for s in self.plan if s.case != "summarize"],
+                     generic_schedule(d, "summarize", "calculate"),
+                     [self.plan[1], self.plan[0], *self.plan[2:]]):
+            with self.assertRaises(ValueError):
+                paired_review_report(d, plan)
+        with self.assertRaises(ValueError):
+            paired_review_report(replace(d, cases_by_split=None), self.plan)
+        row = receipt(self.slot(), use="non_use")
+        with self.assertRaises(ValueError):
+            paired_review_report(d, self.plan, [row, replace(row, slot=self.plan[0])])
+
+    def test_incomplete_measurements_stay_unknown_on_new_design(self):
+        slot = self.slot()
+        other = next(s for s in self.plan if s.split == slot.split and s.case == slot.case
+                     and s.comparator == slot.comparator and s.replicate_id == slot.replicate_id
+                     and s.arm == slot.comparator)
+        report = paired_review_report(self.design, self.plan, [
+            receipt(slot, input_tokens=10, output_tokens=0),
+            receipt(other, input_tokens=0, output_tokens=0),
+        ])
+        group = self.group(report)
+        self.assertEqual(group["paired"]["gradeable"], 1)
+        self.assertIsNone(group["paired"]["tokens"]["savings"])
+        self.assertEqual(group["paired"]["tokens"]["zero_denominators"], 1)
+        self.assertEqual(group["arms"]["new-index"]["status"]["MISSING"], 7)
+        self.assertEqual(group["arms"]["new-index"]["correct_per_scheduled"], 0.125)
